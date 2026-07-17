@@ -1,0 +1,168 @@
+import Foundation
+
+enum ProjectMode: String, Codable {
+    case single
+    case beforeAfter
+    /// 同一画面を複数プラットフォーム（Web / App 等）で並置するモード（docs/spec/16）。
+    /// 状態軸 before/after は使わず、各 variant を単一状態（目標）として並べる。
+    case variants
+}
+
+/// プロジェクトのルートモデル。`.patchlens` パッケージの `project.json` に対応する（docs/spec/10）。
+struct ProjectDocument: Codable, Identifiable, Equatable {
+    var id: UUID
+    var schemaVersion: String
+    var title: String
+    var goal: String
+    var screenName: String
+    var preparedBy: String
+    var mode: ProjectMode
+    var images: [ImageAsset]
+    var annotations: [Annotation]
+    /// 注釈 ID（`A1`, `A2` …）採番の単調増加カウンタ（高水位マーク）。削除済み番号を再利用しないため、
+    /// 外部ドキュメント（Issue / PR）が `A3` を参照しても、同じ番号が別注釈に振り直されない（ID 安定性）。
+    /// decode 時に `max(永続値, 既存注釈の最大番号)` へ自己修復するので旧プロジェクトも安全（docs/spec/07）。
+    var annotationSeq: Int
+    var diffGroups: [DiffGroup]
+    var zoomInsets: [ZoomInset]
+    var relations: [Relation]
+    /// 画像をまたぐ「基準→対象」の対応・差異指示（docs/spec/17）。Relation の画像跨ぎ版で別レイヤー。
+    var correspondences: [Correspondence]
+    /// プロジェクト全体に効くデザイン方向性指示（docs/spec/14）。ローカル注釈とは別レイヤー。
+    var directives: [ProjectDirective]
+    /// 出力画像に適用する個人情報マスク領域（docs/spec/07）。注釈とは独立したレイヤー。
+    /// instructions.md / annotations.json には出力されない。エクスポート時のみ適用。
+    var redactions: [Redaction]
+    /// Conformance Pass の検証画像（post-fix スクショ）。未実施プロジェクトでは nil。
+    var verifyImageRef: ImageAsset?
+    /// Conformance Pass の領域単位判定。未実施では空。
+    var verdicts: [ConformanceVerdict]
+    /// Conformance-Driven Re-Request（収束ループ）の現在ラウンド番号（1 始まり）。
+    /// 初回依頼は 1。`startFollowUpRound()` のたびに +1 される。
+    var round: Int
+    /// 過去ラウンドのスナップショット履歴（収束までのラウンド数計測用）。未実施では空。
+    var roundHistory: [ConformanceRound]
+    var exportConfig: ExportConfig
+
+    // MARK: - Codable
+
+    enum CodingKeys: String, CodingKey {
+        case id, schemaVersion, title, goal, screenName, preparedBy
+        case mode, images, annotations, diffGroups, zoomInsets, relations, correspondences
+        case directives, redactions, verifyImageRef, verdicts, round, roundHistory, exportConfig
+        case annotationSeq
+    }
+
+    /// カスタム decode: `screenName` / `preparedBy` は旧プロジェクトファイルに存在しない可能性があるため
+    /// `decodeIfPresent` でキー不在時にデフォルト値 `""` を返す（後方互換性）。
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id             = try c.decode(UUID.self, forKey: .id)
+        schemaVersion  = try c.decode(String.self, forKey: .schemaVersion)
+        title          = try c.decode(String.self, forKey: .title)
+        goal           = try c.decodeIfPresent(String.self, forKey: .goal) ?? ""
+        screenName     = try c.decodeIfPresent(String.self, forKey: .screenName) ?? ""
+        preparedBy     = try c.decodeIfPresent(String.self, forKey: .preparedBy) ?? ""
+        mode           = try c.decode(ProjectMode.self, forKey: .mode)
+        images         = try c.decodeIfPresent([ImageAsset].self, forKey: .images) ?? []
+        annotations    = try c.decodeIfPresent([Annotation].self, forKey: .annotations) ?? []
+        diffGroups     = try c.decodeIfPresent([DiffGroup].self, forKey: .diffGroups) ?? []
+        zoomInsets     = try c.decodeIfPresent([ZoomInset].self, forKey: .zoomInsets) ?? []
+        relations      = try c.decodeIfPresent([Relation].self, forKey: .relations) ?? []
+        correspondences = try c.decodeIfPresent([Correspondence].self, forKey: .correspondences) ?? []
+        directives     = try c.decodeIfPresent([ProjectDirective].self, forKey: .directives) ?? []
+        redactions     = try c.decodeIfPresent([Redaction].self, forKey: .redactions) ?? []
+        verifyImageRef = try c.decodeIfPresent(ImageAsset.self, forKey: .verifyImageRef)
+        verdicts       = try c.decodeIfPresent([ConformanceVerdict].self, forKey: .verdicts) ?? []
+        // round は旧プロジェクトファイルに存在しないため不在時は 1（初回依頼）にフォールバック。
+        round          = try c.decodeIfPresent(Int.self, forKey: .round) ?? 1
+        roundHistory   = try c.decodeIfPresent([ConformanceRound].self, forKey: .roundHistory) ?? []
+        exportConfig   = try c.decode(ExportConfig.self, forKey: .exportConfig)
+        // annotationSeq は注釈 ID 採番の高水位マーク。旧プロジェクトファイルには存在しないため、
+        // 不在時は既存注釈の最大番号から導出する。永続値があってもそれと既存最大の大きい方を採り、
+        // 「カウンタ < 既存最大」という不整合（番号再利用の余地）を load 時点で排除する（ID 安定性の保証）。
+        let decodedSeq = try c.decodeIfPresent(Int.self, forKey: .annotationSeq) ?? 0
+        let maxExisting = annotations.compactMap { annotation -> Int? in
+            guard annotation.id.first == "A" else { return nil }
+            return Int(annotation.id.dropFirst())
+        }.max() ?? 0
+        annotationSeq = max(decodedSeq, maxExisting)
+    }
+
+    // MARK: - Memberwise init (テスト・ViewModel から利用)
+
+    init(
+        id: UUID,
+        schemaVersion: String,
+        title: String,
+        goal: String,
+        screenName: String = "",
+        preparedBy: String = "",
+        mode: ProjectMode,
+        images: [ImageAsset],
+        annotations: [Annotation],
+        annotationSeq: Int = 0,
+        diffGroups: [DiffGroup],
+        zoomInsets: [ZoomInset],
+        relations: [Relation] = [],
+        correspondences: [Correspondence] = [],
+        directives: [ProjectDirective] = [],
+        redactions: [Redaction] = [],
+        verifyImageRef: ImageAsset? = nil,
+        verdicts: [ConformanceVerdict] = [],
+        round: Int = 1,
+        roundHistory: [ConformanceRound] = [],
+        exportConfig: ExportConfig
+    ) {
+        self.id            = id
+        self.schemaVersion = schemaVersion
+        self.title         = title
+        self.goal          = goal
+        self.screenName    = screenName
+        self.preparedBy    = preparedBy
+        self.mode          = mode
+        self.images        = images
+        self.annotations   = annotations
+        self.annotationSeq = annotationSeq
+        self.diffGroups    = diffGroups
+        self.zoomInsets    = zoomInsets
+        self.relations     = relations
+        self.correspondences = correspondences
+        self.directives    = directives
+        self.redactions    = redactions
+        self.verifyImageRef = verifyImageRef
+        self.verdicts      = verdicts
+        self.round         = round
+        self.roundHistory  = roundHistory
+        self.exportConfig  = exportConfig
+    }
+
+    /// このアプリが書き出すドキュメントのスキーマ版。保存時に必ずこの値へ正規化される
+    /// （旧版ファイルを再保存すると新世代キーを含むため、旧 schemaVersion のままでは嘘になる）。
+    static let currentSchemaVersion = "1.5.0"
+
+    static func empty(mode: ProjectMode = .single) -> ProjectDocument {
+        ProjectDocument(
+            id: UUID(),
+            schemaVersion: currentSchemaVersion,
+            title: "Untitled",
+            goal: "",
+            screenName: "",
+            preparedBy: "",
+            mode: mode,
+            images: [],
+            annotations: [],
+            diffGroups: [],
+            zoomInsets: [],
+            relations: [],
+            correspondences: [],
+            directives: [],
+            redactions: [],
+            verifyImageRef: nil,
+            verdicts: [],
+            round: 1,
+            roundHistory: [],
+            exportConfig: .default
+        )
+    }
+}

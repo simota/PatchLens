@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/manifest.schema.json",
+  "title": "PatchLens Export Manifest",
+  "description": "Machine-readable consumption contract written to manifest.json in every export package. The machine-readable counterpart of README.md. All values are rendered from the project's annotation data (single source of truth) and agree with annotations.json.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generator",
+    "kind",
+    "mode",
+    "coordinateSystem",
+    "image",
+    "files",
+    "readOrder",
+    "sourceOfTruth",
+    "glossary",
+    "annotations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "description": "Manifest schema version, independent of project.json schemaVersion."
+    },
+    "generator": {
+      "type": "string",
+      "const": "PatchLens"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ui-change-request"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["single", "beforeAfter", "variants"]
+    },
+    "coordinateSystem": {
+      "type": "object",
+      "required": ["origin", "unit"],
+      "properties": {
+        "origin": { "type": "string", "const": "top-left" },
+        "unit": { "type": "string", "const": "image-pixel" }
+      }
+    },
+    "image": {
+      "type": "object",
+      "required": ["width", "height", "scale"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 },
+        "scale": { "type": "number", "description": "Logical-to-pixel scale (e.g. 2.0 for Retina). Rects are already in pixels." }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Files actually written to the package (existence-conditional, mirrors README).",
+      "items": {
+        "type": "object",
+        "required": ["name", "role"],
+        "properties": {
+          "name": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "readOrder": {
+      "type": "array",
+      "description": "Recommended order in which an agent should read the files.",
+      "items": { "type": "string" }
+    },
+    "sourceOfTruth": {
+      "type": "object",
+      "description": "Which file is authoritative per concern when artifacts appear to disagree (they are all rendered from one dataset and should not).",
+      "required": ["intent", "geometry", "visual", "note"],
+      "properties": {
+        "intent": { "type": "string", "const": "instructions.md" },
+        "geometry": { "type": "string", "const": "annotations.json" },
+        "visual": { "type": "string", "const": "annotated.png" },
+        "note": { "type": "string" }
+      }
+    },
+    "glossary": {
+      "type": "object",
+      "description": "Machine-readable vocabulary for values emitted elsewhere in the package (annotation `type` in instructions.md/annotations.json, and correspondence `actionVerb` in instructions.md) so a consuming agent does not have to guess their semantics. Exhaustively derived from the corresponding Swift enums; every possible value is listed with a 1-line English meaning.",
+      "required": ["type", "actionVerb"],
+      "properties": {
+        "type": {
+          "type": "object",
+          "description": "Every possible Annotation.type value mapped to a 1-line meaning.",
+          "required": ["layout", "spacing", "copy", "style", "move", "resize", "add", "remove", "replace", "constraint", "behavior", "note"],
+          "properties": {
+            "layout":     { "type": "string" },
+            "spacing":    { "type": "string" },
+            "copy":       { "type": "string" },
+            "style":      { "type": "string" },
+            "move":       { "type": "string" },
+            "resize":     { "type": "string" },
+            "add":        { "type": "string" },
+            "remove":     { "type": "string" },
+            "replace":    { "type": "string" },
+            "constraint": { "type": "string" },
+            "behavior":   { "type": "string" },
+            "note":       { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "actionVerb": {
+          "type": "object",
+          "description": "Every possible Correspondence.actionVerb value (derived from ParityKind) mapped to a 1-line meaning.",
+          "required": ["ADD", "ALIGN", "REMOVE", "MATCH"],
+          "properties": {
+            "ADD":    { "type": "string" },
+            "ALIGN":  { "type": "string" },
+            "REMOVE": { "type": "string" },
+            "MATCH":  { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "annotations": {
+      "type": "array",
+      "description": "Confirmed annotations only. ID -> pixel-rect map. rect carries the single-mode targetRect (backward compatible); beforeAfter geometry is emitted as explicit beforeRect/afterRect (each in its own image's coordinate space); rect is omitted in variants mode (geometry lives in annotations.json variantRects).",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "rect": { "$ref": "#/$defs/pixelRect" },
+          "beforeRect": { "$ref": "#/$defs/pixelRect" },
+          "afterRect": { "$ref": "#/$defs/pixelRect" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pixelRect": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

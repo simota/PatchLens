@@ -1,0 +1,26 @@
+import Foundation
+
+enum PatchLensError: LocalizedError {
+    case imageLoadFailed
+    case unsupportedImageType
+    case diffFailed
+    case exportFailed
+    case redactionFailed
+    case invalidAnnotation(String)
+    case fileWriteFailed(URL)
+    case projectLoadFailed(URL)
+
+    // UI 文言は全編英語のため、アラート内でタイトル（英語）と本文の言語が混在しないよう英語に揃える。
+    var errorDescription: String? {
+        switch self {
+        case .imageLoadFailed: return "Failed to load the image."
+        case .unsupportedImageType: return "The image format is not supported."
+        case .diffFailed: return "Diff detection failed."
+        case .exportFailed: return "Export failed."
+        case .redactionFailed: return "Failed to apply redactions to the image."
+        case .invalidAnnotation(let reason): return "Invalid annotation: \(reason)"
+        case .fileWriteFailed(let url): return "Failed to write file: \(url.path)"
+        case .projectLoadFailed(let url): return "Failed to load project: \(url.path)"
+        }
+    }
+}

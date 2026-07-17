@@ -1,0 +1,74 @@
+import SwiftUI
+
+// MARK: - beforeAfter モード（BEFORE 左 / AFTER 右の並列パネル, docs/spec/06）
+extension AnnotatedCanvasView {
+    @ViewBuilder
+    func beforeAfterCanvas(proxy: GeometryProxy) -> some View {
+        let gutter: CGFloat = 1
+        let panelWidth = max(1, (proxy.size.width - gutter) / 2)
+        let panelSize = CGSize(width: panelWidth, height: proxy.size.height)
+
+        HStack(spacing: gutter) {
+            panel(role: .before, rectRole: .before, containerSize: panelSize)
+            panel(role: .after, rectRole: .after, containerSize: panelSize)
+        }
+        .contentShape(Rectangle())
+        .focusable()
+        .focused($isCanvasFocused)
+        .onDeleteCommand(perform: deleteSelectedAnnotation)
+        .environmentObject(viewModel)
+    }
+
+    /// before / after 片側パネル。自身の画像実ピクセルから独立した `CoordinateMapper` を作る。
+    /// 注釈は画像に焼き込まず、構造化データ（before/afterRect）からオーバーレイ描画する。
+    @ViewBuilder
+    private func panel(
+        role: ImageAsset.Role,
+        rectRole: AnnotationRectRole,
+        containerSize: CGSize
+    ) -> some View {
+        let image = viewModel.image(for: role)
+        let imageSize = imageSize(image: image, role: role)
+        let mapper = makeMapper(containerSize: containerSize, imageSize: imageSize)
+        let ref = viewModel.imageRef(forRole: role)
+
+        ZStack(alignment: .topLeading) {
+            Color(nsColor: .windowBackgroundColor)
+            ImageLayerView(image: image, mapper: mapper, imageSize: imageSize)
+            DiffLayerView(mapper: mapper, rectRole: rectRole)
+            AnnotationLayerView(mapper: mapper, rectRole: rectRole)
+            // ZoomInset マーカー: このパネルの役割の cropRect（before/afterCropRect）を描く。
+            // これが無いと zoomInset 作成直後にプレビューだけ出て成果が見えなくなる。
+            ZoomInsetLayerView(mapper: mapper, rectRole: rectRole)
+            // Relation コネクタ: このパネルに矩形を持つ注釈同士の関係を描く。
+            RelationLayerView(mapper: mapper, rectRole: rectRole)
+            // beforeAfter パネルでは role に対応する ImageRef のエンドポイントのみ描く。
+            CorrespondenceLayerView(mapper: mapper, imageRefFilter: ref)
+            // 選択枠: このパネルの役割 rect を強調する（single と同じ操作感）。
+            SelectionLayerView(mapper: mapper, rectRole: rectRole, imageSize: imageSize)
+            // ドラッグ中の作成プレビュー。ドラッグが発生したパネル（dragRectRole 一致）かつ、
+            // このパネルで実際に作成できるツールに限って出す
+            // （arrow/text/freehand 等は target 専用のため、プレビューだけ出ると誤解を招く）。
+            if let start = dragStart, let current = dragCurrent,
+               dragTargetID == nil, dragRedactionID == nil,
+               dragRectRole == rectRole,
+               toolCreatesInBeforeAfterPanel(viewModel.canvasState.tool) {
+                DragPreviewLayer(tool: viewModel.canvasState.tool, start: start, current: current)
+            }
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
+        .clipped()
+        .canvasZoom { factor, anchor in
+            viewModel.zoomCanvas(by: factor, around: anchor, containerSize: containerSize)
+        }
+        .gesture(canvasGesture(mapper: mapper, hasImage: image != nil, imageRef: ref, rectRole: rectRole))
+    }
+
+    /// beforeAfter パネルで実際にオブジェクトを作成できるツール（+Gestures のガードと対応）。
+    private func toolCreatesInBeforeAfterPanel(_ tool: CanvasTool) -> Bool {
+        switch tool {
+        case .pin, .rectangle, .constraint, .zoomInset, .move, .correspondence: return true
+        default: return false
+        }
+    }
+}

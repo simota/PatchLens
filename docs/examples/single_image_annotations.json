@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "1.0.0",
+  "screenName": "Login",
+  "imageWidth": 1440,
+  "imageHeight": 900,
+  "projectId": "example-single-login",
+  "title": "Login screen spacing fix",
+  "goal": "Improve spacing and clarity on the login screen.",
+  "mode": "single",
+  "images": [
+    {
+      "id": "source",
+      "role": "source",
+      "path": "assets/login-screen@2x.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2
+    }
+  ],
+  "annotations": [
+    {
+      "id": "A1",
+      "type": "spacing",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 520,
+        "width": 360,
+        "height": 48
+      },
+      "instruction": "Move primary button 24px downward.",
+      "before": "The primary button is too close to the password field.",
+      "after": "The primary button should have more comfortable spacing below the password field.",
+      "priority": "high",
+      "doNotChange": false,
+      "status": "confirmed",
+      "tags": [
+        "button",
+        "spacing"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A2",
+      "type": "copy",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 440,
+        "width": 360,
+        "height": 24
+      },
+      "instruction": "Replace helper text with: \"Use your email and password to sign in.\"",
+      "before": "Sign in to your account to continue.",
+      "after": "Use your email and password to sign in.",
+      "priority": "medium",
+      "doNotChange": false,
+      "tags": [
+        "copy",
+        "helper-text"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A3",
+      "type": "spacing",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 472,
+        "width": 360,
+        "height": 32
+      },
+      "instruction": "Increase spacing between the password field and the button to 32px.",
+      "before": "Current spacing is approximately 16px.",
+      "after": "Target spacing is 32px.",
+      "priority": "medium",
+      "doNotChange": false,
+      "tags": [
+        "spacing",
+        "form"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A4",
+      "type": "constraint",
+      "mode": "single",
+      "targetRect": {
+        "x": 48,
+        "y": 32,
+        "width": 152,
+        "height": 48
+      },
+      "instruction": "Do not change the header logo area, including mark, wordmark, or spacing.",
+      "priority": "high",
+      "doNotChange": true,
+      "constraintReason": "brandLock",
+      "tags": [
+        "constraint",
+        "logo"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A5",
+      "type": "spacing",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 472,
+        "width": 360,
+        "height": 8
+      },
+      "instruction": "Increase the padding-bottom of the input field from 8px to 16px.",
+      "priority": "medium",
+      "doNotChange": false,
+      "numericDelta": {
+        "property": "padding-bottom",
+        "beforeValue": 8,
+        "afterValue": 16,
+        "unit": "px"
+      },
+      "tags": [
+        "spacing",
+        "input"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A6",
+      "type": "move",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 600,
+        "width": 360,
+        "height": 48
+      },
+      "destinationRect": {
+        "x": 1080,
+        "y": 120,
+        "width": 360,
+        "height": 48
+      },
+      "destinationAnchor": {
+        "relativeTo": "header",
+        "placement": "inside-end"
+      },
+      "moveDelta": {
+        "dx": 420,
+        "dy": -480
+      },
+      "instruction": "Move the \"Need help?\" link from the form footer into the header, right-aligned.",
+      "before": "The help link sits below the primary button.",
+      "after": "The help link should live in the header, aligned to the right.",
+      "priority": "low",
+      "doNotChange": false,
+      "tags": [
+        "move",
+        "navigation"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A7",
+      "type": "behavior",
+      "mode": "single",
+      "targetRect": {
+        "x": 660,
+        "y": 520,
+        "width": 360,
+        "height": 48
+      },
+      "behaviorSpec": {
+        "trigger": "submit",
+        "condition": "form invalid",
+        "action": "disable button + show inline error"
+      },
+      "instruction": "Disable the Sign in button until both email and password are valid.",
+      "priority": "high",
+      "doNotChange": false,
+      "tags": [
+        "behavior",
+        "validation",
+        "button"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A8",
+      "type": "note",
+      "shape": "freehand",
+      "mode": "single",
+      "targetRect": {
+        "x": 120,
+        "y": 300,
+        "width": 240,
+        "height": 90
+      },
+      "pathPoints": [
+        { "x": 120, "y": 320 },
+        { "x": 200, "y": 300 },
+        { "x": 340, "y": 360 },
+        { "x": 360, "y": 390 }
+      ],
+      "instruction": "Tidy up the spacing across this cluster of helper links.",
+      "priority": "medium",
+      "doNotChange": false,
+      "tags": [
+        "freehand",
+        "spacing"
+      ],
+      "status": "confirmed"
+    }
+  ],
+  "directives": [
+    {
+      "id": "D1",
+      "type": "modernize",
+      "referenceStyle": {
+        "named": "material3Expressive",
+        "note": "Lean into dynamic color and larger shapes."
+      },
+      "tokenIntents": [
+        { "token": "cornerRadius", "direction": "increase", "target": "12px", "scale": "all interactive surfaces" },
+        { "token": "spacingScale", "direction": "normalize", "target": "8pt grid" },
+        { "token": "shadow", "direction": "soften", "target": "elevation tokens (no hard 1px borders)" }
+      ],
+      "appliesTo": { "scope": "wholeImage" },
+      "excludes": ["A4"],
+      "doNot": ["Do not change brand logo colors"],
+      "acceptanceCriteria": [
+        "All buttons share one corner-radius token",
+        "No element uses hard 1px hairline borders",
+        "Spacing snaps to an 8pt grid"
+      ],
+      "priority": "high"
+    }
+  ],
+  "relations": [
+    {
+      "id": "R1",
+      "from": "A1",
+      "to": "A2",
+      "kind": "align",
+      "axis": "left",
+      "value": "16px"
+    }
+  ],
+  "zoomInsets": [
+    {
+      "id": "Z1",
+      "annotationId": "A3",
+      "title": "Text & Spacing",
+      "beforeCropRect": {
+        "x": 640,
+        "y": 430,
+        "width": 400,
+        "height": 140
+      },
+      "afterCropRect": {
+        "x": 640,
+        "y": 430,
+        "width": 400,
+        "height": 160
+      },
+      "magnification": 2.0,
+      "caption": "Increase spacing from approximately 16px to 32px and update helper copy."
+    }
+  ],
+  "verifyImageRef": {
+    "id": "verify",
+    "role": "source",
+    "path": "assets/settings-card-verify.png",
+    "width": 1440,
+    "height": 900,
+    "scale": 2,
+    "alignmentOffset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "verdicts": [
+    {
+      "annotationID": "A1",
+      "verdict": "satisfied",
+      "changedPixelRatio": 0.33,
+      "source": "auto"
+    },
+    {
+      "annotationID": "A4",
+      "verdict": "satisfied",
+      "changedPixelRatio": 0.002,
+      "source": "auto"
+    },
+    {
+      "annotationID": "A6",
+      "verdict": "unclear",
+      "changedPixelRatio": 0.06,
+      "source": "auto"
+    }
+  ],
+  "redactions": [],
+  "exportConfig": {
+    "template": "codingAgentPatch",
+    "outputWidth": 1440,
+    "outputScale": 1,
+    "includeSourceImages": true,
+    "includeZoomedDetails": true,
+    "showLegend": true
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectId": "example-before-after-settings",
+  "title": "Profile settings layout alignment",
+  "goal": "Match the target layout while preserving existing behavior.",
+  "mode": "beforeAfter",
+  "images": [
+    {
+      "id": "before",
+      "role": "before",
+      "path": "assets/profile-settings-before.png",
+      "width": 1600,
+      "height": 1024,
+      "scale": 2
+    },
+    {
+      "id": "after",
+      "role": "after",
+      "path": "assets/profile-settings-after.png",
+      "width": 1600,
+      "height": 1024,
+      "scale": 2
+    }
+  ],
+  "annotations": [
+    {
+      "id": "A1",
+      "type": "layout",
+      "mode": "beforeAfter",
+      "beforeRect": {
+        "x": 720,
+        "y": 880,
+        "width": 180,
+        "height": 40
+      },
+      "afterRect": {
+        "x": 640,
+        "y": 880,
+        "width": 420,
+        "height": 60
+      },
+      "instruction": "Move Save button to align with the form content and make it full width.",
+      "priority": "high",
+      "classification": "layout_changed",
+      "tags": [
+        "button",
+        "layout"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A2",
+      "type": "copy",
+      "mode": "beforeAfter",
+      "beforeRect": {
+        "x": 300,
+        "y": 540,
+        "width": 290,
+        "height": 46
+      },
+      "afterRect": {
+        "x": 300,
+        "y": 540,
+        "width": 290,
+        "height": 46
+      },
+      "instruction": "Replace the secondary helper text with a clearer sentence.",
+      "before": "Upload a square image at least 200x200px.",
+      "after": "Upload a square image (200x200px or larger).",
+      "priority": "medium",
+      "classification": "text_changed",
+      "tags": [
+        "copy",
+        "helper-text"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A3",
+      "type": "layout",
+      "mode": "beforeAfter",
+      "beforeRect": {
+        "x": 300,
+        "y": 690,
+        "width": 620,
+        "height": 2
+      },
+      "afterRect": {
+        "x": 300,
+        "y": 690,
+        "width": 620,
+        "height": 32
+      },
+      "instruction": "Remove the gray divider and simplify spacing between sections.",
+      "priority": "medium",
+      "classification": "removed",
+      "tags": [
+        "divider",
+        "spacing"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A4",
+      "type": "layout",
+      "mode": "beforeAfter",
+      "beforeRect": {
+        "x": 280,
+        "y": 180,
+        "width": 680,
+        "height": 320
+      },
+      "afterRect": {
+        "x": 280,
+        "y": 180,
+        "width": 680,
+        "height": 360
+      },
+      "instruction": "Increase spacing and improve card padding in the profile section.",
+      "priority": "high",
+      "classification": "layout_changed",
+      "tags": [
+        "card",
+        "padding"
+      ],
+      "status": "confirmed"
+    }
+  ],
+  "zoomInsets": [
+    {
+      "id": "Z1",
+      "annotationId": "A1",
+      "title": "Save button layout",
+      "magnification": 2.0,
+      "caption": "Before uses Cancel + compact Save. After uses full-width Save aligned to the form."
+    },
+    {
+      "id": "Z2",
+      "annotationId": "A2",
+      "title": "Helper text change",
+      "magnification": 2.0,
+      "caption": "Make helper text shorter and clearer."
+    },
+    {
+      "id": "Z3",
+      "annotationId": "A3",
+      "title": "Divider / spacing",
+      "magnification": 2.0,
+      "caption": "Remove the divider and rely on spacing between sections."
+    },
+    {
+      "id": "Z4",
+      "annotationId": "A4",
+      "title": "Card padding",
+      "magnification": 2.0,
+      "caption": "Increase internal padding around the profile content."
+    }
+  ],
+  "verifyImageRef": {
+    "id": "verify",
+    "role": "after",
+    "path": "assets/profile-settings-verify.png",
+    "width": 1600,
+    "height": 1024,
+    "scale": 2,
+    "alignmentOffset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "verdicts": [
+    {
+      "annotationID": "A1",
+      "verdict": "satisfied",
+      "changedPixelRatio": 0.41,
+      "source": "auto"
+    },
+    {
+      "annotationID": "A2",
+      "verdict": "violated",
+      "changedPixelRatio": 0.004,
+      "source": "auto"
+    },
+    {
+      "annotationID": "A3",
+      "verdict": "unclear",
+      "changedPixelRatio": 0.07,
+      "source": "auto"
+    },
+    {
+      "annotationID": "A4",
+      "verdict": "satisfied",
+      "changedPixelRatio": 0.22,
+      "source": "human"
+    }
+  ],
+  "redactions": [],
+  "exportConfig": {
+    "template": "pixelDiff",
+    "outputWidth": 1600,
+    "outputScale": 1,
+    "includeSourceImages": true,
+    "includeZoomedDetails": true,
+    "showLegend": true
+  }
+}

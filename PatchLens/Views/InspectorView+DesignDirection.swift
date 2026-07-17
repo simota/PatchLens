@@ -1,0 +1,204 @@
+import SwiftUI
+
+// MARK: - Design Direction (docs/spec/14)
+extension InspectorView {
+    @ViewBuilder
+    var directiveSectionBody: some View {
+        if let directive = viewModel.project.directives.first {
+            // 最大1つ。複数化は許可しない（複数の参照スタイル＝矛盾シグナル）。
+            directiveRows(for: directive)
+        } else {
+            Label("Compile a holistic intent (e.g. \"modernize the whole design\") into a reference style + token deltas.", systemImage: "wand.and.stars")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button("Set design direction") {
+                viewModel.addDirective()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func directiveRows(for directive: ProjectDirective) -> some View {
+        let current = currentDirective(for: directive.id) ?? directive
+
+        HStack {
+            Text(directive.id)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundStyle(Color(cgColor: BadgeStyle.color(0xEC4899)))
+            Spacer()
+            Button(role: .destructive) {
+                viewModel.deleteDirective(id: directive.id)
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help("Delete \(directive.id)")
+            .accessibilityLabel("Delete \(directive.id)")
+        }
+
+        Picker("Type", selection: directiveTypeBinding(for: directive)) {
+            ForEach(DirectiveType.allCases, id: \.self) { type in
+                Text(type.rawValue.capitalized).tag(type)
+            }
+        }
+
+        Picker("Reference style", selection: directivePresetBinding(for: directive)) {
+            Text("None").tag(Optional<DesignStylePreset>.none)
+            ForEach(DesignStylePreset.allCases, id: \.self) { preset in
+                Text(preset.displayName).tag(Optional(preset))
+            }
+        }
+
+        // 選択中プリセットのキャラクター / トークン署名 / a11y 注意をライブプレビュー（出力と同内容）。
+        if let preset = current.referenceStyle?.named {
+            Text(preset.character)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !preset.tokenSignature.isEmpty {
+                let sig = preset.tokenSignature.map { "\($0.token)=\($0.value)" }.joined(separator: "; ")
+                Text("Tokens: \(sig)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let caution = preset.accessibilityCaution {
+                Label(caution, systemImage: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            }
+        }
+
+        Picker("Priority", selection: directivePriorityBinding(for: directive)) {
+            ForEach(AnnotationPriority.allCases, id: \.self) { priority in
+                Text(priority.rawValue.capitalized).tag(priority)
+            }
+        }
+
+        // Token intents（編集可能）。
+        ForEach(Array(current.tokenIntents.enumerated()), id: \.offset) { index, _ in
+            HStack {
+                IMEStableTextField("token", text: tokenIntentFieldBinding(directive: directive, index: index, field: .token))
+                IMEStableTextField("direction", text: tokenIntentFieldBinding(directive: directive, index: index, field: .direction))
+                IMEStableTextField("target", text: tokenIntentFieldBinding(directive: directive, index: index, field: .target))
+                Button(role: .destructive) {
+                    viewModel.removeTokenIntent(at: index, for: directive.id)
+                } label: {
+                    Image(systemName: "minus.circle")
+                }
+                .buttonStyle(.borderless)
+                .help("Remove token intent")
+                .accessibilityLabel("Remove token intent")
+            }
+            .font(.system(.caption, design: .monospaced))
+            // 識別子が位置（offset）ベースのため、行削除時にフォーカス中のフィールドが別 index へ
+            // 再バインドされ、IMEStableTextField の保持テキストが別 intent に書き込まれてしまう。
+            // 件数を識別子に含めて削除時に全行を再生成し、stale な再バインドを防ぐ
+            // （フォーカスは落ちるが、別 intent を上書きするより安全）。
+            .id("tokenIntent-\(index)-of-\(current.tokenIntents.count)")
+        }
+        HStack {
+            Button("+ Token") { viewModel.addTokenIntent(for: directive.id) }
+                .buttonStyle(.borderless)
+            if current.referenceStyle?.named != nil {
+                Button("Use preset tokens") { viewModel.prefillTokenIntentsFromPreset(for: directive.id) }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+            }
+        }
+
+        IMEStableTextField("Excludes (annotation ids, comma-separated)", text: directiveExcludesBinding(for: directive))
+        IMEStableTextField("Do not (one per line)", text: directiveDoNotBinding(for: directive), axis: .vertical, lineLimit: 1...4)
+        IMEStableTextField("Acceptance criteria (one per line)", text: directiveAcceptanceBinding(for: directive), axis: .vertical, lineLimit: 1...4)
+        IMEStableTextField("Note", text: directiveNoteBinding(for: directive))
+
+        // 曖昧さ診断（docs/spec/14）: 参照スタイルも token intents も無いと出力で弾かれる。
+        if current.referenceStyle?.named == nil
+            && current.referenceStyle?.referenceImageId == nil
+            && current.tokenIntents.isEmpty {
+            Text("Pick a reference style or add token intents — \"make it modern\" alone is too vague to export.")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private enum TokenIntentField { case token, direction, target }
+
+    private func tokenIntentFieldBinding(directive: ProjectDirective, index: Int, field: TokenIntentField) -> Binding<String> {
+        Binding {
+            guard let intents = currentDirective(for: directive.id)?.tokenIntents,
+                  intents.indices.contains(index) else { return "" }
+            switch field {
+            case .token:     return intents[index].token
+            case .direction: return intents[index].direction
+            case .target:    return intents[index].target ?? ""
+            }
+        } set: { value in
+            guard var intents = currentDirective(for: directive.id)?.tokenIntents,
+                  intents.indices.contains(index) else { return }
+            switch field {
+            case .token:     intents[index].token = value
+            case .direction: intents[index].direction = value
+            case .target:    intents[index].target = value.isEmpty ? nil : value
+            }
+            viewModel.setTokenIntents(intents, for: directive.id)
+        }
+    }
+
+    private func directiveTypeBinding(for directive: ProjectDirective) -> Binding<DirectiveType> {
+        Binding {
+            currentDirective(for: directive.id)?.type ?? directive.type
+        } set: { viewModel.updateDirectiveType($0, for: directive.id) }
+    }
+
+    private func directivePresetBinding(for directive: ProjectDirective) -> Binding<DesignStylePreset?> {
+        Binding {
+            currentDirective(for: directive.id)?.referenceStyle?.named
+        } set: { viewModel.updateDirectivePreset($0, for: directive.id) }
+    }
+
+    private func directivePriorityBinding(for directive: ProjectDirective) -> Binding<AnnotationPriority> {
+        Binding {
+            currentDirective(for: directive.id)?.priority ?? directive.priority
+        } set: { viewModel.updateDirectivePriority($0, for: directive.id) }
+    }
+
+    private func directiveExcludesBinding(for directive: ProjectDirective) -> Binding<String> {
+        Binding {
+            (currentDirective(for: directive.id)?.excludes ?? []).joined(separator: ", ")
+        } set: { value in
+            let list = value.split(whereSeparator: { $0 == "," || $0 == "\n" })
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            viewModel.updateDirectiveExcludes(list, for: directive.id)
+        }
+    }
+
+    private func directiveDoNotBinding(for directive: ProjectDirective) -> Binding<String> {
+        Binding {
+            (currentDirective(for: directive.id)?.doNot ?? []).joined(separator: "\n")
+        } set: { value in
+            viewModel.updateDirectiveDoNot(splitLines(value), for: directive.id)
+        }
+    }
+
+    private func directiveAcceptanceBinding(for directive: ProjectDirective) -> Binding<String> {
+        Binding {
+            (currentDirective(for: directive.id)?.acceptanceCriteria ?? []).joined(separator: "\n")
+        } set: { value in
+            viewModel.updateDirectiveAcceptance(splitLines(value), for: directive.id)
+        }
+    }
+
+    private func directiveNoteBinding(for directive: ProjectDirective) -> Binding<String> {
+        Binding {
+            currentDirective(for: directive.id)?.note ?? ""
+        } set: { viewModel.updateDirectiveNote($0, for: directive.id) }
+    }
+
+    private func splitLines(_ value: String) -> [String] {
+        value.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    private func currentDirective(for id: String) -> ProjectDirective? {
+        viewModel.project.directives.first { $0.id == id }
+    }
+}

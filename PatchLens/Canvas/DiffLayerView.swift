@@ -1,0 +1,59 @@
+import SwiftUI
+
+/// DiffEngine が抽出した差分候補をハイライト表示するレイヤー。
+/// `single` モードは `afterRect ?? beforeRect`、`beforeAfter` モードは before/after
+/// パネルでそれぞれ `beforeRect` / `afterRect` を描画する（docs/spec/06）。
+struct DiffLayerView: View {
+    @EnvironmentObject private var viewModel: ProjectViewModel
+    let mapper: CoordinateMapper
+    /// 描画対象の矩形役割。既定は single モードの fallback（after 優先）。
+    let rectRole: AnnotationRectRole
+
+    init(mapper: CoordinateMapper = CoordinateMapper(), rectRole: AnnotationRectRole = .target) {
+        self.mapper = mapper
+        self.rectRole = rectRole
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(viewModel.project.diffGroups) { group in
+                if group.status == .candidate, let rect = rect(for: group) {
+                    let viewRect = mapper.imageToView(rect)
+                    Rectangle()
+                        .stroke(Color.yellow.opacity(max(0.35, group.confidence)), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .frame(width: viewRect.width, height: viewRect.height)
+                        .position(x: viewRect.midX, y: viewRect.midY)
+
+                    // 候補 ID バッジ。枠の左上隅に表示し、Detected Diffs リストの D-id と画像領域を対応づける。
+                    diffBadge(group.id)
+                        .position(x: viewRect.minX, y: viewRect.minY)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// 差分候補の ID チップ（黄色地・黒文字）。
+    private func diffBadge(_ id: String) -> some View {
+        Text(id)
+            .font(.system(size: 12, weight: .bold, design: .monospaced))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.yellow)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(.black.opacity(0.5), lineWidth: 1))
+            )
+    }
+
+    /// このパネルで差分候補が描画に使う矩形（役割に応じて選択）。
+    private func rect(for group: DiffGroup) -> RectValue? {
+        switch rectRole {
+        case .target: return group.afterRect ?? group.beforeRect
+        case .before: return group.beforeRect
+        case .after: return group.afterRect
+        case .variant: return nil  // variants パネルでは DiffGroup は使わない（docs/spec/16）。
+        }
+    }
+}

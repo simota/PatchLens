@@ -1,0 +1,501 @@
+import Foundation
+import CoreGraphics
+
+/// コーディングエージェントに貼り付けやすい instructions.md を生成する（docs/spec/09）。
+struct MarkdownRenderer {
+
+    // MARK: - Priority sort (M-2): high → medium → low, stable tiebreak on id
+
+    /// change アノテーションを priority 降順で安定ソートする。同 priority 内は入力（= `annotations`
+    /// 配列＝表示ラベル）順を保持する。これにより同 priority の変更は表示ラベル順（A1, A2, A3 …）で並ぶ。
+    /// 内部 ID 順ではなく配列順でタイブレークする点に注意（表示ラベルは配列順から導出されるため）。
+    static func sortedChangeAnnotations(_ annotations: [Annotation]) -> [Annotation] {
+        annotations.enumerated().sorted { lhs, rhs in
+            let lp = priorityRank(lhs.element.priority)
+            let rp = priorityRank(rhs.element.priority)
+            if lp != rp { return lp < rp }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    private static func priorityRank(_ p: AnnotationPriority) -> Int {
+        switch p {
+        case .high:   return 0
+        case .medium: return 1
+        case .low:    return 2
+        }
+    }
+
+    // MARK: - Field formatting
+
+    /// ユーザー入力テキスト（instruction / detail / note）の改行を空白に正規化する。
+    /// 改行が混ざると 1 行フィールドの契約が壊れ、見出し行注入も起こり得る
+    /// （SheetRenderer+HumanReadable の吹き出し正規化と同じ規則）。
+    private func oneLine(_ text: String) -> String {
+        text.replacingOccurrences(of: "\n", with: " ")
+    }
+
+    /// 座標値をピクセル整数で出力する（切り捨てではなく四捨五入）。
+    private func px(_ value: CGFloat) -> Int {
+        Int(value.rounded())
+    }
+
+    /// copy/replace 等の現状・目標テキスト（before/after）を出力する（両分岐で共用）。
+    /// HumanSummaryRenderer の「現状：/目標：」と同じ採用規則（非 nil かつ非空のときのみ）。
+    private func appendBeforeAfterLines(_ annotation: Annotation, to lines: inout [String]) {
+        if let before = annotation.before, !before.isEmpty {
+            lines.append("Before: \(oneLine(before))")
+        }
+        if let after = annotation.after, !after.isEmpty {
+            lines.append("After: \(oneLine(after))")
+        }
+    }
+
+    /// move 注釈の移動先・変位行を出力する（single/beforeAfter と variants の両分岐で共用）。
+    private func appendMoveLines(_ annotation: Annotation, to lines: inout [String]) {
+        guard annotation.type == .move else { return }
+        if let dest = annotation.destinationRect {
+            lines.append("Move to: x=\(px(dest.x)), y=\(px(dest.y)), w=\(px(dest.width)), h=\(px(dest.height))")
+        }
+        if let anchor = annotation.destinationAnchor {
+            lines.append("Move to: \(anchor.relativeTo) (\(anchor.placement.rawValue))")
+        }
+        if let delta = annotation.moveDelta {
+            lines.append("Delta: dx=\(px(delta.dx)), dy=\(px(delta.dy))")
+        }
+    }
+
+    // MARK: - Render
+
+    /// Public entry point. imageSize: ソース画像の実ピクセル寸法（0×0 = 不明）。
+    /// scale: ソース ImageAsset の論理→ピクセル倍率（例: 2.0 = Retina）。manifest.json の image.scale と同じ値。
+    /// nil のときは未知として Canvas 行に付記しない（呼び出し側に画像が無い等）。
+    func render(project: ProjectDocument, imageSize: CGSize = .zero, scale: Double? = nil) throws -> String {
+        // 内部 ID → 表示ラベル（A1..An）。見出し・constraint・relation・residual 参照すべてに使う。
+        let labels = project.annotationDisplayLabels
+        var lines: [String] = []
+        lines.append("# UI Change Request")
+        lines.append("")
+        lines.append("## Goal")
+        lines.append(project.goal.isEmpty ? "_(not set)_" : project.goal)
+        lines.append("")
+
+        // Conformance-Driven Re-Request: 2 ラウンド目以降のみ収束コンテキストを明示する。
+        // round == 1（初回依頼）では出力しないため、既存の instructions.md は byte 不変。
+        if project.round > 1 {
+            let lastResidual = project.roundHistory.last?.residualIDs ?? []
+            lines.append("## Follow-up Request (Round \(project.round))")
+            lines.append("This is a follow-up to a previous request. Apply only the changes below; "
+                + "areas already correct are marked under \"Do not change\" and must not regress.")
+            if !lastResidual.isEmpty {
+                let residualLabels = lastResidual.map { labels[$0] ?? $0 }
+                lines.append("Carried over from the previous round: \(residualLabels.joined(separator: ", ")).")
+            }
+            lines.append("")
+        }
+
+        // M-1: Canvas size line (image pixel coordinates, origin top-left).
+        // Scale is appended when known so an agent doesn't have to cross-reference manifest.json
+        // for a value that belongs right next to the pixel dimensions it scales.
+        let w = Int(imageSize.width)
+        let h = Int(imageSize.height)
+        var canvasLine = "Canvas: \(w) x \(h) (image pixels, origin top-left)"
+        if let scale, scale > 0 {
+            canvasLine += String(format: ", scale %.1fx", scale)
+        }
+        lines.append(canvasLine)
+        lines.append("")
+
+        // Global Design Direction: 大域指示を局所変更の前に出力する（docs/spec/14）。
+        // 参照スタイルのキャラクターとトークン署名も併記し、LLM が方向性を具体的に解釈できるようにする。
+        appendDirectives(project.directives, to: &lines)
+
+        // Summary: confirmed 注釈の機械可読集計 + 人間向け平易要約（## Changes の直前）。
+        appendSummary(project: project, to: &lines)
+
+        lines.append("## Changes")
+
+        // M-2: deterministic priority order
+        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
+
+        for annotation in sorted {
+            lines.append("")
+            lines.append("### \(labels[annotation.id] ?? annotation.id) - \(annotation.type.rawValue.capitalized)")
+
+            // variants モード: 版別の指示文 + Applies to + 版別箇条書き（docs/spec/16 Change List 出力）。
+            if project.mode == .variants, let variantRects = annotation.variantRects, !variantRects.isEmpty {
+                // 有効な variantKey からラベルを解決（images 配列から引く）。
+                let variantLabelMap = Dictionary(
+                    uniqueKeysWithValues: project.images.compactMap { img -> (String, String)? in
+                        guard let v = img.variant else { return nil }
+                        return (v.key, v.label)
+                    }
+                )
+                let appliesLabels = variantRects
+                    .map { variantLabelMap[$0.variantKey] ?? $0.variantKey }
+                    .joined(separator: ", ")
+                lines.append("Instruction: \(oneLine(annotation.instruction))")
+                lines.append("Applies to: \(appliesLabels)")
+                // 版別 rect を各 variant の Image Coordinate で出力する。
+                for vr in variantRects {
+                    let label = variantLabelMap[vr.variantKey] ?? vr.variantKey
+                    let r = vr.rect
+                    lines.append("Rect (\(label)): x=\(px(r.x)), y=\(px(r.y)), w=\(px(r.width)), h=\(px(r.height))")
+                }
+                // 版別指示文オーバーライドがある場合のみ箇条書きを展開する（仕様 Change List 出力）。
+                if let vis = annotation.variantInstructions, !vis.isEmpty {
+                    for vi in vis {
+                        let label = variantLabelMap[vi.variantKey] ?? vi.variantKey
+                        lines.append("- \(label): \(oneLine(vi.instruction))")
+                    }
+                }
+                // move: variants でも JSONRenderer と同様に移動先(To)と変位(Delta)を明示する。
+                appendMoveLines(annotation, to: &lines)
+            } else {
+                // single / beforeAfter モード（従来どおり）。
+                lines.append("Instruction: \(oneLine(annotation.instruction))")
+                // M-1: emit coords for single and beforeAfter modes
+                if let rect = annotation.targetRect {
+                    lines.append("Target: x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
+                }
+                if let rect = annotation.beforeRect {
+                    lines.append("BeforeRect: x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
+                }
+                if let rect = annotation.afterRect {
+                    lines.append("AfterRect: x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
+                }
+                // move: 移動元(From=Target above) → 移動先(To) と変位(Delta)を明示する（docs/spec/09）。
+                appendMoveLines(annotation, to: &lines)
+            }
+            // copy/replace の現状・目標テキスト: HumanSummaryRenderer と同様に明示出力する
+            // （ReadabilityDiagnostics も欠落を警告するフィールドのため、出力から落とさない）。
+            appendBeforeAfterLines(annotation, to: &lines)
+            // 数値デルタ：type を問わず出力する（spacing/style/resize 等で共用）。
+            if let d = annotation.numericDelta {
+                let before = d.beforeValue.truncatingRemainder(dividingBy: 1) == 0
+                    ? String(Int(d.beforeValue)) : String(d.beforeValue)
+                let after = d.afterValue.truncatingRemainder(dividingBy: 1) == 0
+                    ? String(Int(d.afterValue)) : String(d.afterValue)
+                lines.append("Delta: \(d.property) \(before)\(d.unit) -> \(after)\(d.unit)")
+            }
+            lines.append("Priority: \(annotation.priority.rawValue.capitalized)")
+        }
+
+        // M-2: constraints section LAST。confirmed のみ出力（candidate の漏れを防ぐ。Changes/Relations と一貫）。
+        let constraints = project.annotations.filter { $0.doNotChange && $0.status == .confirmed }
+        if !constraints.isEmpty {
+            lines.append("")
+            lines.append("## Do not change")
+            for c in constraints {
+                // R-5: 構造化理由があれば末尾に "(reason: …)" を付け、なぜ触らないかを明示する。
+                let cLabel = labels[c.id] ?? c.id
+                if let reason = c.constraintReason {
+                    lines.append("- \(cLabel): \(oneLine(c.instruction)) (reason: \(reason.displayName))")
+                } else {
+                    lines.append("- \(cLabel): \(oneLine(c.instruction))")
+                }
+            }
+        }
+
+        // ignored は変更指示・PNGには含めないが、理由付き ledger を残して silent omission を防ぐ。
+        let excluded = project.annotations.filter { $0.status == .ignored }
+        if !excluded.isEmpty {
+            lines.append("")
+            lines.append("## Excluded from output")
+            for annotation in excluded {
+                let label = labels[annotation.id] ?? annotation.id
+                let trimmed = annotation.exclusionReason?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let reason = trimmed.isEmpty ? "Reason not provided (invalid exclusion)" : oneLine(trimmed)
+                lines.append("- \(label): \(reason)")
+            }
+        }
+
+        // Relations section（2注釈間の関係）。両端が確定済み注釈の relation のみ出力する（ダングリング除外）。
+        let confirmedIDs = Set(project.annotations.filter { $0.status == .confirmed }.map { $0.id })
+        let relations = project.relations.filter {
+            confirmedIDs.contains($0.from) && confirmedIDs.contains($0.to)
+        }
+        if !relations.isEmpty {
+            lines.append("")
+            lines.append("## Relations")
+            for r in relations {
+                if let note = r.note, !note.isEmpty {
+                    lines.append("- \(r.id): \(r.humanInstruction(labels: labels)) — \(oneLine(note))")
+                } else {
+                    lines.append("- \(r.id): \(r.humanInstruction(labels: labels))")
+                }
+            }
+        }
+
+        // Correspondences section（画像をまたぐ基準→対象の対応・差異指示、docs/spec/17）。
+        // LLM 視認性のためラベル付きフィールド形式（What / Detail / Where / Priority）で出力する。
+        // 基底文と自由文は連結せず分離することで、機械抽出と人間読解の両方を最適化する。
+        if !project.correspondences.isEmpty {
+            // variant キー → ユーザー設定ラベル。エンドポイント表示・基底文に焼き込む（内部キーを見せない）。
+            let variantLabels = project.variantLabelsByKey
+            lines.append("")
+            lines.append("## Correspondences")
+            for c in project.correspondences {
+                lines.append("")
+                let ref = c.reference
+                let tgt = c.target
+                let refR = ref.rect
+                let tgtR = tgt.rect
+                let refDisplay = ref.imageRef.label(variantLabels: variantLabels)
+                let tgtDisplay = tgt.imageRef.label(variantLabels: variantLabels)
+                // ヘッダ: "### C1   MISMATCH   App ← Web"
+                lines.append("### \(c.id)   \(c.parity.label)   \(tgtDisplay) ← \(refDisplay)")
+                // What: 行頭にアクション動詞アンカー（ADD/ALIGN/REMOVE/MATCH）+ 基底文
+                lines.append("- **What:** \(c.actionVerb) — \(c.baseSentence(variantLabels: variantLabels))")
+                // Detail: 自由文があるときのみ。基底文との連結を避け、ユーザー入力差別化情報を独立化。
+                if let detail = c.detail {
+                    lines.append("- **Detail:** \(oneLine(detail))")
+                }
+                // Where: 基準 / 対象座標を 1 行に併記（";" 区切り）。画像参照と rect を一意に紐付ける。
+                let refCoords = "\(refDisplay) @ x=\(px(refR.x)), y=\(px(refR.y)), w=\(px(refR.width)), h=\(px(refR.height))"
+                let tgtCoords = "\(tgtDisplay) @ x=\(px(tgtR.x)), y=\(px(tgtR.y)), w=\(px(tgtR.width)), h=\(px(tgtR.height))"
+                lines.append("- **Where:** \(refCoords); \(tgtCoords)")
+                lines.append("- **Priority:** \(c.priority.rawValue.capitalized)")
+            }
+        }
+
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Summary (機械可読集計 + 人間向け要約)
+
+    /// confirmed 注釈の type 別件数・priority 別件数・constraint 件数を出力する。
+    /// change = !doNotChange、constraint = doNotChange==true で数える（## Changes / ## Do not change と一致）。
+    private func appendSummary(project: ProjectDocument, to lines: inout [String]) {
+        let confirmed = project.annotations.filter { $0.status == .confirmed }
+        let changes     = confirmed.filter { !$0.doNotChange }
+        let constraints = confirmed.filter {  $0.doNotChange }
+
+        lines.append("## Summary")
+
+        // 集計行: type 別件数（出現した type のみ rawValue 昇順）
+        if changes.isEmpty {
+            lines.append("Changes: 0")
+        } else {
+            // type ごとのカウント
+            var typeCounts: [String: Int] = [:]
+            for annotation in changes {
+                typeCounts[annotation.type.rawValue, default: 0] += 1
+            }
+            let typeBreakdown = typeCounts.keys.sorted().map { "\($0): \(typeCounts[$0]!)" }.joined(separator: ", ")
+            lines.append("Changes: \(changes.count) (\(typeBreakdown))")
+        }
+
+        // priority 別件数（high/medium/low の順、0 件は省略）
+        let highCount   = changes.filter { $0.priority == .high   }.count
+        let mediumCount = changes.filter { $0.priority == .medium }.count
+        let lowCount    = changes.filter { $0.priority == .low    }.count
+        var priorityParts: [String] = []
+        if highCount   > 0 { priorityParts.append("high \(highCount)")   }
+        if mediumCount > 0 { priorityParts.append("medium \(mediumCount)") }
+        if lowCount    > 0 { priorityParts.append("low \(lowCount)")    }
+        if !priorityParts.isEmpty {
+            lines.append("Priority: \(priorityParts.joined(separator: ", "))")
+        }
+
+        // constraint 件数
+        if constraints.count > 0 {
+            lines.append("Constraints (do not change): \(constraints.count)")
+        }
+
+        // 人間向け平易要約
+        if confirmed.isEmpty {
+            lines.append("In plain terms: no changes requested yet.")
+        } else {
+            let kindCount = Set(changes.map { $0.type.rawValue }).count
+            var summary = "In plain terms: \(changes.count) change\(changes.count == 1 ? "" : "s") requested"
+            if kindCount > 0 {
+                summary += " across \(kindCount) kind\(kindCount == 1 ? "" : "s")"
+            }
+            if constraints.count > 0 {
+                summary += ", with \(constraints.count) protected area\(constraints.count == 1 ? "" : "s") that must not change"
+            }
+            summary += "."
+            lines.append(summary)
+        }
+
+        lines.append("")
+    }
+
+    // MARK: - Global Design Direction (docs/spec/14)
+
+    /// directives を `## Global Design Direction` セクションとして出力する。
+    /// 参照スタイルの displayName / character / tokenSignature を併記し、トークン意図・スコープ・
+    /// 禁止事項・受入基準まで構造化して LLM に渡す。directives が空なら何も出力しない。
+    private func appendDirectives(_ directives: [ProjectDirective], to lines: inout [String]) {
+        guard !directives.isEmpty else { return }
+        lines.append("## Global Design Direction")
+        for d in directives {
+            lines.append("")
+            lines.append("### \(d.id) - \(d.type.rawValue.capitalized)")
+
+            if let ref = d.referenceStyle {
+                if let preset = ref.named {
+                    lines.append("Reference style: \(preset.displayName) (\(preset.rawValue))")
+                    lines.append("Character: \(preset.character)")
+                    if !preset.tokenSignature.isEmpty {
+                        let sig = preset.tokenSignature.map { "\($0.token)=\($0.value)" }.joined(separator: "; ")
+                        lines.append("Style tokens: \(sig)")
+                    }
+                    if let caution = preset.accessibilityCaution {
+                        lines.append("Accessibility note: \(caution)")
+                    }
+                }
+                if let imageId = ref.referenceImageId {
+                    lines.append("Reference image: \(imageId)")
+                }
+                if let note = ref.note, !note.isEmpty {
+                    lines.append("Reference note: \(note)")
+                }
+            }
+
+            if !d.tokenIntents.isEmpty {
+                lines.append("Token intents:")
+                for t in d.tokenIntents {
+                    var line = "- \(t.token): \(t.direction)"
+                    if let target = t.target { line += " -> \(target)" }
+                    if let scale = t.scale { line += " (\(scale))" }
+                    lines.append(line)
+                }
+            }
+
+            lines.append("Applies to: \(scopeDescription(d.appliesTo, excludes: d.excludes))")
+
+            if !d.doNot.isEmpty {
+                lines.append("Do not:")
+                for item in d.doNot { lines.append("- \(item)") }
+            }
+            if !d.acceptanceCriteria.isEmpty {
+                lines.append("Acceptance:")
+                for item in d.acceptanceCriteria { lines.append("- \(item)") }
+            }
+            lines.append("Priority: \(d.priority.rawValue.capitalized)")
+        }
+        lines.append("")
+    }
+
+    private func scopeDescription(_ scope: DirectiveScope, excludes: [String]) -> String {
+        var base: String
+        switch scope.scope {
+        case .wholeImage:
+            base = "whole image"
+        case .region:
+            if let r = scope.regionRect {
+                base = "region x=\(px(r.x)), y=\(px(r.y)), w=\(px(r.width)), h=\(px(r.height))"
+            } else {
+                base = "region"
+            }
+        case .componentClass:
+            base = "component class: \(scope.componentClass ?? "unspecified")"
+        }
+        if !excludes.isEmpty {
+            base += " (except \(excludes.joined(separator: ", ")))"
+        }
+        return base
+    }
+
+    // MARK: - Conformance report (Conformance Pass フェーズ6)
+
+    /// `doNotChange=true` 制約注釈のうち verdict=violated のものだけを、注釈 ID 昇順
+    /// （numeric-aware、`VerifyContract.sortedAscending` と同じ規則）で抽出する（F4: docs/spec/15
+    /// 「Violated Constraints セクション」）。制約違反は Conformance Pass 中で最もトラスト影響が
+    /// 大きい失敗のため、通常注釈の violated と分離して扱う。
+    private func violatedConstraints(project: ProjectDocument) -> [(verdict: ConformanceVerdict, annotation: Annotation)] {
+        let annotationsByID = Dictionary(uniqueKeysWithValues: project.annotations.map { ($0.id, $0) })
+        let candidates = project.verdicts.filter { verdict in
+            verdict.verdict == .violated && annotationsByID[verdict.annotationID]?.doNotChange == true
+        }
+        return VerifyContract.sortedAscending(candidates).compactMap { verdict in
+            guard let annotation = annotationsByID[verdict.annotationID] else { return nil }
+            return (verdict, annotation)
+        }
+    }
+
+    /// 採点対象の矩形（Image Coordinate）。`ConformanceEngine.region(for:)` と同じフォールバック
+    /// 規則（afterRect → targetRect → beforeRect）を使う（docs/spec/15 §採点対象）。
+    private func scoredRegion(_ annotation: Annotation) -> RectValue? {
+        annotation.afterRect ?? annotation.targetRect ?? annotation.beforeRect
+    }
+
+    /// Violated Constraints セクションを出力する。0 件のときは何も出力しない（空セクションを
+    /// 作らない、docs/spec/15）。ヘッダ直下・注釈別詳細セクションより前に呼ぶこと。
+    private func appendViolatedConstraints(project: ProjectDocument, to lines: inout [String]) {
+        let items = violatedConstraints(project: project)
+        guard !items.isEmpty else { return }
+
+        let labels = project.annotationDisplayLabels
+        lines.append("## Violated Constraints")
+        lines.append("")
+        lines.append("`doNotChange=true` regions that changed anyway. Highest-trust-impact failures — review these before any other verdict.")
+        lines.append("")
+        for (verdict, annotation) in items {
+            let label = labels[annotation.id] ?? annotation.id
+            let ratioPercent = Int((verdict.changedPixelRatio * 100).rounded())
+            lines.append("### \(label)")
+            lines.append("- Instruction: \(oneLine(annotation.instruction))")
+            lines.append("- Changed pixels: \(ratioPercent)%")
+            lines.append("- Source: \(verdict.source.rawValue)")
+            if let rect = scoredRegion(annotation) {
+                lines.append("- Rect (image px): x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
+            }
+            lines.append("")
+        }
+    }
+
+    /// Conformance Pass の結果を A1/A2 … キーで列挙した conformance.md を生成する。
+    /// verdict + source（auto/human）+ 変化比率を明示し、エージェントが
+    /// 「修正が満たされたか」を機械的に解釈できる形にする。
+    /// verdict が空の場合は呼び出し側が出力をスキップする想定だが、空でも安全なヘッダを返す。
+    func renderConformance(project: ProjectDocument) -> String {
+        var lines: [String] = []
+        lines.append("# Conformance Report")
+        lines.append("")
+        lines.append("Verdicts for the post-fix verify image, keyed by annotation id.")
+        lines.append("")
+
+        if project.verdicts.isEmpty {
+            lines.append("_(no verdicts)_")
+            return lines.joined(separator: "\n")
+        }
+
+        appendViolatedConstraints(project: project, to: &lines)
+
+        // 表示ラベル（A1..An）昇順で安定出力する。内部 ID は参照キーとしてのみ使う。
+        let labels = project.annotationDisplayLabels
+        func label(_ id: String) -> String { labels[id] ?? id }
+        let sorted = project.verdicts.sorted { label($0.annotationID) < label($1.annotationID) }
+        for verdict in sorted {
+            let ratioPercent = Int((verdict.changedPixelRatio * 100).rounded())
+            lines.append("## \(label(verdict.annotationID))")
+            lines.append("- Verdict: \(verdict.verdict.rawValue)")
+            lines.append("- Source: \(verdict.source.rawValue)")
+            lines.append("- Changed pixels: \(ratioPercent)%")
+            lines.append("")
+        }
+
+        // Round history: 収束ループが 1 ラウンド以上進んでいるときだけ出力する（docs/spec/15）。
+        // エージェントが「何ラウンドで何件解決し、何が残ったか」を機械的に解釈できる形にする。
+        if !project.roundHistory.isEmpty {
+            lines.append("## Round History")
+            lines.append("")
+            // ラウンド番号昇順で安定出力する。
+            let rounds = project.roundHistory.sorted { $0.round < $1.round }
+            for r in rounds {
+                let residuals = r.residualIDs.isEmpty ? "none" : r.residualIDs.map(label).joined(separator: ", ")
+                lines.append("### Round \(r.round)")
+                lines.append("- Resolved: \(r.resolvedCount)")
+                lines.append("- Residuals: \(residuals)")
+                lines.append("")
+            }
+        }
+
+        return lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+    }
+}

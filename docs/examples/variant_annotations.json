@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "1.2.0",
+  "projectId": "example-variants-signup-cta",
+  "title": "Sign-up CTA across Web and App",
+  "goal": "Make the primary CTA full-width and align it to the form content on every platform.",
+  "screenName": "Sign up",
+  "mode": "variants",
+  "images": [
+    {
+      "id": "web",
+      "role": "source",
+      "path": "assets/signup-web.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "variant": {
+        "key": "web",
+        "label": "Web"
+      }
+    },
+    {
+      "id": "app",
+      "role": "source",
+      "path": "assets/signup-app.png",
+      "width": 1170,
+      "height": 2532,
+      "scale": 3,
+      "variant": {
+        "key": "app",
+        "label": "App"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": "A1",
+      "type": "layout",
+      "mode": "variants",
+      "variantRects": [
+        {
+          "variantKey": "web",
+          "rect": { "x": 640, "y": 120, "width": 420, "height": 56 }
+        },
+        {
+          "variantKey": "app",
+          "rect": { "x": 32, "y": 880, "width": 1106, "height": 96 }
+        }
+      ],
+      "instruction": "Make the primary CTA full-width and align it to the form content.",
+      "variantInstructions": [
+        {
+          "variantKey": "web",
+          "instruction": "Make the CTA full-width within the 720px form column."
+        },
+        {
+          "variantKey": "app",
+          "instruction": "Make the CTA full-bleed with 16px side margins."
+        }
+      ],
+      "priority": "high",
+      "tags": [
+        "cta",
+        "layout"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A2",
+      "type": "copy",
+      "mode": "variants",
+      "variantRects": [
+        {
+          "variantKey": "web",
+          "rect": { "x": 640, "y": 60, "width": 420, "height": 28 }
+        },
+        {
+          "variantKey": "app",
+          "rect": { "x": 32, "y": 760, "width": 1106, "height": 64 }
+        }
+      ],
+      "instruction": "Use the same button label on both platforms.",
+      "before": "Create account",
+      "after": "Sign up free",
+      "priority": "medium",
+      "tags": [
+        "copy",
+        "cta"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "id": "A3",
+      "type": "constraint",
+      "mode": "variants",
+      "variantRects": [
+        {
+          "variantKey": "web",
+          "rect": { "x": 48, "y": 32, "width": 160, "height": 48 }
+        },
+        {
+          "variantKey": "app",
+          "rect": { "x": 32, "y": 96, "width": 240, "height": 72 }
+        }
+      ],
+      "instruction": "Do not change the brand logo area on either platform.",
+      "priority": "high",
+      "doNotChange": true,
+      "constraintReason": "brandLock",
+      "tags": [
+        "logo"
+      ],
+      "status": "confirmed"
+    }
+  ],
+  "zoomInsets": [
+    {
+      "id": "Z1",
+      "annotationId": "A1",
+      "title": "CTA width",
+      "variantCropRects": [
+        {
+          "variantKey": "web",
+          "cropRect": { "x": 620, "y": 100, "width": 460, "height": 96 }
+        },
+        {
+          "variantKey": "app",
+          "cropRect": { "x": 16, "y": 860, "width": 1138, "height": 136 }
+        }
+      ],
+      "magnification": 2.0,
+      "caption": "CTA spans the full content width on both platforms."
+    }
+  ],
+  "relations": [],
+  "directives": [],
+  "redactions": [],
+  "exportConfig": {
+    "template": "codingAgentPatch",
+    "outputWidth": 1600,
+    "outputScale": 1,
+    "includeSourceImages": true,
+    "includeZoomedDetails": true,
+    "showLegend": true
+  }
+}

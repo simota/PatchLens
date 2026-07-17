@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// アプリのトップレベル画面。サイドバー / キャンバス / インスペクターの 3 ペイン構成。
+struct EditorView: View {
+    @EnvironmentObject private var viewModel: ProjectViewModel
+    /// UX-4: 削除トーストの表示中ラベル。nil で非表示。
+    @State private var deletionToastLabel: String?
+    /// 直前の自動消滅タイマー。連続削除時に古いタイマーを打ち切り、都度 3 秒を取り直す。
+    @State private var deletionToastDismissTask: Task<Void, Never>?
+    /// Export の人間向け副産物だけが失敗したときの警告トースト。nil で非表示。
+    @State private var exportWarningToastMessage: String?
+    /// 上と同じ理由の自動消滅タイマー（連続 Export 対応）。
+    @State private var exportWarningToastDismissTask: Task<Void, Never>?
+
+    var body: some View {
+        NavigationSplitView {
+            AssetSidebarView()
+        } content: {
+            VStack(spacing: 0) {
+                MainEditorRouteBarView()
+                Divider()
+                // ツールバーのホバーツールチップが下方向にはみ出すため、
+                // 兄弟の Canvas に被られないよう描画順を上げる。
+                ToolbarView()
+                    .zIndex(1)
+                Divider()
+                CanvasEditorView()
+            }
+            // キャンバス列を主表示とし、起動時から広く取る（右カラム固定の相棒）。
+            .navigationSplitViewColumnWidth(min: 520, ideal: 1000, max: .infinity)
+        } detail: {
+            Group {
+                if UITestSupport.isEnabled {
+                    // XCUITest では Inspector の実入力をクリップなしで操作する。
+                    // 通常起動の Inspector / ChangeList 分割は下の分岐で不変。
+                    InspectorView()
+                } else {
+                    VStack(spacing: 0) {
+                        InspectorView()
+                        Divider()
+                        ChangeListView()
+                    }
+                }
+            }
+            // 右カラム（Inspector / ChangeList）は固定幅にして、可変分をキャンバスへ回す。
+            .navigationSplitViewColumnWidth(340)
+        }
+        .navigationTitle(viewModel.project.title)
+        // UX-4: キャンバスの delete キーと Inspector のゴミ箱、どちらの削除経路でも
+        // viewModel.lastDeletedAnnotationLabel を経由してここに集約表示する
+        // （両経路の共通祖先が EditorView しかないため）。
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                if let exportWarningToastMessage {
+                    ExportWarningToastView(message: exportWarningToastMessage)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if let deletionToastLabel {
+                    DeletionToastView(label: deletionToastLabel)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(.bottom, 16)
+        }
+        .overlay(alignment: .topLeading) {
+            if UITestSupport.isEnabled, let rootDirectory = UITestSupport.rootDirectory {
+                // Sandbox が実際に割り当てたパスを XCUITest runner へ通知する。
+                // runner 側でユーザ名や container root を推測しないための test-only 契約。
+                Text(rootDirectory.path)
+                    .font(.caption2)
+                    .accessibilityIdentifier("ui-test-artifact-root|\(rootDirectory.path)")
+                    .accessibilityLabel("UI test artifact root")
+                    .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: viewModel.lastDeletedAnnotationLabel) { _, newValue in
+            guard let newValue else { return }
+            deletionToastDismissTask?.cancel()
+            withAnimation(.easeOut(duration: 0.2)) {
+                deletionToastLabel = newValue
+            }
+            deletionToastDismissTask = Task {
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    deletionToastLabel = nil
+                }
+                viewModel.lastDeletedAnnotationLabel = nil
+            }
+        }
+        // Export で人間向け副産物だけが失敗したときの非ブロッキング通知（spec/18 §エラー処理）。
+        // 削除トーストと同じ「ViewModel が Published プロパティを立てる → View が onChange で
+        // 拾って自動消滅トーストを出す」パターン（ToolbarView.exportPackage が発生源）。
+        .onChange(of: viewModel.lastExportWarningMessage) { _, newValue in
+            guard let newValue else { return }
+            exportWarningToastDismissTask?.cancel()
+            withAnimation(.easeOut(duration: 0.2)) {
+                exportWarningToastMessage = newValue
+            }
+            exportWarningToastDismissTask = Task {
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    exportWarningToastMessage = nil
+                }
+                viewModel.lastExportWarningMessage = nil
+            }
+        }
+    }
+}
+
+/// UX-4: 「Deleted A3 — ⌘Z to undo」の一時トースト。3 秒後に呼び出し側（EditorView）が
+/// 自動で消す。表示のみで副作用は持たない。
+private struct DeletionToastView: View {
+    let label: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "trash")
+            Text("Deleted \(label) — \u{2318}Z to undo")
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.3)))
+        .allowsHitTesting(false)
+    }
+}
+
+/// Export の人間向け副産物だけが失敗したときの一時トースト。3 秒後に呼び出し側（EditorView）が
+/// 自動で消す。LLM 向け Export 自体は成功しているためブロッキング alert にはしない（spec/18）。
+private struct ExportWarningToastView: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle")
+            Text(message)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .foregroundStyle(.white)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.orange.opacity(0.9))
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.3)))
+        .allowsHitTesting(false)
+    }
+}
+
+struct EditorView_Previews: PreviewProvider {
+    static var previews: some View {
+        EditorView()
+            .environmentObject(ProjectViewModel())
+    }
+}

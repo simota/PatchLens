@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11120f" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23171713'/%3E%3Cpath d='M16 15h20c9 0 15 5 15 14S45 43 36 43H27v7H16V15Zm11 10v8h8c3 0 5-1 5-4s-2-4-5-4h-8Z' fill='%23ff5b35'/%3E%3C/svg%3E">
+  <title>PatchLens｜UI修正意図をcoding agent向け3成果物へ</title>
+  <meta name="description" content="PatchLensは、スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png・instructions.md・annotations.jsonへまとめる、一般配布前のmacOSアプリです。">
+  <meta property="og:title" content="PatchLens｜UI修正意図をcoding agent向け3成果物へ">
+  <meta property="og:description" content="スクリーンショット上の変更意図とDO NOT CHANGEを、画像・Markdown・JSONへまとめるmacOSアプリ。ローカルMVP実装済み・一般配布前です。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PatchLens">
+  <meta property="og:locale" content="ja_JP">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PatchLens",
+    "description": "スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png、instructions.md、annotations.jsonへまとめる、ローカルMVP実装済み・一般配布前のmacOSアプリです。",
+    "operatingSystem": "macOS",
+    "applicationCategory": "DeveloperApplication"
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: #f3efe7;
+      --canvas-deep: #e8e1d6;
+      --surface: #fffdf8;
+      --surface-strong: #ffffff;
+      --ink: #171713;
+      --ink-soft: #555149;
+      --ink-faint: #676158;
+      --line: #c9c1b5;
+      --line-strong: #898278;
+      --signal-fill: #ff5b35;
+      --signal-soft: #ffe1d8;
+      --signal-text: #982e16;
+      --constraint-fill: #f2d04f;
+      --constraint-text: #684a00;
+      --focus: #1457d9;
+      --success: #235c3b;
+      --planned: #634c00;
+      --unverified: #712e42;
+      --reverse: #171713;
+      --reverse-text: #f5f1e8;
+      --reverse-soft: #bdb7ad;
+      --reverse-line: #4a4941;
+      --shadow: rgba(49, 37, 24, .16);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+      --max: 86rem;
+      --pad: clamp(1rem, 4vw, 4rem);
+      --section: clamp(5rem, 10vw, 9rem);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #11120f;
+        --canvas-deep: #191a16;
+        --surface: #1d1e19;
+        --surface-strong: #25261f;
+        --ink: #f5f1e8;
+        --ink-soft: #c9c2b7;
+        --ink-faint: #aaa297;
+        --line: #45453d;
+        --line-strong: #77766b;
+        --signal-fill: #ff6c49;
+        --signal-soft: #472319;
+        --signal-text: #ff9a80;
+        --constraint-fill: #9b7d1c;
+        --constraint-text: #f1d674;
+        --focus: #8fb5ff;
+        --success: #8ed2a5;
+        --planned: #f1d674;
+        --unverified: #f4a6ba;
+        --shadow: rgba(0, 0, 0, .44);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; }
+    body {
+      min-width: 20rem;
+      margin: 0;
+      overflow-x: clip;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.65;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
+    ul, ol { padding: 0; list-style: none; }
+    h1, h2, h3 { line-height: 1.05; text-wrap: balance; }
+    p { text-wrap: pretty; }
+    a { color: inherit; }
+    code, pre { font-family: var(--mono); }
+    button { font: inherit; }
+    svg { display: block; max-width: 100%; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+    summary:focus-visible { border-radius: 1px; }
+
+    .skip-link {
+      position: fixed;
+      inset: 0 auto auto 0;
+      z-index: 100;
+      transform: translateY(-110%);
+      padding: .8rem 1rem;
+      background: var(--reverse);
+      color: var(--reverse-text);
+      font-family: var(--mono);
+      font-size: .82rem;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    .shell { width: min(100%, var(--max)); margin-inline: auto; padding-inline: var(--pad); }
+    .section { padding-block: var(--section); border-bottom: 1px solid var(--line); }
+    .section-head { max-width: 52rem; margin-bottom: clamp(2.5rem, 6vw, 5rem); }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      margin-bottom: 1rem;
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: .73rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      content: attr(data-index);
+      min-width: 1.75rem;
+      padding: .08rem .28rem;
+      border: 1px solid currentColor;
+      text-align: center;
+    }
+    .section h2 {
+      max-width: 17ch;
+      font-size: clamp(2rem, 5vw, 4.6rem);
+      font-weight: 860;
+      letter-spacing: -.055em;
+    }
+    .section-lede { max-width: 43rem; margin-top: 1.2rem; color: var(--ink-soft); }
+    .mono { font-family: var(--mono); }
+    .signal-text { color: var(--signal-text); }
+    .constraint-text { color: var(--constraint-text); }
+
+    .site-header {
+      min-height: 4.5rem;
+      border-bottom: 1px solid var(--line);
+      background: var(--canvas);
+    }
+    .site-header .shell {
+      min-height: 4.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { display: inline-flex; align-items: center; gap: .7rem; font-weight: 850; letter-spacing: -.025em; }
+    .brand-mark { width: 1.7rem; height: 1.7rem; flex: none; }
+    .header-state {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: clamp(.64rem, 2vw, .74rem);
+      letter-spacing: .04em;
+      text-align: end;
+      text-transform: uppercase;
+    }
+    .header-state::before {
+      content: "";
+      width: .55rem;
+      height: .55rem;
+      flex: none;
+      border: 2px solid var(--signal-fill);
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px var(--signal-soft);
+    }
+
+    #hero {
+      min-height: calc(100svh - 4.5rem);
+      display: grid;
+      align-items: center;
+      padding-block: clamp(3rem, 7vw, 6.5rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .hero-grid {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(3rem, 7vw, 6rem);
+    }
+    .hero-copy, .hero-visual { min-width: 0; }
+    .hero-copy { animation: hero-enter 400ms ease-out both; }
+    @keyframes hero-enter {
+      from { opacity: 0; transform: translateY(.75rem); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .audience {
+      margin-bottom: 1.15rem;
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: .75rem;
+      font-weight: 800;
+      letter-spacing: .075em;
+      text-transform: uppercase;
+    }
+    #hero h1 {
+      max-width: 13ch;
+      font-size: clamp(2.7rem, 7vw, 6.35rem);
+      font-weight: 880;
+      letter-spacing: -.067em;
+    }
+    .hero-sub {
+      max-width: 40rem;
+      margin-top: 1.5rem;
+      color: var(--ink-soft);
+      font-size: clamp(1rem, 1.6vw, 1.16rem);
+    }
+    .hero-sub strong { color: var(--ink); }
+    .hero-output {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .5rem .8rem;
+      margin-top: 1.35rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--line);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: clamp(.68rem, 1.1vw, .78rem);
+    }
+    .hero-output .arrow { color: var(--signal-text); font-weight: 900; }
+    .repo-action { margin-top: 2rem; }
+    .cta-disabled, .cta-enabled {
+      width: fit-content;
+      max-width: 100%;
+      min-height: 3.35rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      padding: .78rem 1.15rem;
+      border: 2px solid var(--ink);
+      background: var(--signal-fill);
+      color: #171713;
+      box-shadow: .35rem .35rem 0 var(--ink);
+      font-weight: 850;
+      line-height: 1.35;
+    }
+    .cta-disabled { cursor: not-allowed; }
+    .cta-enabled {
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .cta-enabled:hover { transform: translate(-2px, -2px); box-shadow: .48rem .48rem 0 var(--ink); }
+    .cta-disabled svg, .cta-enabled svg { width: 1.05rem; height: 1.05rem; flex: none; }
+    .repo-note {
+      max-width: 39rem;
+      margin-top: .85rem;
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: .72rem;
+    }
+    .repo-note strong { color: var(--signal-text); }
+
+    .workbench-wrap { min-width: 0; position: relative; }
+    .input-label {
+      position: absolute;
+      z-index: 4;
+      top: -1.35rem;
+      inset-inline-start: clamp(.6rem, 3vw, 1.8rem);
+      padding: .3rem .5rem;
+      border: 1px solid var(--line-strong);
+      background: var(--canvas);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: .65rem;
+    }
+    .workbench {
+      min-width: 0;
+      min-height: clamp(26rem, 57vw, 37rem);
+      position: relative;
+      border: 1px solid var(--line-strong);
+      background: var(--canvas-deep);
+      box-shadow: 1.2rem 1.2rem 0 color-mix(in srgb, var(--line) 45%, transparent);
+    }
+    .rail-x {
+      height: 2rem;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding-inline: 2.1rem 0;
+      border-bottom: 1px solid var(--line);
+      background: var(--canvas-deep);
+    }
+    .rail-x span {
+      display: flex;
+      align-items: end;
+      padding: 0 0 .22rem .35rem;
+      border-inline-start: 1px solid var(--line-strong);
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: .53rem;
+    }
+    .rail-y {
+      width: 2.1rem;
+      position: absolute;
+      inset: 2rem auto 4.2rem 0;
+      display: grid;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      border-inline-end: 1px solid var(--line);
+      background: var(--canvas-deep);
+    }
+    .rail-y span {
+      padding: .28rem .25rem;
+      border-top: 1px solid var(--line-strong);
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: .52rem;
+      writing-mode: vertical-rl;
+    }
+    .mock-window {
+      position: absolute;
+      inset: clamp(3.7rem, 8vw, 5rem) clamp(.9rem, 5vw, 3.3rem) 6rem clamp(2.8rem, 7vw, 4.5rem);
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      box-shadow: 0 1rem 2rem var(--shadow);
+    }
+    .window-bar {
+      height: 2rem;
+      display: flex;
+      align-items: center;
+      gap: .34rem;
+      padding-inline: .75rem;
+      border-bottom: 1px solid var(--line);
+      background: var(--canvas-deep);
+    }
+    .window-bar i { width: .44rem; height: .44rem; border: 1px solid var(--line-strong); border-radius: 50%; }
+    .mock-ui { min-height: calc(100% - 2rem); position: relative; padding: 1.2rem; }
+    .ui-logo { width: 5rem; height: .58rem; background: var(--ink); opacity: .82; }
+    .ui-title { width: 60%; height: .72rem; margin-top: 2.2rem; background: var(--ink); opacity: .84; }
+    .ui-copy { width: 76%; height: .4rem; margin-top: .72rem; background: var(--line-strong); }
+    .ui-field { width: 82%; height: 2.1rem; margin-top: 1.5rem; border: 1px solid var(--line); }
+    .ui-field + .ui-field { margin-top: .58rem; }
+    .ui-button { width: 43%; height: 2.2rem; margin-top: .9rem; background: var(--ink); }
+    .annotation { position: absolute; z-index: 2; pointer-events: none; }
+    .hero-a1 { inset: 62% auto auto 9%; width: 49%; height: 18%; border: 2px solid var(--signal-fill); }
+    .hero-c1 {
+      inset: .7rem auto auto .7rem;
+      width: 38%;
+      height: 2.1rem;
+      border: 2px dashed var(--constraint-fill);
+      background: color-mix(in srgb, var(--constraint-fill) 22%, transparent);
+    }
+    .annotation-id {
+      min-width: 1.7rem;
+      height: 1.7rem;
+      position: absolute;
+      inset: -.85rem -.85rem auto auto;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--surface);
+      border-radius: 50%;
+      background: var(--signal-fill);
+      color: #171713;
+      box-shadow: 0 0 0 1px var(--signal-fill);
+      font-family: var(--mono);
+      font-size: .62rem;
+      font-weight: 900;
+    }
+    .hero-c1 .annotation-id, .proof-c1 .annotation-id {
+      background: var(--constraint-fill);
+      box-shadow: 0 0 0 1px var(--constraint-fill);
+    }
+    .constraint-label {
+      position: absolute;
+      inset: auto .18rem .1rem auto;
+      color: var(--constraint-text);
+      font-family: var(--mono);
+      font-size: clamp(.42rem, 1.1vw, .55rem);
+      font-weight: 900;
+    }
+    .reticle {
+      width: 2.7rem;
+      height: 2.7rem;
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      border: 1px solid var(--signal-fill);
+      border-radius: 50%;
+    }
+    .reticle::before, .reticle::after { content: ""; position: absolute; background: var(--signal-fill); }
+    .reticle::before { width: 1px; height: calc(100% + .8rem); inset: -.4rem auto auto 50%; }
+    .reticle::after { width: calc(100% + .8rem); height: 1px; inset: 50% auto auto -.4rem; }
+    .artifact-tape {
+      min-height: 4.2rem;
+      position: absolute;
+      inset: auto 0 0 2.1rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line-strong);
+      background: var(--reverse);
+      color: var(--reverse-text);
+    }
+    .artifact-tape span {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .65rem clamp(.32rem, 1.5vw, .75rem);
+      border-inline-end: 1px solid var(--reverse-line);
+      overflow-wrap: anywhere;
+      font-family: var(--mono);
+      font-size: clamp(.5rem, 1.1vw, .66rem);
+    }
+    .artifact-tape span:last-child { border-inline-end: 0; }
+    .artifact-tape b { color: #ff9a80; font-size: .55rem; }
+
+    #proof { position: relative; overflow: hidden; background: var(--surface); }
+    .concept-label {
+      width: fit-content;
+      margin-bottom: 1rem;
+      padding: .28rem .55rem;
+      border: 2px solid var(--signal-fill);
+      background: var(--signal-soft);
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: .72rem;
+      font-weight: 900;
+      letter-spacing: .08em;
+    }
+    .sync-stage {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1px;
+      border: 1px solid var(--line-strong);
+      background: var(--line-strong);
+      box-shadow: 1rem 1rem 0 var(--canvas-deep);
+    }
+    .artifact {
+      min-width: 0;
+      position: relative;
+      padding: clamp(1rem, 3vw, 1.6rem);
+      background: var(--surface);
+    }
+    .artifact-head {
+      display: flex;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: 1rem;
+      padding-bottom: .65rem;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: .7rem;
+    }
+    .artifact-head strong { color: var(--signal-text); }
+    .artifact-head span { color: var(--ink-faint); }
+    .proof-shot {
+      min-width: 0;
+      min-height: 29rem;
+      position: relative;
+      border: 1px solid var(--line);
+      background: var(--canvas);
+    }
+    .proof-axis-x {
+      height: 2rem;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border-bottom: 1px solid var(--line);
+    }
+    .proof-axis-x span { border-inline-start: 1px solid var(--line); }
+    .proof-window {
+      position: absolute;
+      inset: 3.3rem 2.1rem 2rem;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-strong);
+      box-shadow: .7rem .7rem 0 color-mix(in srgb, var(--line) 52%, transparent);
+    }
+    .proof-ui { min-height: calc(100% - 2rem); position: relative; padding: 1.2rem; }
+    .proof-a1 { inset: 62% auto auto 9%; width: 47%; height: 17%; border: 2px solid var(--signal-fill); }
+    .proof-a2 { inset: 41% auto auto 9%; width: 73%; height: 12%; border: 2px dashed var(--signal-fill); }
+    .proof-c1 {
+      inset: .7rem auto auto .7rem;
+      width: 38%; height: 2.1rem;
+      border: 2px dashed var(--constraint-fill);
+      background: color-mix(in srgb, var(--constraint-fill) 22%, transparent);
+    }
+    .sync-index { position: absolute; inset: .55rem auto auto .55rem; display: flex; gap: .35rem; }
+    .sync-index span {
+      min-width: 1.8rem;
+      height: 1.45rem;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--signal-fill);
+      background: var(--surface);
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: .6rem;
+      font-weight: 900;
+    }
+    .sync-index .c1 { border-color: var(--constraint-fill); color: var(--constraint-text); }
+    .artifact pre {
+      min-width: 0;
+      min-height: 12rem;
+      overflow-x: auto;
+      color: var(--ink-soft);
+      font-size: clamp(.75rem, 1.25vw, .82rem);
+      line-height: 1.72;
+      white-space: pre;
+    }
+    .code-id { color: var(--signal-text); font-weight: 900; }
+    .code-lock { color: var(--constraint-text); font-weight: 900; }
+    .sync-rail {
+      min-height: 3.2rem;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .55rem;
+      padding: .7rem 1rem;
+      background: var(--reverse);
+      color: var(--reverse-text);
+      font-family: var(--mono);
+      font-size: .65rem;
+    }
+    .sync-rail i { height: 1px; background: var(--reverse-line); }
+    .sync-rail b { color: #ff9a80; }
+    .concept-note {
+      max-width: 62rem;
+      margin: 1.6rem 0 0 auto;
+      padding-inline-start: 1rem;
+      border-inline-start: 3px solid var(--signal-fill);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: .74rem;
+    }
+    .concept-note strong { color: var(--ink); }
+
+    #how { background: var(--canvas); }
+    .steps { counter-reset: step; border-top: 1px solid var(--line-strong); }
+    .step {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(2.8rem, .18fr) minmax(0, .82fr);
+      gap: 1rem;
+      padding-block: clamp(1.8rem, 4vw, 3rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .step-num { color: var(--signal-text); font-family: var(--mono); font-size: 1rem; font-weight: 900; }
+    .step h3 { font-size: clamp(1.35rem, 2.8vw, 2.25rem); letter-spacing: -.035em; }
+    .step p { max-width: 47rem; margin-top: .7rem; color: var(--ink-soft); }
+    .step-output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem .85rem;
+      margin-top: .8rem;
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: .73rem;
+    }
+
+    #why-structured { background: var(--reverse); color: var(--reverse-text); }
+    #why-structured .eyebrow { color: #ff9a80; }
+    #why-structured .section-lede { color: var(--reverse-soft); }
+    .equation {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: .8rem;
+      padding-block: clamp(1.5rem, 4vw, 3rem);
+      border-block: 1px solid var(--reverse-line);
+      font-family: var(--mono);
+      font-size: clamp(1.35rem, 4.6vw, 4.2rem);
+      font-weight: 900;
+      letter-spacing: -.05em;
+      line-height: 1;
+    }
+    .equation .change { color: #ff9a80; }
+    .equation .lock { color: #f1d674; }
+    .equation .equals { color: var(--reverse-soft); }
+    .contract-definition {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+    .contract-definition h3 { font-family: var(--mono); font-size: .78rem; letter-spacing: .07em; }
+    .contract-definition p { margin-top: .7rem; color: var(--reverse-soft); }
+    .boundary { padding-inline-start: 1rem; border-inline-start: 3px solid #ff9a80; }
+    .boundary h3 { color: #ff9a80; }
+
+    #status { background: var(--surface); }
+    .status-table-wrap { overflow-x: auto; border: 1px solid var(--line-strong); }
+    .status-table { width: 100%; min-width: 42rem; border-collapse: collapse; text-align: start; }
+    .status-table th, .status-table td { padding: 1rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+    .status-table th { color: var(--ink-faint); font-family: var(--mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; }
+    .status-table td { color: var(--ink-soft); font-size: .9rem; }
+    .status-table tr:last-child td { border-bottom: 0; }
+    .status-label {
+      width: fit-content;
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: .68rem;
+      font-weight: 900;
+      letter-spacing: .04em;
+    }
+    .status-label::before { content: attr(data-symbol); color: var(--ink); }
+    .status-label.implemented { color: var(--success); }
+    .status-label.planned { color: var(--planned); }
+    .status-label.unverified { color: var(--unverified); }
+    .evidence-principle {
+      margin-top: 1.4rem;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: .75rem;
+    }
+    .evidence-principle strong { color: var(--ink); }
+
+    #use-cases { background: var(--canvas); }
+    .use-list { border-top: 1px solid var(--line-strong); }
+    .use-item {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(3.5rem, .14fr) minmax(0, .86fr);
+      gap: 1rem;
+      padding-block: clamp(1.6rem, 4vw, 2.5rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .use-mode { color: var(--signal-text); font-family: var(--mono); font-size: .72rem; font-weight: 900; }
+    .use-item h3 { font-size: clamp(1.3rem, 2.8vw, 2.2rem); letter-spacing: -.035em; }
+    .use-item p { max-width: 48rem; margin-top: .65rem; color: var(--ink-soft); }
+
+    #faq { background: var(--surface); }
+    .faq-list { max-width: 58rem; border-top: 1px solid var(--line-strong); }
+    details { border-bottom: 1px solid var(--line); }
+    summary {
+      min-height: 4rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding-block: 1rem;
+      cursor: pointer;
+      font-weight: 800;
+      list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before {
+      content: "+";
+      width: 1.6rem;
+      flex: none;
+      color: var(--signal-text);
+      font-family: var(--mono);
+      font-size: 1.2rem;
+    }
+    details[open] summary::before { content: "−"; }
+    details p { max-width: 49rem; padding: 0 0 1.4rem 2.6rem; color: var(--ink-soft); }
+
+    #final-cta {
+      border-bottom: 0;
+      background: var(--signal-soft);
+      text-align: center;
+    }
+    #final-cta .shell { display: flex; flex-direction: column; align-items: center; }
+    #final-cta h2 { max-width: 15ch; }
+    #final-cta .section-lede { max-width: 38rem; }
+    #final-cta .repo-action { display: flex; flex-direction: column; align-items: center; }
+    #final-cta .repo-note { text-align: center; }
+
+    .site-footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); background: var(--canvas); }
+    .site-footer .shell {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .6rem 1.5rem;
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: .68rem;
+    }
+
+    @media (min-width: 48rem) {
+      .contract-definition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .equation { grid-template-columns: auto auto auto; align-items: center; }
+    }
+
+    @media (min-width: 64rem) {
+      #hero { padding-block: 3rem; }
+      .hero-grid { grid-template-columns: minmax(0, .92fr) minmax(32rem, 1.08fr); gap: clamp(3rem, 5vw, 5rem); }
+      #hero h1 { max-width: 15ch; font-size: clamp(3.6rem, 4.8vw, 4.8rem); }
+      .sync-stage { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+      .artifact-visual { grid-row: span 2; }
+      .sync-rail { grid-column: 1 / -1; }
+      .step { grid-template-columns: minmax(4rem, .14fr) minmax(0, .86fr); }
+      .use-item { grid-template-columns: minmax(5rem, .14fr) minmax(0, .86fr); }
+    }
+
+    @media (max-width: 47.99rem) {
+      .site-header, .site-header .shell { min-height: 4rem; }
+      .brand { font-size: .94rem; }
+      .header-state { max-width: 9.5rem; }
+      #hero { min-height: auto; }
+      #hero h1 { font-size: clamp(2.65rem, 13vw, 4.2rem); }
+      .cta-disabled, .cta-enabled { width: 100%; }
+      .workbench { min-height: 27rem; box-shadow: .55rem .55rem 0 color-mix(in srgb, var(--line) 45%, transparent); }
+      .mock-window { inset: 3.8rem .75rem 6rem 2.7rem; }
+      .mock-ui, .proof-ui { padding: .8rem; }
+      .artifact-tape span { flex-direction: column; align-items: flex-start; justify-content: center; gap: .08rem; }
+      .sync-stage { box-shadow: .5rem .5rem 0 var(--canvas-deep); }
+      .proof-shot { min-height: 25rem; }
+      .proof-window { inset: 3.1rem .85rem 1.2rem; }
+      .sync-rail { grid-template-columns: auto minmax(0, 1fr) auto; }
+      .sync-rail i:nth-of-type(2), .sync-rail span:last-child { display: none; }
+      .artifact pre { font-size: .75rem; }
+      .status-table-wrap { overflow: visible; }
+      .status-table { min-width: 0; }
+      .status-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .status-table, .status-table tbody, .status-table tr, .status-table td { display: block; }
+      .status-table tr { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+      .status-table tr:last-child { border-bottom: 0; }
+      .status-table td {
+        display: grid;
+        grid-template-columns: minmax(4.5rem, .25fr) minmax(0, .75fr);
+        gap: .8rem;
+        padding: .65rem .8rem;
+        border-bottom: 0;
+      }
+      .status-table td::before {
+        content: attr(data-label);
+        color: var(--ink-faint);
+        font-family: var(--mono);
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+      }
+      .step, .use-item { grid-template-columns: minmax(2.7rem, .16fr) minmax(0, .84fr); }
+      details p { padding-inline-start: 0; }
+    }
+
+    @media (max-width: 23.99rem) {
+      body { min-width: 0; }
+      .shell { padding-inline: .8rem; }
+      .site-header .shell {
+        min-height: auto;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .3rem;
+        padding-block: .75rem;
+      }
+      .header-state { max-width: none; text-align: start; }
+      .audience, #hero h1, .hero-sub, .repo-note { overflow-wrap: anywhere; }
+      .audience { font-size: .68rem; }
+      #hero h1 {
+        max-width: 100%;
+        font-size: clamp(2.2rem, 11.5vw, 2.75rem);
+        letter-spacing: -.055em;
+        line-break: strict;
+      }
+      .hero-output { align-items: flex-start; }
+      .hero-output code { max-width: 100%; overflow-wrap: anywhere; }
+      .cta-disabled, .cta-enabled { font-size: .9rem; overflow-wrap: anywhere; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-copy { animation: none; transform: none; }
+      .cta-enabled { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+
+  <header class="site-header" aria-label="PatchLens">
+    <div class="shell">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" fill="var(--reverse)"/>
+          <path d="M7 12V7h5M25 20v5h-5" fill="none" stroke="var(--signal-fill)" stroke-width="2.4"/>
+          <circle cx="16" cy="16" r="3" fill="var(--signal-fill)"/>
+        </svg>
+        <span>PatchLens</span>
+      </div>
+      <p class="header-state">Local MVP built / 一般配布前</p>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="hero" data-purpose="hero" aria-labelledby="hero-title">
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <p class="audience">for solo developers using coding agents</p>
+          <h1 id="hero-title">「ここを直して」を、構造化された実装指示へ。</h1>
+          <p class="hero-sub">「ここ」がどこか、何を変え、何を変えないか。<strong>スクリーンショット</strong>上の対象・座標・変更内容・<strong>DO NOT CHANGE</strong>を構造化し、coding agentへ渡せる3つの成果物にまとめるmacOSアプリです。</p>
+          <p class="hero-output">
+            <code>screenshot.png</code><span class="arrow" aria-hidden="true">→</span>
+            <code>annotated.png</code><code>instructions.md</code><code>annotations.json</code>
+          </p>
+          <div class="repo-action">
+            <a class="cta-enabled" href="https://github.com/simota/PatchLens" aria-describedby="hero-repo-note">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.75 5.58 6.16.9-4.46 4.34 1.05 6.13L12 16.86l-5.5 2.89 1.05-6.13L3.1 9.28l6.15-.9L12 2.8Z" fill="currentColor"/></svg>
+              GitHubでStarして、開発を応援・確認する
+            </a>
+            <p class="repo-note" id="hero-repo-note"><strong>source repositoryをGitHubで公開しています。</strong> Starは関心を示し、あとで見つけやすくする機能です。通知はWatchで設定します。外部からの到達性は公開後の環境で検証します。</p>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="workbench-wrap">
+            <span class="input-label">INPUT / screenshot.png</span>
+            <div class="workbench" role="img" aria-label="座標レール付きのスクリーンショットでA1の変更対象とC1のDO NOT CHANGE領域を示し、3成果物へまとめる作業台の図">
+              <div class="rail-x" aria-hidden="true"><span>000</span><span>128</span><span>256</span><span>384</span><span>512 px</span></div>
+              <div class="rail-y" aria-hidden="true"><span>000</span><span>128</span><span>256</span><span>384 px</span></div>
+              <div class="mock-window" aria-hidden="true">
+                <div class="window-bar"><i></i><i></i><i></i></div>
+                <div class="mock-ui">
+                  <div class="ui-logo"></div>
+                  <div class="ui-title"></div>
+                  <div class="ui-copy"></div>
+                  <div class="ui-field"></div>
+                  <div class="ui-field"></div>
+                  <div class="ui-button"></div>
+                  <div class="annotation hero-c1"><span class="annotation-id">C1</span><span class="constraint-label">DO NOT CHANGE</span></div>
+                  <div class="annotation hero-a1"><span class="annotation-id">A1</span><span class="reticle"></span></div>
+                </div>
+              </div>
+              <div class="artifact-tape">
+                <span><b>01</b> annotated.png</span>
+                <span><b>02</b> instructions.md</span>
+                <span><b>03</b> annotations.json</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="proof" class="section" data-purpose="artifact-proof" aria-labelledby="proof-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="concept-label">CONCEPT SAMPLE</p>
+          <p class="eyebrow" data-index="02">one source / three synchronized views</p>
+          <h2 id="proof-title">3つは、別々の資料ではない。</h2>
+          <p class="section-lede">A1・A2・C1を、視覚確認用の画像、人が読むMarkdown、機械可読なJSONで共有。同じIDをたどり、変更意図と制約の対応を確認できます。</p>
+        </div>
+
+        <div class="sync-stage">
+          <article class="artifact artifact-visual" aria-labelledby="visual-artifact">
+            <header class="artifact-head"><strong id="visual-artifact">annotated.png</strong><span>visual view</span></header>
+            <div class="proof-shot" role="img" aria-label="A1とA2の変更対象、C1のDO NOT CHANGE領域を示す注釈画像の概念例">
+              <div class="proof-axis-x" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="sync-index" aria-hidden="true"><span>A1</span><span>A2</span><span class="c1">C1</span></div>
+              <div class="proof-window" aria-hidden="true">
+                <div class="window-bar"><i></i><i></i><i></i></div>
+                <div class="proof-ui">
+                  <div class="ui-logo"></div>
+                  <div class="ui-title"></div>
+                  <div class="ui-copy"></div>
+                  <div class="ui-field"></div>
+                  <div class="ui-field"></div>
+                  <div class="ui-button"></div>
+                  <div class="annotation proof-c1"><span class="annotation-id">C1</span><span class="constraint-label">DO NOT CHANGE</span></div>
+                  <div class="annotation proof-a2"><span class="annotation-id">A2</span></div>
+                  <div class="annotation proof-a1"><span class="annotation-id">A1</span><span class="reticle"></span></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="artifact" aria-labelledby="markdown-artifact">
+            <header class="artifact-head"><strong id="markdown-artifact">instructions.md</strong><span>human-readable</span></header>
+            <pre><code><span class="code-id">## A1 · Primary action</span>
+- Action: move
+- Target: (x:72, y:244, w:144, h:44)
+- Destination: y + 20
+
+<span class="code-id">## A2 · Helper text</span>
+- Action: replace copy
+- Keep alignment with A1
+
+<span class="code-lock">## C1 · Logo region</span>
+- DO NOT CHANGE</code></pre>
+          </article>
+
+          <article class="artifact" aria-labelledby="json-artifact">
+            <header class="artifact-head"><strong id="json-artifact">annotations.json</strong><span>machine-readable</span></header>
+            <pre><code>{
+  "annotations": [
+    { "id": <span class="code-id">"A1"</span>, "changeType": "move",
+      "targetRect": [72, 244, 144, 44] },
+    { "id": <span class="code-id">"A2"</span>, "changeType": "replace" },
+    { "id": <span class="code-lock">"C1"</span>, "doNotChange": true }
+  ]
+}</code></pre>
+          </article>
+
+          <div class="sync-rail" aria-hidden="true">
+            <span><b>A1 / C1</b> visual</span><i></i><span><b>A1 / C1</b> markdown</span><i></i><span><b>A1 / C1</b> json</span>
+          </div>
+        </div>
+        <p class="concept-note"><strong>CONCEPT SAMPLE:</strong> repo上のモデルと出力仕様を説明する概念例です。実生成物としての最終fixture照合前であり、利用効果を示す証拠ではありません。</p>
+      </div>
+    </section>
+
+    <section id="how" class="section" data-purpose="workflow" aria-labelledby="how-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-index="03">how it works</p>
+          <h2 id="how-title">読み込む。注釈する。書き出す。</h2>
+          <p class="section-lede">入力からhandoffまでを、3つの操作にまとめます。</p>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">01 / IMPORT</span>
+            <div><h3>画像を読み込む</h3><p>単一のUIスクリーンショット、またはbefore / afterの画像セットを読み込みます。</p></div>
+          </li>
+          <li class="step">
+            <span class="step-num">02 / ANNOTATE</span>
+            <div><h3>変更意図と制約を置く</h3><p>対象を矩形で示し、ID、座標、変更内容を記録します。触れない領域はDO NOT CHANGEとして同じデータへ含めます。</p></div>
+          </li>
+          <li class="step">
+            <span class="step-num">03 / EXPORT</span>
+            <div>
+              <h3>3形式へ書き出す</h3>
+              <p>同じ注釈データから、人の確認とcoding agentへのhandoffに使える形式を生成します。</p>
+              <p class="step-output"><code>annotated.png</code><code>instructions.md</code><code>annotations.json</code></p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="why-structured" class="section" data-purpose="implementation-contract" aria-labelledby="why-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-index="04">why structured</p>
+          <h2 id="why-title">スクリーンショットを、実装契約に。</h2>
+          <p class="section-lede">ここでいう実装契約は、変更対象と変更禁止領域を、参照可能な形で同じhandoffへ含める情報構造です。</p>
+        </div>
+        <p class="equation">
+          <span class="change">CHANGE INTENT</span>
+          <span class="lock">+ DO NOT CHANGE</span>
+          <span class="equals">= IMPLEMENTATION CONTRACT</span>
+        </p>
+        <div class="contract-definition">
+          <div>
+            <h3>WHAT IT DOES</h3>
+            <p>A1やC1を手掛かりに、画像とテキストとデータの対応関係を示します。「どこを、どう変え、どこは触れないか」を一緒に渡せます。</p>
+          </div>
+          <div class="boundary">
+            <h3>BOUNDARY</h3>
+            <p>この構造化はcoding agentの挙動やユーザー成果を約束するものではありません。機能の存在と、実際の利用結果は別の検証対象です。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="status" class="section" data-purpose="evidence-status" aria-labelledby="status-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-index="05">build status / evidence</p>
+          <h2 id="status-title">できていることと、まだのこと。</h2>
+          <p class="section-lede">ローカル実装の証拠と、これから確認する項目を分けて表示します。</p>
+        </div>
+        <div class="status-table-wrap">
+          <table class="status-table">
+            <thead><tr><th scope="col">Status</th><th scope="col">Surface</th><th scope="col">Evidence boundary</th></tr></thead>
+            <tbody>
+              <tr>
+                <td data-label="Status"><span class="status-label implemented" data-symbol="●">IMPLEMENTED</span></td>
+                <td data-label="Surface">構造化注釈、ID同期、DO NOT CHANGE、3形式のrenderer</td>
+                <td data-label="Evidence">repoのmodels、renderer code、testsで確認</td>
+              </tr>
+              <tr>
+                <td data-label="Status"><span class="status-label implemented" data-symbol="●">PUBLIC</span></td>
+                <td data-label="Surface">source repository</td>
+                <td data-label="Evidence">GitHub URLを案内。外部到達性は公開後に検証</td>
+              </tr>
+              <tr>
+                <td data-label="Status"><span class="status-label planned" data-symbol="◆">PLANNED</span></td>
+                <td data-label="Surface">一般配布、価格、配布方法</td>
+                <td data-label="Evidence">方針と時期は未定</td>
+              </tr>
+              <tr>
+                <td data-label="Status"><span class="status-label unverified" data-symbol="?">UNVERIFIED</span></td>
+                <td data-label="Surface">coding agentとの適合範囲、ユーザー成果、3秒理解</td>
+                <td data-label="Evidence">実ユーザーと公開環境での検証が必要</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="evidence-principle"><strong>Trust principle:</strong> 機能の存在とユーザー成果は、別々の証拠で判断します。statusは色だけでなく、ラベル・記号・説明でも区別しています。</p>
+      </div>
+    </section>
+
+    <section id="use-cases" class="section" data-purpose="use-case-examples" aria-labelledby="use-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-index="06">example inputs</p>
+          <h2 id="use-title">3つの入力例。</h2>
+          <p class="section-lede">3つの入力モードはローカルMVPに実装済みです。以下の使い方と、時間短縮や修正精度などの利用結果は概念例として未検証です。</p>
+        </div>
+        <ul class="use-list">
+          <li class="use-item">
+            <span class="use-mode">SINGLE</span>
+            <div><h3>1枚のUIへ変更意図を置く</h3><p>現状の画面にA1、A2、DO NOT CHANGEを置き、実装してほしい差分を記述する例。</p></div>
+          </li>
+          <li class="use-item">
+            <span class="use-mode">BEFORE / AFTER</span>
+            <div><h3>2枚の差分を対応づける</h3><p>beforeとafterの画像を並べ、移動・変更・維持する箇所をIDで対応づける例。</p></div>
+          </li>
+          <li class="use-item">
+            <span class="use-mode">VARIANTS</span>
+            <div><h3>複数案を同じ基準で示す</h3><p>UIの候補ごとに注釈を保持し、選択肢と変更意図を整理して渡す例。</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="faq" class="section" data-purpose="objection-handling" aria-labelledby="faq-title">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-index="07">faq</p>
+          <h2 id="faq-title">公開リポジトリで分かっていること。</h2>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary>いつ利用できますか？</summary>
+            <p>source repositoryはGitHubで公開しています。macOSアプリはローカルMVP実装済みですが一般配布前で、配布日と配布方法はまだ決まっていません。</p>
+          </details>
+          <details>
+            <summary>GitHubのStarで更新通知を受け取れますか？</summary>
+            <p>Starは通知機能ではありません。関心のあるrepositoryを保存し、あとで見つけやすくするために使えます。repository activityの通知はWatchから設定します。</p>
+          </details>
+          <details>
+            <summary>どのcoding agentで使えますか？</summary>
+            <p>出力は画像・Markdown・JSONですが、個々のcoding agentとの適合範囲は未検証です。検証していない特定製品との対応は表明しません。</p>
+          </details>
+          <details>
+            <summary>画像やプロジェクトはどこで処理されますか？</summary>
+            <p>現在のローカルMVPはmacOS上で動作し、プロジェクトをローカルへ保存する設計・実装です。将来の配布版については、公開時の仕様を確認してください。</p>
+          </details>
+          <details>
+            <summary>価格と配布方法は決まっていますか？</summary>
+            <p>どちらも未定です。購入、download、即時利用が可能であるかのような案内は、配布条件が確定するまで行いません。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="final-cta" class="section" data-purpose="final-cta" aria-labelledby="final-title">
+      <div class="shell">
+        <p class="eyebrow" data-index="08">follow the build</p>
+        <h2 id="final-title">UI修正意図を、3成果物へ。</h2>
+        <p class="section-lede">PatchLensはローカルMVP実装済み・一般配布前です。公開repositoryでコードと開発状況を確認できます。</p>
+        <div class="repo-action">
+          <a class="cta-enabled" href="https://github.com/simota/PatchLens" aria-describedby="final-repo-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.75 5.58 6.16.9-4.46 4.34 1.05 6.13L12 16.86l-5.5 2.89 1.05-6.13L3.1 9.28l6.15-.9L12 2.8Z" fill="currentColor"/></svg>
+            GitHubでStarして、開発を応援・確認する
+          </a>
+          <p class="repo-note" id="final-repo-note"><strong>source repositoryをGitHubで公開しています。</strong> Starは通知機能ではありません。通知はWatchで設定します。外部からの到達性は公開後の環境で検証します。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <span>PatchLens — UI change-intent compiler for macOS.</span>
+      <span>Local MVP implemented / Before general distribution</span>
+    </div>
+  </footer>
+</body>
+</html>

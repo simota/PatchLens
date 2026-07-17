@@ -1,0 +1,47 @@
+import SwiftUI
+
+/// Window chrome を含まない、スナップショット検証可能なキャンバス合成ビュー。
+///
+/// 実装は責務分離のため Swift extension で機能別ファイルに分割している:
+/// - `+SingleMode`        single モードの合成キャンバス
+/// - `+BeforeAfterMode`   BEFORE / AFTER 並列パネル（docs/spec/06）
+/// - `+VariantsMode`      N パネル横並び + variant 専用ジェスチャ（docs/spec/16）
+/// - `+Geometry`          画像サイズ解決 / CoordinateMapper 生成
+/// - `+Gestures`          single + beforeAfter 共有ジェスチャ + delete command
+///
+/// 付随する補助型は別ファイル:
+/// - `CanvasZoomModifier` スクロールホイール / ピンチによるカーソル基準ズーム
+/// - `DragPreviewLayer`   ドラッグ中の確定前プレビュー
+struct AnnotatedCanvasView: View {
+    @ObservedObject var viewModel: ProjectViewModel
+    @FocusState var isCanvasFocused: Bool
+    @State var dragStart: CGPoint?
+    @State var dragTargetID: Annotation.ID?
+    /// 掴んだマスク（Redaction）の ID。注釈グラブと排他で使う。
+    @State var dragRedactionID: String?
+    @State var lastDragLocation: CGPoint?
+    /// ドラッグ中の現在位置（ライブプレビュー軌跡用）。確定時に nil へ戻す。
+    @State var dragCurrent: CGPoint?
+    /// ドラッグが発生したパネルの役割。beforeAfter では両パネルが同じ @State を見るため、
+    /// これが無いと反対側パネルにもプレビューが鏡像表示される。確定時に nil へ戻す。
+    @State var dragRectRole: AnnotationRectRole?
+    /// freehand ツールのドラッグ軌跡（ビュー座標）。確定時に画像座標へ変換して注釈化し、空へ戻す。
+    @State var freehandPoints: [CGPoint] = []
+
+    init(viewModel: ProjectViewModel) {
+        self.viewModel = viewModel
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            switch viewModel.editorMode {
+            case .single:
+                singleCanvas(proxy: proxy)
+            case .beforeAfter:
+                beforeAfterCanvas(proxy: proxy)
+            case .variants:
+                variantsCanvas(proxy: proxy)
+            }
+        }
+    }
+}

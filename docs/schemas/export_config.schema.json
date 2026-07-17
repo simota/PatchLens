@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/export_config.schema.json",
+  "title": "PatchLens Export Config",
+  "type": "object",
+  "properties": {
+    "template": {
+      "type": "string",
+      "enum": [
+        "codingAgentPatch",
+        "pixelDiff"
+      ]
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "high",
+        "ultra"
+      ],
+      "description": "Export quality preset. Missing key defaults to 'high' for backward compatibility."
+    },
+    "outputWidth": {
+      "type": "integer",
+      "minimum": 800
+    },
+    "outputScale": {
+      "type": "number",
+      "minimum": 1
+    },
+    "includeSourceImages": {
+      "type": "boolean"
+    },
+    "includeZoomedDetails": {
+      "type": "boolean"
+    },
+    "showLegend": {
+      "type": "boolean"
+    },
+    "includeHumanReadable": {
+      "type": "boolean",
+      "default": true,
+      "description": "Emit human-readable companion files (human_summary.md / human_annotated.png) alongside the existing LLM-facing outputs (docs/spec/18). Missing key defaults to true — the human-readable variant is included unless explicitly opted out."
+    }
+  }
+}

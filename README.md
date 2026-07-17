@@ -1,0 +1,81 @@
+# PatchLens
+
+PatchLens は、UI のスクリーンショットに修正指示と「変更しない箇所」を構造化して記録し、コーディングエージェントへ渡すための macOS アプリです。注釈データから `annotated.png`、`instructions.md`、`annotations.json` を生成し、画像だけでは曖昧になりやすい実装意図を共有できます。
+
+## 開発状況
+
+現在はソースから実行できる **Local MVP** です。一般配布向けの Developer ID 署名、notarization、公開リリースはまだ完了していません。リポジトリの公開は、ダウンロード可能なアプリの提供や特定の成果を保証するものではありません。
+
+## 主な機能
+
+- 単一画像、before/after、複数 variant のプロジェクト
+- 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
+- 差分候補の検出と確認フロー
+- 注釈付き PNG、Markdown 指示、JSON データの書き出し
+- `.patchlens` パッケージによるローカル保存
+- GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
+
+## 必要な環境
+
+- macOS 14 以降
+- Swift 6 コンパイラを含む Xcode（プロジェクトは Swift 5 言語モードでビルド）
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) の `xcodegen` コマンド
+- `make`
+
+## セットアップ
+
+```sh
+git clone https://github.com/simota/PatchLens.git
+cd PatchLens
+make project
+make build
+make test
+```
+
+`PatchLens.xcodeproj` は `project.yml` から生成されるため、Git では管理しません。ソースの追加・移動後は `make project` を実行してください。
+
+## よく使うコマンド
+
+| コマンド | 用途 |
+|---|---|
+| `make project` | `project.yml` から Xcode プロジェクトを生成 |
+| `make build` | Debug 構成でアプリをビルド |
+| `make test` | ユニットテストと UI テストを実行 |
+| `make run` | ビルドしたアプリを起動 |
+| `make samples` | 合成画像を使った `.patchlens` サンプルを再生成 |
+| `make cli` | ヘッドレス検証 CLI をビルド |
+| `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
+
+Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
+
+## CLI
+
+```sh
+make cli
+build/Build/Products/Debug/patchlens verify \
+  --project /path/to/project.patchlens \
+  --screenshot /path/to/after.png
+```
+
+検証結果は JSON として標準出力へ出力されます。判定に応じた終了コードを返すため、ローカルスクリプトや CI から利用できます。
+
+## サンプルとドキュメント
+
+- [samples/README.md](samples/README.md): 合成画像だけを使った確認用プロジェクト
+- [docs/README.md](docs/README.md): プロダクト仕様、データモデル、アーキテクチャの索引
+- [docs/schemas](docs/schemas): 注釈、プロジェクト、書き出し設定の JSON Schema
+- [docs/templates](docs/templates): エージェント向け Markdown テンプレート
+
+## プライバシーとセキュリティ
+
+現行実装は、ユーザーが選択した画像とプロジェクトを Mac 上で処理します。テレメトリや解析機能、アカウント機能、外部サービスへの自動アップロードは実装していません。詳しくは [PRIVACY.md](PRIVACY.md) を参照してください。
+
+脆弱性を発見した場合は公開 Issue ではなく、[SECURITY.md](SECURITY.md) に記載した非公開の報告方法を利用してください。
+
+## コントリビューション
+
+Issue と小さく焦点を絞った Pull Request を歓迎します。開発手順と確認事項は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
+
+## ライセンス
+
+[MIT License](LICENSE) で提供します。

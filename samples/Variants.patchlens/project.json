@@ -1,0 +1,311 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "両プラットフォームでプライマリボタンをブランドブルーにする。",
+      "mode" : "variants",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "style",
+        "button"
+      ],
+      "type" : "style",
+      "variantInstructions" : [
+        {
+          "instruction" : "On App, make the button full-bleed with 16px side insets.",
+          "variantKey" : "app"
+        }
+      ],
+      "variantRects" : [
+        {
+          "rect" : {
+            "height" : 48,
+            "width" : 280,
+            "x" : 1080,
+            "y" : 60
+          },
+          "variantKey" : "web"
+        },
+        {
+          "rect" : {
+            "height" : 52,
+            "width" : 310,
+            "x" : 40,
+            "y" : 760
+          },
+          "variantKey" : "app"
+        }
+      ]
+    },
+    {
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "Use the same 16px vertical rhythm between list rows on both platforms.",
+      "mode" : "variants",
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "spacing",
+        "list"
+      ],
+      "type" : "spacing",
+      "variantRects" : [
+        {
+          "rect" : {
+            "height" : 400,
+            "width" : 600,
+            "x" : 40,
+            "y" : 200
+          },
+          "variantKey" : "web"
+        },
+        {
+          "rect" : {
+            "height" : 500,
+            "width" : 350,
+            "x" : 20,
+            "y" : 120
+          },
+          "variantKey" : "app"
+        }
+      ]
+    },
+    {
+      "constraintReason" : "accessibility",
+      "doNotChange" : true,
+      "id" : "A3",
+      "instruction" : "プラットフォーム固有のナビゲーション（Webのタブ／Appのボトムバー）は変更しないこと。",
+      "mode" : "variants",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "constraint",
+        "nav"
+      ],
+      "type" : "constraint",
+      "variantRects" : [
+        {
+          "rect" : {
+            "height" : 60,
+            "width" : 1440,
+            "x" : 0,
+            "y" : 0
+          },
+          "variantKey" : "web"
+        },
+        {
+          "rect" : {
+            "height" : 80,
+            "width" : 390,
+            "x" : 0,
+            "y" : 764
+          },
+          "variantKey" : "app"
+        }
+      ]
+    }
+  ],
+  "correspondences" : [
+    {
+      "id" : "C1",
+      "instruction" : "Keep the primary button label identical across platforms.",
+      "parity" : "shouldMatch",
+      "priority" : "high",
+      "reference" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "web"
+        },
+        "rect" : {
+          "height" : 48,
+          "width" : 280,
+          "x" : 1080,
+          "y" : 60
+        }
+      },
+      "target" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "app"
+        },
+        "rect" : {
+          "height" : 52,
+          "width" : 310,
+          "x" : 40,
+          "y" : 760
+        }
+      }
+    },
+    {
+      "id" : "C2",
+      "instruction" : "The \"Account\" section header exists on Web but is missing on App — add it.",
+      "parity" : "missing",
+      "priority" : "medium",
+      "reference" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "web"
+        },
+        "rect" : {
+          "height" : 32,
+          "width" : 200,
+          "x" : 40,
+          "y" : 120
+        }
+      },
+      "target" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "app"
+        },
+        "rect" : {
+          "height" : 28,
+          "width" : 200,
+          "x" : 20,
+          "y" : 60
+        }
+      }
+    },
+    {
+      "id" : "C3",
+      "instruction" : "The footer copy differs between platforms — align App to the Web wording.",
+      "parity" : "mismatch",
+      "priority" : "low",
+      "reference" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "web"
+        },
+        "rect" : {
+          "height" : 40,
+          "width" : 600,
+          "x" : 40,
+          "y" : 640
+        }
+      },
+      "target" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "app"
+        },
+        "rect" : {
+          "height" : 40,
+          "width" : 350,
+          "x" : 20,
+          "y" : 680
+        }
+      }
+    },
+    {
+      "id" : "C4",
+      "instruction" : "App shows a debug badge that Web does not — remove it.",
+      "parity" : "extra",
+      "priority" : "medium",
+      "reference" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "web"
+        },
+        "rect" : {
+          "height" : 40,
+          "width" : 200,
+          "x" : 1180,
+          "y" : 820
+        }
+      },
+      "target" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "app"
+        },
+        "rect" : {
+          "height" : 36,
+          "width" : 200,
+          "x" : 20,
+          "y" : 800
+        }
+      }
+    }
+  ],
+  "diffGroups" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "Web と App の設定画面をそろえる。ボタンスタイルの共通化、余白の統一、セクション構成の一致を図りつつ、プラットフォーム固有のナビゲーションは尊重する。",
+  "id" : "33333333-3333-3333-3333-333333333333",
+  "images" : [
+    {
+      "height" : 900,
+      "id" : "web",
+      "path" : "images\/settings-web@2x.png",
+      "role" : "source",
+      "scale" : 2,
+      "variant" : {
+        "key" : "web",
+        "label" : "Web"
+      },
+      "width" : 1440
+    },
+    {
+      "height" : 844,
+      "id" : "app",
+      "path" : "images\/settings-app@3x.png",
+      "role" : "source",
+      "scale" : 3,
+      "variant" : {
+        "key" : "app",
+        "label" : "App"
+      },
+      "width" : 390
+    }
+  ],
+  "mode" : "variants",
+  "preparedBy" : "Design Review",
+  "redactions" : [
+    {
+      "id" : "M1",
+      "radius" : 16,
+      "rect" : {
+        "height" : 48,
+        "width" : 600,
+        "x" : 40,
+        "y" : 200
+      },
+      "style" : "blur"
+    }
+  ],
+  "relations" : [
+
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.4.0",
+  "screenName" : "Settings",
+  "title" : "Settings parity (Web vs App)",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+
+  ]
+}

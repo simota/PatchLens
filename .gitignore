@@ -1,0 +1,25 @@
+# Xcode / Swift
+# .xcodeproj は XcodeGen が project.yml から生成する成果物
+*.xcodeproj
+DerivedData/
+build/
+.build/
+*.xcuserstate
+xcuserdata/
+*.swiftpm
+
+# macOS
+.DS_Store
+
+# `make verify-fixtures` の実行時生成物（golden JSON は PatchLensTests/Fixtures/VerifyGoldenFixtures
+# にコミットする。ここは実 .patchlens パッケージ + screenshot の再生成物のみで追跡不要）。
+/fixtures/
+
+.claude/
+
+# Local agent journals, autonomous-runner harnesses, and design workbench artifacts
+/.agents/
+/loop/
+/ralph/
+/docs/design/marquee/
+/docs/design/runway/

@@ -1,0 +1,169 @@
+import XCTest
+import CoreGraphics
+@testable import PatchLens
+
+/// 人間向け `human_summary.md` レンダラの最小カバレッジ（docs/spec/18）。
+/// 詳細な golden / 文体マッピングは専用テストでカバーする。
+final class HumanSummaryRendererTests: XCTestCase {
+
+    // MARK: - Helpers
+
+    private func makeAnnotation(
+        id: String,
+        type: AnnotationType = .spacing,
+        instruction: String = "デフォルト指示",
+        priority: AnnotationPriority = .medium,
+        doNotChange: Bool = false,
+        status: AnnotationStatus = .confirmed,
+        constraintReason: ConstraintReason? = nil,
+        targetRect: RectValue? = nil
+    ) -> Annotation {
+        Annotation(
+            id: id,
+            type: type,
+            mode: .single,
+            targetRect: targetRect,
+            beforeRect: nil,
+            afterRect: nil,
+            callout: nil,
+            instruction: instruction,
+            before: nil,
+            after: nil,
+            priority: priority,
+            classification: nil,
+            doNotChange: doNotChange,
+            tags: [],
+            status: status,
+            constraintReason: constraintReason
+        )
+    }
+
+    private let fixedDate = Date(timeIntervalSince1970: 1_750_000_000) // 2025-06-15 JST 付近
+
+    // MARK: - Empty project
+
+    func testEmptyProjectRendersStructureWithoutChanges() throws {
+        var project = ProjectDocument.empty()
+        project.title = "ログインフォーム"
+        project.goal = "全幅化する"
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("# ログインフォーム"), "タイトルは日本語のまま埋め込まれる")
+        XCTAssertTrue(md.contains("## 概要"))
+        XCTAssertTrue(md.contains("全幅化する"))
+        XCTAssertTrue(md.contains("## サマリー"))
+        XCTAssertTrue(md.contains("- 変更: 0 件"))
+        XCTAssertTrue(md.contains("- 変更しない範囲: 0 件"))
+        XCTAssertTrue(md.contains("## 変更詳細"))
+        XCTAssertTrue(md.contains("変更項目はありません。"), "confirmed 0 件は空表記を出す")
+    }
+
+    // MARK: - Confirmed change
+
+    func testConfirmedChangeRendersHeadlineAndCoordinates() throws {
+        var project = ProjectDocument.empty()
+        project.title = "Login Fix"
+        project.goal = "ログインフォームを整える"
+        project.annotations = [
+            makeAnnotation(
+                id: "A1",
+                type: .copy,
+                instruction: "ログインボタンの文言を変える",
+                priority: .high,
+                targetRect: RectValue(x: 660, y: 520, width: 360, height: 48)
+            )
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("### 変更 1 — 文言変更 (A1)"))
+        XCTAssertTrue(md.contains("- ログインボタンの文言を変える"))
+        XCTAssertTrue(md.contains("- 優先度：高"))
+        XCTAssertTrue(md.contains("<details><summary>座標</summary>"))
+        XCTAssertTrue(md.contains("- 対象：x=660, y=520, 幅 360, 高さ 48 (Image Coordinate)"))
+    }
+
+    // MARK: - Do not change (constraint)
+
+    func testConstraintAppearsInDoNotChangeSection() throws {
+        var project = ProjectDocument.empty()
+        project.title = "保護領域あり"
+        project.annotations = [
+            makeAnnotation(
+                id: "A1",
+                type: .spacing,
+                instruction: "余白を 16 → 24",
+                priority: .high,
+                targetRect: RectValue(x: 10, y: 10, width: 200, height: 40)
+            ),
+            makeAnnotation(
+                id: "A2",
+                type: .constraint,
+                instruction: "ヘッダーロゴ領域は変更しない",
+                priority: .high,
+                doNotChange: true,
+                constraintReason: .brandLock
+            )
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("## 変更しない範囲"), "constraint がある時のみセクションが出る")
+        XCTAssertTrue(md.contains("（A2）"), "ID が括弧書きで併記される")
+        XCTAssertTrue(md.contains("ブランド要件"), "constraintReason は日本語化される")
+        XCTAssertFalse(md.contains("### 変更 2"), "constraint は変更詳細に出ない")
+    }
+
+    // MARK: - Type breakdown is sorted and localized
+
+    func testTypeBreakdownIsLocalized() throws {
+        var project = ProjectDocument.empty()
+        project.title = "複合"
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .move, instruction: "移動", priority: .high),
+            makeAnnotation(id: "A2", type: .copy, instruction: "文言変更", priority: .medium),
+            makeAnnotation(id: "A3", type: .spacing, instruction: "余白", priority: .low)
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- 変更: 3 件"), "件数は合計を反映する")
+        XCTAssertTrue(md.contains("文言変更"), "type の日本語ラベルがサマリーに現れる")
+        XCTAssertTrue(md.contains("移動"))
+        XCTAssertTrue(md.contains("余白調整"))
+        XCTAssertTrue(md.contains("- 優先度: 高 1 / 中 1 / 低 1"))
+    }
+
+    // MARK: - Single instruction field (docs/spec/18)
+
+    /// 単一 instruction を日本語で書けば人間向け本文・概要にそのまま使われる。
+    func testJapaneseInstructionUsedDirectly() throws {
+        var project = ProjectDocument.empty()
+        project.title = "JA body"
+        project.goal = "日本語の目的"
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .copy, instruction: "日本語の指示本文", priority: .high)
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- 日本語の指示本文"), "instruction が本文にそのまま使われる")
+        XCTAssertTrue(md.contains("日本語の目的"), "goal が概要にそのまま使われる")
+    }
+
+    /// instruction が英語でも人間向け出力はそのまま表示する（言語はユーザー入力のまま）。
+    func testEnglishInstructionUsedDirectly() throws {
+        var project = ProjectDocument.empty()
+        project.title = "EN body"
+        project.goal = "English goal only"
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .copy, instruction: "English instruction only.", priority: .high)
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- English instruction only."), "instruction はそのまま表示される")
+        XCTAssertTrue(md.contains("English goal only"), "goal はそのまま表示される")
+    }
+}

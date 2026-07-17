@@ -1,0 +1,85 @@
+import XCTest
+import CoreGraphics
+@testable import PatchLens
+
+/// バッジ衝突回避ヘルパー（docs/spec/05・spec/18 P4）の単体テスト。
+final class BadgeLayoutTests: XCTestCase {
+
+    func testOutsideBadgeRectPrefersTopLeftOutsideTarget() {
+        let target = CGRect(x: 100, y: 100, width: 80, height: 40)
+        let result = BadgeLayout.outsideBadgeRect(
+            target: target,
+            badgeSize: CGSize(width: 30, height: 20),
+            gap: 4
+        )
+        XCTAssertEqual(result, CGRect(x: 66, y: 76, width: 30, height: 20))
+        XCTAssertFalse(result.intersects(target), "バッジは対象矩形と交差しない")
+    }
+
+    func testOutsideBadgeRectUsesContainedCandidateNearLeftEdge() {
+        let target = CGRect(x: 10, y: 100, width: 80, height: 40)
+        let bounds = CGRect(x: 0, y: 0, width: 240, height: 240)
+        let result = BadgeLayout.outsideBadgeRect(
+            target: target,
+            badgeSize: CGSize(width: 30, height: 20),
+            gap: 4,
+            bounds: bounds
+        )
+        XCTAssertTrue(bounds.contains(result), "bounds があるときは収まる候補を優先する")
+        XCTAssertFalse(result.intersects(target), "左端付近でも対象矩形を隠さない")
+        XCTAssertEqual(result.origin.y, 76, accuracy: 0.001)
+    }
+
+    func testOutsideBadgeRectFallsBelowWhenTopIsUnavailable() {
+        let target = CGRect(x: 100, y: 8, width: 80, height: 40)
+        let bounds = CGRect(x: 0, y: 0, width: 240, height: 240)
+        let result = BadgeLayout.outsideBadgeRect(
+            target: target,
+            badgeSize: CGSize(width: 30, height: 20),
+            gap: 4,
+            bounds: bounds
+        )
+        XCTAssertTrue(bounds.contains(result), "上側に置けないときも bounds 内へ置く")
+        XCTAssertGreaterThanOrEqual(result.minY, target.maxY + 4)
+        XCTAssertFalse(result.intersects(target), "下側退避でも対象矩形を隠さない")
+    }
+
+    func testNonIntersectingDesiredIsUnchanged() {
+        var placed: [CGRect] = [CGRect(x: 0, y: 0, width: 40, height: 30)]
+        let desired = CGRect(x: 200, y: 200, width: 40, height: 30)
+        let result = BadgeLayout.resolvedBadgeOrigin(desired: desired, placed: &placed, step: 34)
+        XCTAssertEqual(result, desired, "非交差なら矩形は変化しない")
+        XCTAssertTrue(placed.contains(desired), "確定矩形は placed に追加される")
+    }
+
+    func testIntersectingDesiredIsOffsetDownward() {
+        var placed: [CGRect] = [CGRect(x: 100, y: 100, width: 40, height: 30)]
+        let desired = CGRect(x: 100, y: 100, width: 40, height: 30) // 同一 → 交差
+        let step: CGFloat = 34
+        let result = BadgeLayout.resolvedBadgeOrigin(desired: desired, placed: &placed, step: step)
+        XCTAssertEqual(result.origin.x, desired.origin.x, "横位置は維持される")
+        XCTAssertGreaterThan(result.origin.y, desired.origin.y, "交差時は下方向にずれる")
+        XCTAssertFalse(result.intersects(placed[0]), "ずらした結果は既存矩形と交差しない")
+    }
+
+    func testMultipleBadgesStackWithoutOverlap() {
+        var placed: [CGRect] = []
+        let base = CGRect(x: 50, y: 50, width: 40, height: 30)
+        let step: CGFloat = 34
+        let r1 = BadgeLayout.resolvedBadgeOrigin(desired: base, placed: &placed, step: step)
+        let r2 = BadgeLayout.resolvedBadgeOrigin(desired: base, placed: &placed, step: step)
+        let r3 = BadgeLayout.resolvedBadgeOrigin(desired: base, placed: &placed, step: step)
+        XCTAssertFalse(r1.intersects(r2), "1 番目と 2 番目は重ならない")
+        XCTAssertFalse(r2.intersects(r3), "2 番目と 3 番目は重ならない")
+        XCTAssertFalse(r1.intersects(r3), "1 番目と 3 番目は重ならない")
+        XCTAssertEqual(placed.count, 3)
+    }
+
+    func testZeroStepDoesNotLoopAndAppends() {
+        var placed: [CGRect] = [CGRect(x: 0, y: 0, width: 40, height: 30)]
+        let desired = CGRect(x: 0, y: 0, width: 40, height: 30)
+        let result = BadgeLayout.resolvedBadgeOrigin(desired: desired, placed: &placed, step: 0)
+        XCTAssertEqual(result, desired, "step<=0 は回避せずそのまま確定する（無限ループ防止）")
+        XCTAssertEqual(placed.count, 2)
+    }
+}

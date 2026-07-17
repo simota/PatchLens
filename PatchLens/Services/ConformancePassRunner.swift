@@ -1,0 +1,55 @@
+import Foundation
+import CoreGraphics
+
+/// Conformance Pass のアライメント推定 + 領域採点を束ねる共有オーケストレーション（docs/spec/15）。
+///
+/// GUI（`ProjectViewModel+Conformance.runConformancePass`）とヘッドレス `patchlens verify` CLI
+/// （`HeadlessVerifyCLI`）は、どちらも必ずここを経由して `AlignmentEstimator` / `ConformanceEngine`
+/// を呼ぶ。採点対象の絞り込み（`status == .confirmed`）と baseline ロール選択も含めて 1 箇所に
+/// 集約することで、2 つの呼び出し経路がバイト単位で同一の採点結果を返すことを保証する
+/// （「採点対象・パイプライン・ガードレールは GUI パスと同一」）。
+enum ConformancePassRunner {
+
+    /// mode ごとの baseline ロール。`single`→`.source`、`beforeAfter`→`.after`。
+    /// `variants` は Conformance Pass 未対応（docs/spec/16: 全パネルが role=.source のため
+    /// baseline が任意のパネルに解決され誤った採点になる）ため nil を返す。
+    static func baselineRole(for mode: ProjectMode) -> ImageAsset.Role? {
+        switch mode {
+        case .single: return .source
+        case .beforeAfter: return .after
+        case .variants: return nil
+        }
+    }
+
+    /// `AlignmentEstimator` の既定設定での登録推定。重い同期計算（NCC 全探索）なので、
+    /// UI スレッドを持つ呼び出し側（GUI）は自身で `Task.detached` に包んで呼ぶこと。
+    static func estimateAlignment(baseline: CGImage, verify: CGImage) throws -> AlignmentResult {
+        try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
+    }
+
+    /// 確定済み注釈（`status == .confirmed`）だけを対象に `ConformanceEngine` で採点する
+    /// （docs/spec/15「採点対象」）。GUI / CLI 共通の採点コア。
+    static func grade(
+        project: ProjectDocument,
+        baseline: CGImage,
+        verify: CGImage,
+        alignment: AlignmentResult
+    ) async throws -> [ConformanceVerdict] {
+        let graded = project.annotations.filter { $0.status == .confirmed }
+        return try await ConformanceEngine().grade(
+            annotations: graded, baseline: baseline, verify: verify, alignment: alignment
+        )
+    }
+
+    /// `estimateAlignment` + `grade` を直列実行する一括ヘルパー。GUI の `Task.detached` オフロード
+    /// や手動オフセット fallback を必要としない呼び出し側（CLI 等）向け。
+    static func run(
+        project: ProjectDocument,
+        baseline: CGImage,
+        verify: CGImage
+    ) async throws -> (alignment: AlignmentResult, verdicts: [ConformanceVerdict]) {
+        let alignment = try estimateAlignment(baseline: baseline, verify: verify)
+        let verdicts = try await grade(project: project, baseline: baseline, verify: verify, alignment: alignment)
+        return (alignment, verdicts)
+    }
+}

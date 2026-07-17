@@ -1,0 +1,585 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/project.schema.json",
+  "title": "PatchLens Project",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "title",
+    "mode",
+    "images",
+    "annotations",
+    "exportConfig"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string"
+    },
+    "projectId": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "goal": {
+      "type": "string"
+    },
+    "screenName": {
+      "type": "string",
+      "description": "UI screen or view name shown in the exported sheet header."
+    },
+    "preparedBy": {
+      "type": "string",
+      "description": "Author / reviewer name shown in the exported sheet header (spec05: Prepared by)."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "single",
+        "beforeAfter",
+        "variants"
+      ]
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "path",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "source",
+              "before",
+              "after"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 1
+          },
+          "alignmentOffset": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "variant": {
+            "type": "object",
+            "description": "variants mode (docs/spec/16): the platform/form-factor axis this panel belongs to. Absent in single/beforeAfter mode. Panel order follows the images array order.",
+            "required": [
+              "key",
+              "label"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Project-unique stable key referenced by annotation.variantRects[].variantKey."
+              },
+              "label": {
+                "type": "string",
+                "description": "Human-readable platform name shown in the panel header (e.g. \"Web\", \"App\")."
+              }
+            }
+          }
+        }
+      }
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "$ref": "annotation.schema.json"
+      }
+    },
+    "diffGroups": {
+      "type": "array"
+    },
+    "zoomInsets": {
+      "type": "array"
+    },
+    "relations": {
+      "type": "array",
+      "description": "Structured relations between two annotations (the 'do-relate' counterpart to do-not-change constraints).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "description": "Reference annotation id (the baseline)."
+          },
+          "to": {
+            "type": "string",
+            "description": "Annotation id constrained relative to 'from'."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "align",
+              "equalSpacing",
+              "matchSize",
+              "sameStyle",
+              "keepRatio"
+            ]
+          },
+          "axis": {
+            "type": "string",
+            "description": "Reference axis, meaningful only when kind == align.",
+            "enum": [
+              "top",
+              "bottom",
+              "left",
+              "right",
+              "horizontalCenter",
+              "verticalCenter"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "Optional concrete target value for the relation, e.g. a pixel value (\"24px\") or a design-token name (\"space.400\")."
+          }
+        }
+      }
+    },
+    "correspondences": {
+      "type": "array",
+      "description": "Cross-image reference->target correspondences with a parity verdict (docs/spec/17). Expresses 'this part here is missing/different over there'. A separate layer from Relation (which is same-image, annotation-to-annotation).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "target",
+          "parity",
+          "instruction"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Project-unique id with 'C' prefix (C1, C2 ...). Does not conflict with A/Z/R/M/D prefixes.",
+            "pattern": "^C[0-9]+$"
+          },
+          "reference": {
+            "type": "object",
+            "description": "The baseline endpoint ('this part here').",
+            "required": ["imageRef", "rect"],
+            "properties": {
+              "imageRef": {
+                "type": "object",
+                "required": ["kind", "value"],
+                "properties": {
+                  "kind": { "type": "string", "enum": ["role", "variant"] },
+                  "value": { "type": "string", "description": "role=source|before|after, or a variant key." }
+                }
+              },
+              "rect": { "$ref": "annotation.schema.json#/$defs/rect" }
+            }
+          },
+          "target": {
+            "type": "object",
+            "description": "The endpoint where it diverges ('over there').",
+            "required": ["imageRef", "rect"],
+            "properties": {
+              "imageRef": {
+                "type": "object",
+                "required": ["kind", "value"],
+                "properties": {
+                  "kind": { "type": "string", "enum": ["role", "variant"] },
+                  "value": { "type": "string" }
+                }
+              },
+              "rect": { "$ref": "annotation.schema.json#/$defs/rect" }
+            }
+          },
+          "parity": {
+            "type": "string",
+            "enum": ["missing", "mismatch", "extra", "shouldMatch"],
+            "description": "missing = target lacks what reference has; mismatch = target differs from reference; extra = target has what reference lacks; shouldMatch = align target to reference."
+          },
+          "instruction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["high", "medium", "low"]
+          }
+        }
+      }
+    },
+    "directives": {
+      "type": "array",
+      "description": "Global, project-scoped design direction (docs/spec/14). A separate layer from rect-scoped annotations: compiles a holistic intent (e.g. 'modernize the whole design') into reference style + token intents + scope + acceptance criteria. Local annotations take precedence over directives where they conflict.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z][0-9]+$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "modernize",
+              "restyle",
+              "rebrand",
+              "densityChange",
+              "accessibilityUplift",
+              "darkMode",
+              "custom"
+            ]
+          },
+          "referenceStyle": {
+            "type": "object",
+            "description": "Target design style. Provide a named preset, a reference image, or a free-text note (or a combination). On export, the preset's character and token signature are rendered into instructions.md and annotations.json so the agent does not need to know the preset registry.",
+            "properties": {
+              "named": {
+                "type": "string",
+                "description": "Built-in design style preset (docs/spec/14 catalog).",
+                "enum": [
+                  "liquidGlass",
+                  "material3Expressive",
+                  "fluent2",
+                  "linear",
+                  "geist",
+                  "shadcnNeutral",
+                  "stripeClean",
+                  "notionWarm",
+                  "neoBrutalism",
+                  "glassmorphism",
+                  "claymorphism",
+                  "bentoDashboard",
+                  "neumorphism",
+                  "accessibleFirst",
+                  "proDense",
+                  "custom"
+                ]
+              },
+              "referenceImageId": {
+                "type": "string",
+                "description": "Image asset id used as a visual reference (for custom or supplementary direction)."
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "tokenIntents": {
+            "type": "array",
+            "description": "Structured design-token deltas. Usable independent of any preset; a preset prefills sensible defaults that the user trims or overrides.",
+            "items": {
+              "type": "object",
+              "required": [
+                "token",
+                "direction"
+              ],
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "description": "Token name (e.g. cornerRadius, spacingScale, shadow, typography, palette, density)."
+                },
+                "direction": {
+                  "type": "string",
+                  "description": "Recommended vocabulary: increase / decrease / normalize / soften / modernize / desaturate / set / comfortable / compact."
+                },
+                "target": {
+                  "type": "string",
+                  "description": "Concrete target value (e.g. \"12px\", \"8pt grid\")."
+                },
+                "scale": {
+                  "type": "string",
+                  "description": "Where it applies (e.g. \"all interactive surfaces\")."
+                }
+              }
+            }
+          },
+          "appliesTo": {
+            "type": "object",
+            "description": "Scope of the directive. Defaults to the whole image.",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "wholeImage",
+                  "region",
+                  "componentClass"
+                ]
+              },
+              "regionRect": {
+                "$ref": "annotation.schema.json#/$defs/rect"
+              },
+              "componentClass": {
+                "type": "string",
+                "description": "Target component class when scope == componentClass (e.g. \"all buttons\")."
+              }
+            }
+          },
+          "excludes": {
+            "type": "array",
+            "description": "Annotation ids excluded from this global directive (typically doNotChange / constraint annotations). The 'what not to change' layer scopes the global change.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "doNot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "acceptanceCriteria": {
+            "type": "array",
+            "description": "Machine-checkable completion criteria; can also feed Conformance verification.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verifyImageRef": {
+      "description": "Conformance Pass verify image (post-fix screenshot) registered onto the baseline. Optional; absent until a Conformance Pass is run.",
+      "type": "object",
+      "required": [
+        "id",
+        "role",
+        "path",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "source",
+            "before",
+            "after"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 1
+        },
+        "alignmentOffset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "description": "Conformance Pass per-annotation verdicts. Optional; empty until a Conformance Pass is run.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "annotationID",
+          "verdict",
+          "changedPixelRatio",
+          "source"
+        ],
+        "properties": {
+          "annotationID": {
+            "type": "string",
+            "description": "Annotation id (A1/A2 ...) this verdict grades."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "satisfied",
+              "violated",
+              "unclear"
+            ]
+          },
+          "changedPixelRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Fraction of changed pixels within the annotation region (the grading evidence)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "human"
+            ],
+            "description": "auto = engine-estimated, human = user override."
+          }
+        }
+      }
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Conformance-Driven Re-Request current round (1-based). 1 = initial request; incremented by each follow-up round. Absent in pre-1.1.0 files (defaults to 1)."
+    },
+    "annotationSeq": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Monotonic high-water counter for annotation ID (A1, A2 ...) numbering. Deleted numbers are never reused, so an external reference to A3 always points to the same annotation (ID stability). On load it self-heals to max(persisted, highest existing A-number). Absent in pre-1.4.0 files (derived from existing annotations)."
+    },
+    "roundHistory": {
+      "description": "Snapshots of completed Conformance rounds (for rounds-to-convergence measurement). Optional; empty until a follow-up round is started.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "round",
+          "verdicts",
+          "resolvedCount",
+          "residualIDs"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The round number this snapshot represents."
+          },
+          "verdicts": {
+            "type": "array",
+            "description": "The per-annotation verdicts confirmed in that round.",
+            "items": {
+              "type": "object",
+              "required": [
+                "annotationID",
+                "verdict",
+                "changedPixelRatio",
+                "source"
+              ]
+            }
+          },
+          "resolvedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Count of annotations graded satisfied (resolved) in that round."
+          },
+          "residualIDs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Annotation ids (violated + unclear) carried forward to the next round, sorted ascending."
+          }
+        }
+      }
+    },
+    "redactions": {
+      "type": "array",
+      "description": "Privacy redaction regions applied to output images only. Not emitted to instructions.md or annotations.json. Source images are not modified.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rect",
+          "style",
+          "radius"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Project-unique id with 'M' prefix (M1, M2 ...). Does not conflict with A/Z/R/D prefixes.",
+            "pattern": "^M[0-9]+$"
+          },
+          "rect": {
+            "type": "object",
+            "description": "Mask region in Image Coordinate (origin = image top-left, unit = source pixels).",
+            "required": ["x", "y", "width", "height"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "width": { "type": "number" },
+              "height": { "type": "number" }
+            }
+          },
+          "style": {
+            "type": "string",
+            "description": "Masking method. Only 'blur' (gaussian blur) is supported in MVP; enum reserved for future styles.",
+            "enum": ["blur"]
+          },
+          "radius": {
+            "type": "number",
+            "description": "Gaussian blur radius in source image pixels. Default 12.",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "exportConfig": {
+      "$ref": "export_config.schema.json"
+    }
+  }
+}

@@ -1,0 +1,319 @@
+import SwiftUI
+
+// MARK: - Annotation rows (Move / Numeric Delta含む)
+extension InspectorView {
+    @ViewBuilder
+    func rows(for annotation: Annotation) -> some View {
+        let current = currentAnnotation(for: annotation.id) ?? annotation
+        // macOS では TextField(axis:.vertical) の Return は改行ではなく確定になり改行入力できない。
+        // 複数行の修正指示（Enter で改行）を書けるよう TextEditor を使う。TextEditor は
+        // プレースホルダを持たないため、空のとき placeholderText を非操作オーバーレイで重ねる。
+        let instruction = instructionBinding(for: annotation)
+        ZStack(alignment: .topLeading) {
+            if instruction.wrappedValue.isEmpty {
+                Text(placeholderText(for: annotation))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 8)
+                    .allowsHitTesting(false)
+            }
+            IMEStableTextEditor(
+                text: instruction,
+                requestFocus: viewModel.requestedInstructionFocusID == annotation.id,
+                onFocusConsumed: { viewModel.requestedInstructionFocusID = nil }
+            )
+                .font(.body)
+                .frame(minHeight: 44, maxHeight: 160)
+                .accessibilityIdentifier("annotation-instruction-editor")
+        }
+
+        // 案B: confirmed かつ doNotChange でない注釈の instruction が空白のみのとき警告を表示する。
+        // ReadabilityDiagnostics の empty-instruction 判定（status == .confirmed && !doNotChange && trimmed.isEmpty）と整合。
+        if current.status == .confirmed && !current.doNotChange
+            && current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("Add instruction")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
+
+        Picker("Status", selection: statusBinding(for: annotation)) {
+            ForEach(AnnotationStatus.allCases, id: \.self) { status in
+                Label(status.displayName, systemImage: status.systemImage).tag(status)
+            }
+        }
+
+        if current.status == .ignored {
+            IMEStableTextField("Exclusion reason", text: exclusionReasonBinding(for: annotation), axis: .vertical, lineLimit: 1...3)
+                .accessibilityIdentifier("annotation-exclusion-reason")
+            if current.exclusionReason?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+                Text("Add an exclusion reason")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+
+        DisclosureGroup {
+            Picker("Type", selection: typeBinding(for: annotation)) {
+                ForEach(AnnotationType.allCases, id: \.self) { type in
+                    Text(type.rawValue.capitalized).tag(type)
+                }
+            }
+
+            Picker("Priority", selection: priorityBinding(for: annotation)) {
+                ForEach(AnnotationPriority.allCases, id: \.self) { priority in
+                    Text(priority.rawValue.capitalized).tag(priority)
+                }
+            }
+
+            Toggle("Keep unchanged", isOn: doNotChangeBinding(for: annotation))
+
+            // R-5: 変更禁止のときだけ、なぜ触らないかの構造化理由を選ばせる。
+            let isLocked = currentAnnotation(for: annotation.id)?.doNotChange ?? annotation.doNotChange
+            if isLocked {
+                Picker("Reason", selection: constraintReasonBinding(for: annotation)) {
+                    ForEach(ConstraintReason.allCases, id: \.self) { reason in
+                        Text(reason.displayName).tag(reason)
+                    }
+                }
+            }
+
+            if annotation.type == .move {
+                moveDestinationRows(for: annotation)
+            }
+
+            numericDeltaRows(for: annotation)
+
+            // variants モード専用: variantRects 一覧と版別指示文オーバーライド。
+            if viewModel.editorMode == .variants {
+                variantRectsRows(for: annotation)
+            }
+        } label: {
+            HStack {
+                Text("Details")
+                Spacer()
+                if let summary = detailsSummary(for: current) {
+                    Text(summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .id(annotation.id)
+    }
+
+    private func detailsSummary(for annotation: Annotation) -> String? {
+        var parts: [String] = []
+        if annotation.doNotChange { parts.append("Keep unchanged") }
+        if annotation.destinationRect != nil || annotation.destinationAnchor != nil || annotation.moveDelta != nil {
+            parts.append("Move set")
+        }
+        if annotation.numericDelta != nil { parts.append("Value set") }
+        if viewModel.editorMode == .variants, let count = annotation.variantRects?.count, count > 0 {
+            parts.append("\(count) panels")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// move 注釈の移動先サマリー（読み取り専用）と解除ボタン（docs/spec/07）。
+    @ViewBuilder
+    private func moveDestinationRows(for annotation: Annotation) -> some View {
+        let current = currentAnnotation(for: annotation.id) ?? annotation
+        if let dest = current.destinationRect {
+            Text("Move to: x=\(Int(dest.x)), y=\(Int(dest.y)), w=\(Int(dest.width)), h=\(Int(dest.height))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if let anchor = current.destinationAnchor {
+            Text("Move to: \(anchor.relativeTo) (\(anchor.placement.rawValue))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if let delta = current.moveDelta {
+            Text("Delta: dx=\(Int(delta.dx)), dy=\(Int(delta.dy))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if current.destinationRect == nil && current.destinationAnchor == nil {
+            Label("Set a destination from the canvas to show the move arrow.", systemImage: "arrow.up.right")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Button("Clear destination") {
+                viewModel.clearMoveDestination(for: annotation.id)
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
+    /// 数値デルタの編集行。property/beforeValue/afterValue/unit の入力欄を提供する。
+    /// numericDelta が nil のときは空欄が表示され、property に入力すると自動で初期化する。
+    @ViewBuilder
+    private func numericDeltaRows(for annotation: Annotation) -> some View {
+        let current = currentAnnotation(for: annotation.id) ?? annotation
+        let hasDelta = current.numericDelta != nil
+
+        IMEStableTextField("Numeric delta property (e.g. padding)", text: numericDeltaPropertyBinding(for: annotation))
+
+        if hasDelta {
+            HStack {
+                TextField("Before", value: numericDeltaBeforeBinding(for: annotation), format: .number)
+                    .frame(maxWidth: .infinity)
+                Text("→")
+                    .foregroundStyle(.secondary)
+                TextField("After", value: numericDeltaAfterBinding(for: annotation), format: .number)
+                    .frame(maxWidth: .infinity)
+                IMEStableTextField("Unit", text: numericDeltaUnitBinding(for: annotation))
+                    .frame(width: 48)
+            }
+            .font(.system(.body, design: .monospaced))
+
+            Button("Clear numeric delta") {
+                viewModel.updateNumericDelta(nil, for: annotation.id)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func numericDeltaPropertyBinding(for annotation: Annotation) -> Binding<String> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.numericDelta?.property ?? ""
+        } set: { value in
+            let current = currentAnnotation(for: annotation.id) ?? annotation
+            if value.isEmpty {
+                viewModel.updateNumericDelta(nil, for: annotation.id)
+            } else {
+                let existing = current.numericDelta
+                viewModel.updateNumericDelta(
+                    NumericDelta(
+                        property: value,
+                        beforeValue: existing?.beforeValue ?? 0,
+                        afterValue: existing?.afterValue ?? 0,
+                        unit: existing?.unit ?? ""
+                    ),
+                    for: annotation.id
+                )
+            }
+        }
+    }
+
+    private func numericDeltaBeforeBinding(for annotation: Annotation) -> Binding<Double> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.numericDelta?.beforeValue ?? 0
+        } set: { value in
+            let current = currentAnnotation(for: annotation.id) ?? annotation
+            guard let existing = current.numericDelta else { return }
+            viewModel.updateNumericDelta(
+                NumericDelta(property: existing.property, beforeValue: value, afterValue: existing.afterValue, unit: existing.unit),
+                for: annotation.id
+            )
+        }
+    }
+
+    private func numericDeltaAfterBinding(for annotation: Annotation) -> Binding<Double> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.numericDelta?.afterValue ?? 0
+        } set: { value in
+            let current = currentAnnotation(for: annotation.id) ?? annotation
+            guard let existing = current.numericDelta else { return }
+            viewModel.updateNumericDelta(
+                NumericDelta(property: existing.property, beforeValue: existing.beforeValue, afterValue: value, unit: existing.unit),
+                for: annotation.id
+            )
+        }
+    }
+
+    private func numericDeltaUnitBinding(for annotation: Annotation) -> Binding<String> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.numericDelta?.unit ?? ""
+        } set: { value in
+            let current = currentAnnotation(for: annotation.id) ?? annotation
+            guard let existing = current.numericDelta else { return }
+            viewModel.updateNumericDelta(
+                NumericDelta(property: existing.property, beforeValue: existing.beforeValue, afterValue: existing.afterValue, unit: value),
+                for: annotation.id
+            )
+        }
+    }
+
+    private func instructionBinding(for annotation: Annotation) -> Binding<String> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.instruction ?? annotation.instruction
+        } set: { instruction in
+            viewModel.updateInstruction(instruction, for: annotation.id)
+        }
+    }
+
+    private func typeBinding(for annotation: Annotation) -> Binding<AnnotationType> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.type ?? annotation.type
+        } set: { type in
+            let priority = currentAnnotation(for: annotation.id)?.priority ?? annotation.priority
+            viewModel.updateAnnotation(id: annotation.id, type: type, priority: priority)
+        }
+    }
+
+    private func priorityBinding(for annotation: Annotation) -> Binding<AnnotationPriority> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.priority ?? annotation.priority
+        } set: { priority in
+            let type = currentAnnotation(for: annotation.id)?.type ?? annotation.type
+            viewModel.updateAnnotation(id: annotation.id, type: type, priority: priority)
+        }
+    }
+
+    private func statusBinding(for annotation: Annotation) -> Binding<AnnotationStatus> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.status ?? annotation.status
+        } set: { status in
+            viewModel.updateAnnotationStatus(status, for: annotation.id)
+        }
+    }
+
+    private func exclusionReasonBinding(for annotation: Annotation) -> Binding<String> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.exclusionReason ?? ""
+        } set: { reason in
+            viewModel.updateExclusionReason(reason, for: annotation.id)
+        }
+    }
+
+    /// 構造化理由の選択。未設定（nil）は既定 `.other` を表示する（Picker は非 Optional 値を要求するため）。
+    private func constraintReasonBinding(for annotation: Annotation) -> Binding<ConstraintReason> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.constraintReason ?? annotation.constraintReason ?? .other
+        } set: { reason in
+            viewModel.updateConstraintReason(reason, for: annotation.id)
+        }
+    }
+
+    private func doNotChangeBinding(for annotation: Annotation) -> Binding<Bool> {
+        Binding {
+            currentAnnotation(for: annotation.id)?.doNotChange ?? annotation.doNotChange
+        } set: { value in
+            viewModel.updateDoNotChange(value, for: annotation.id)
+        }
+    }
+
+    // 案A: AnnotationType 別プレースホルダ。shape == .text はラベル注釈なので従来通り "Label text" を優先する。
+    // 各例文は LLM 向け命令形（動詞+対象+数値/単位）の手本。
+    private func placeholderText(for annotation: Annotation) -> String {
+        if annotation.shape == .text { return "Label text" }
+        let current = currentAnnotation(for: annotation.id) ?? annotation
+        switch current.type {
+        case .layout:     return "e.g. Align the form fields to an 8pt baseline grid"
+        case .spacing:    return "e.g. Increase the gap between cards to 24px"
+        case .copy:       return "e.g. Change the label to \"Sign up free\""
+        case .style:      return "e.g. Use brand primary #0057FF for the CTA"
+        case .move:       return "e.g. Move the button 24px below the header"
+        case .resize:     return "e.g. Make the banner full-width on mobile"
+        case .add:        return "e.g. Add a centered loading spinner"
+        case .remove:     return "e.g. Remove the redundant Cancel link"
+        case .replace:    return "e.g. Replace the icon with its outlined variant"
+        case .constraint: return "e.g. Keep the logo and its spacing unchanged"
+        case .behavior:   return "e.g. Disable Submit until all required fields are valid"
+        case .note:       return "e.g. This area needs an accessibility review"
+        }
+    }
+}

@@ -1,0 +1,31 @@
+{
+  "alignment" : {
+    "confidence" : 0.8105139599097589,
+    "offset" : {
+      "x" : 0,
+      "y" : 0
+    },
+    "scale" : 1
+  },
+  "contractVersion" : "1.0",
+  "summary" : {
+    "satisfied" : 2,
+    "unclear" : 0,
+    "violated" : 0
+  },
+  "unclearRate" : 0,
+  "verdicts" : [
+    {
+      "annotationID" : "A1",
+      "changedPixelRatio" : 1,
+      "source" : "auto",
+      "verdict" : "satisfied"
+    },
+    {
+      "annotationID" : "A2",
+      "changedPixelRatio" : 0,
+      "source" : "auto",
+      "verdict" : "satisfied"
+    }
+  ]
+}

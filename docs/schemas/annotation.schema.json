@@ -1,0 +1,375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/annotation.schema.json",
+  "title": "PatchLens Annotation",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "instruction",
+    "priority"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][0-9]+$"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "layout",
+        "spacing",
+        "copy",
+        "style",
+        "move",
+        "resize",
+        "add",
+        "remove",
+        "replace",
+        "constraint",
+        "behavior",
+        "note"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "single",
+        "beforeAfter",
+        "variants"
+      ]
+    },
+    "targetRect": {
+      "$ref": "#/$defs/rect"
+    },
+    "beforeRect": {
+      "$ref": "#/$defs/rect"
+    },
+    "afterRect": {
+      "$ref": "#/$defs/rect"
+    },
+    "variantRects": {
+      "type": "array",
+      "description": "variants mode (docs/spec/16): per-platform rects for the SAME change under a single annotation id (cross-platform ID linking). Each rect is in its own variant image's Image Coordinate. Non-empty when mode=variants.",
+      "items": {
+        "type": "object",
+        "required": [
+          "variantKey",
+          "rect"
+        ],
+        "properties": {
+          "variantKey": {
+            "type": "string",
+            "description": "References a project images[].variant.key."
+          },
+          "rect": {
+            "$ref": "#/$defs/rect"
+          },
+          "callout": {
+            "type": "object",
+            "description": "Optional per-variant callout override; falls back to the annotation-level callout when absent.",
+            "properties": {
+              "labelPosition": { "$ref": "#/$defs/point" },
+              "arrowStart": { "$ref": "#/$defs/point" },
+              "arrowEnd": { "$ref": "#/$defs/point" }
+            }
+          }
+        }
+      }
+    },
+    "variantInstructions": {
+      "type": "array",
+      "description": "variants mode (docs/spec/16): optional per-variant instruction overrides. Output precedence: variantInstructions[key] > instruction. Each variantKey must also appear in variantRects.",
+      "items": {
+        "type": "object",
+        "required": [
+          "variantKey",
+          "instruction"
+        ],
+        "properties": {
+          "variantKey": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "destinationRect": {
+      "$ref": "#/$defs/rect",
+      "description": "For type=move in single mode: the target location the element should move to. targetRect is the source (current) location. Typically same width/height as targetRect (move preserves dimensions; combine with resize semantics only via a separate annotation)."
+    },
+    "destinationAnchor": {
+      "type": "object",
+      "description": "For type=move when the destination is a layout relationship rather than absolute pixels (e.g. \"into the header, right-aligned\"). LLM-robust alternative or supplement to destinationRect.",
+      "required": [
+        "relativeTo",
+        "placement"
+      ],
+      "properties": {
+        "relativeTo": {
+          "type": "string",
+          "description": "Human-readable target element or region name (e.g. \"header\", \"right sidebar\", \"A2\")."
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "inside-start",
+            "inside-center",
+            "inside-end",
+            "above",
+            "below",
+            "before",
+            "after",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+            "center"
+          ]
+        }
+      }
+    },
+    "moveDelta": {
+      "type": "object",
+      "description": "For type=move: displacement from targetRect to destinationRect, in image pixels. Derived value for rendering (PNG arrow label / Markdown). dx>0 = rightward, dy>0 = downward.",
+      "required": [
+        "dx",
+        "dy"
+      ],
+      "properties": {
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        }
+      }
+    },
+    "numericDelta": {
+      "type": "object",
+      "description": "Structured numeric property change (e.g. padding 8px → 16px). Usable with any annotation type (spacing, style, resize, etc.).",
+      "required": [
+        "property",
+        "beforeValue",
+        "afterValue",
+        "unit"
+      ],
+      "properties": {
+        "property": {
+          "type": "string",
+          "description": "CSS / design property name (e.g. \"padding\", \"font-size\", \"border-radius\")."
+        },
+        "beforeValue": {
+          "type": "number",
+          "description": "Value before the change."
+        },
+        "afterValue": {
+          "type": "number",
+          "description": "Value after the change."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit string appended to both values (e.g. \"px\", \"pt\", \"%\"). Empty string means unitless."
+        }
+      }
+    },
+    "behaviorSpec": {
+      "type": "object",
+      "description": "For type=behavior: structured interaction / state-change intent (NOT a visual change). Describes which event triggers it, under what condition, and what result. Pure app-wide logic design is out of scope (use a free-text note instead).",
+      "required": [
+        "trigger",
+        "action"
+      ],
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "description": "Event that starts the behavior.",
+          "enum": [
+            "load",
+            "click",
+            "hover",
+            "focus",
+            "blur",
+            "submit",
+            "change"
+          ]
+        },
+        "condition": {
+          "type": "string",
+          "description": "Optional condition under which the behavior applies (e.g. \"form invalid\", \"list empty\")."
+        },
+        "action": {
+          "type": "string",
+          "description": "Resulting effect (e.g. \"disable button + show inline error\", \"show spinner\")."
+        }
+      }
+    },
+    "callout": {
+      "type": "object",
+      "properties": {
+        "labelPosition": {
+          "$ref": "#/$defs/point"
+        },
+        "arrowStart": {
+          "$ref": "#/$defs/point"
+        },
+        "arrowEnd": {
+          "$ref": "#/$defs/point"
+        }
+      }
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "before": {
+      "type": "string"
+    },
+    "after": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "added",
+        "removed",
+        "moved",
+        "resized",
+        "text_changed",
+        "style_changed",
+        "layout_changed",
+        "constraint",
+        "unknown"
+      ]
+    },
+    "doNotChange": {
+      "type": "boolean",
+      "default": false
+    },
+    "constraintReason": {
+      "type": "string",
+      "description": "Structured reason for a do-not-change constraint. Only meaningful when doNotChange is true.",
+      "enum": [
+        "brandLock",
+        "legalLock",
+        "layoutLock",
+        "accessibility",
+        "dataIntegrity",
+        "other"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "confirmed",
+        "ignored"
+      ],
+      "default": "confirmed"
+    },
+    "exclusionReason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": ".*\\S.*",
+      "description": "Required when status=ignored. Records the explicit reason this trace is excluded from every export format."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "rect",
+        "arrow",
+        "text",
+        "freehand"
+      ],
+      "default": "rect"
+    },
+    "pathPoints": {
+      "description": "shape=freehand の描画点列（Image Coordinate）。人間可読レンダリング専用。LLM 消費は targetRect(bbox) 経由。",
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": { "const": "ignored" }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["exclusionReason"]
+      }
+    }
+  ],
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "point": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

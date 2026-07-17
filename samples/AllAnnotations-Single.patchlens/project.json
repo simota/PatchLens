@@ -1,0 +1,493 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "after" : "Header content is centered in a constrained column.",
+      "before" : "Header content stretches edge to edge.",
+      "callout" : {
+        "arrowEnd" : {
+          "x" : 1000,
+          "y" : 140
+        },
+        "arrowStart" : {
+          "x" : 1360,
+          "y" : 110
+        },
+        "labelPosition" : {
+          "x" : 1380,
+          "y" : 90
+        }
+      },
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "ロゴとフォームを幅480pxの単一カラムに中央寄せする。現在は横幅いっぱいに広がっている。",
+      "mode" : "single",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "layout",
+        "header"
+      ],
+      "targetRect" : {
+        "height" : 120,
+        "width" : 1280,
+        "x" : 80,
+        "y" : 80
+      },
+      "type" : "layout"
+    },
+    {
+      "after" : "The primary button has comfortable spacing below the password field.",
+      "before" : "The primary button is too close to the password field.",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "プライマリボタン上部の余白を 8px から 24px に広げる。",
+      "mode" : "single",
+      "numericDelta" : {
+        "afterValue" : 24,
+        "beforeValue" : 8,
+        "property" : "margin-top",
+        "unit" : "px"
+      },
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "spacing",
+        "button"
+      ],
+      "targetRect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 520
+      },
+      "type" : "spacing"
+    },
+    {
+      "after" : "Use your email and password to sign in.",
+      "before" : "Sign in to your account to continue.",
+      "doNotChange" : false,
+      "id" : "A3",
+      "instruction" : "Replace the helper text with: \"Use your email and password to sign in.\"",
+      "mode" : "single",
+      "priority" : "medium",
+      "shape" : "text",
+      "status" : "confirmed",
+      "tags" : [
+        "copy",
+        "helper-text"
+      ],
+      "targetRect" : {
+        "height" : 24,
+        "width" : 360,
+        "x" : 660,
+        "y" : 440
+      },
+      "type" : "copy"
+    },
+    {
+      "after" : "Rounded button with the brand blue fill.",
+      "before" : "Square button with a flat gray fill.",
+      "doNotChange" : false,
+      "id" : "A4",
+      "instruction" : "プライマリボタンの角丸を 12px にし、塗りをブランドブルー(#2563EB)にする。",
+      "mode" : "single",
+      "numericDelta" : {
+        "afterValue" : 12,
+        "beforeValue" : 0,
+        "property" : "border-radius",
+        "unit" : "px"
+      },
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "style",
+        "button"
+      ],
+      "targetRect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 520
+      },
+      "type" : "style"
+    },
+    {
+      "after" : "Help link sits under the sign-in button.",
+      "before" : "Help link sits in the header.",
+      "destinationRect" : {
+        "height" : 40,
+        "width" : 200,
+        "x" : 820,
+        "y" : 600
+      },
+      "doNotChange" : false,
+      "id" : "A5",
+      "instruction" : "「ヘルプが必要ですか?」リンクを左上からフォーム右下へ移動する。",
+      "mode" : "single",
+      "moveDelta" : {
+        "dx" : 740,
+        "dy" : 560
+      },
+      "priority" : "low",
+      "shape" : "arrow",
+      "status" : "confirmed",
+      "tags" : [
+        "move"
+      ],
+      "targetRect" : {
+        "height" : 40,
+        "width" : 200,
+        "x" : 80,
+        "y" : 40
+      },
+      "type" : "move"
+    },
+    {
+      "after" : "Footer follows the form content.",
+      "before" : "Footer is pinned to the bottom-left corner.",
+      "destinationAnchor" : {
+        "placement" : "below",
+        "relativeTo" : "sign-in form"
+      },
+      "doNotChange" : false,
+      "id" : "A6",
+      "instruction" : "Move the legal footer text below the sign-in form.",
+      "mode" : "single",
+      "priority" : "low",
+      "shape" : "arrow",
+      "status" : "confirmed",
+      "tags" : [
+        "move",
+        "footer"
+      ],
+      "targetRect" : {
+        "height" : 32,
+        "width" : 240,
+        "x" : 80,
+        "y" : 820
+      },
+      "type" : "move"
+    },
+    {
+      "after" : "Email input fills the 480px column.",
+      "before" : "Email input is 360px wide.",
+      "doNotChange" : false,
+      "id" : "A7",
+      "instruction" : "メール入力欄を幅480pxのフォームカラムいっぱいに広げる。",
+      "mode" : "single",
+      "numericDelta" : {
+        "afterValue" : 480,
+        "beforeValue" : 360,
+        "property" : "width",
+        "unit" : "px"
+      },
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "resize",
+        "input"
+      ],
+      "targetRect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 360
+      },
+      "type" : "resize"
+    },
+    {
+      "after" : "A recovery link is available below the button.",
+      "before" : "There is no password recovery affordance.",
+      "doNotChange" : false,
+      "id" : "A8",
+      "instruction" : "プライマリボタンの下に「パスワードをお忘れですか?」リンクを追加する。",
+      "mode" : "single",
+      "priority" : "medium",
+      "shape" : "text",
+      "status" : "candidate",
+      "tags" : [
+        "add",
+        "link"
+      ],
+      "targetRect" : {
+        "height" : 24,
+        "width" : 360,
+        "x" : 660,
+        "y" : 580
+      },
+      "type" : "add"
+    },
+    {
+      "after" : "The divider is gone.",
+      "before" : "A redundant divider separates the form and social buttons.",
+      "doNotChange" : false,
+      "id" : "A9",
+      "instruction" : "Remove the social-login divider; it is redundant with the buttons below.",
+      "mode" : "single",
+      "priority" : "low",
+      "shape" : "rect",
+      "status" : "ignored",
+      "tags" : [
+        "remove"
+      ],
+      "targetRect" : {
+        "height" : 40,
+        "width" : 360,
+        "x" : 660,
+        "y" : 660
+      },
+      "type" : "remove"
+    },
+    {
+      "after" : "Outlined Google button matching the form style.",
+      "before" : "Solid filled Google button.",
+      "doNotChange" : false,
+      "id" : "A10",
+      "instruction" : "「Googleで続行」ボタンをアウトライン版に差し替える。",
+      "mode" : "single",
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "replace",
+        "oauth"
+      ],
+      "targetRect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 700
+      },
+      "type" : "replace"
+    },
+    {
+      "constraintReason" : "brandLock",
+      "doNotChange" : true,
+      "id" : "A11",
+      "instruction" : "ロゴマーク・配色・縦横比は変更しないこと。",
+      "mode" : "single",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "constraint",
+        "brand"
+      ],
+      "targetRect" : {
+        "height" : 60,
+        "width" : 200,
+        "x" : 80,
+        "y" : 80
+      },
+      "type" : "constraint"
+    },
+    {
+      "constraintReason" : "legalLock",
+      "doNotChange" : true,
+      "id" : "A12",
+      "instruction" : "Keep the legal disclaimer text verbatim; wording is approved by legal.",
+      "mode" : "single",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "constraint",
+        "legal"
+      ],
+      "targetRect" : {
+        "height" : 32,
+        "width" : 600,
+        "x" : 80,
+        "y" : 820
+      },
+      "type" : "constraint"
+    },
+    {
+      "after" : "Button is disabled until the form is valid.",
+      "before" : "Button is always enabled.",
+      "behaviorSpec" : {
+        "action" : "disable submit button and show an inline error message",
+        "condition" : "form invalid",
+        "trigger" : "submit"
+      },
+      "doNotChange" : false,
+      "id" : "A13",
+      "instruction" : "フォームが不正な間はサインインボタンを無効化し、インラインエラーを表示する。",
+      "mode" : "single",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "behavior",
+        "validation"
+      ],
+      "targetRect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 520
+      },
+      "type" : "behavior"
+    },
+    {
+      "doNotChange" : false,
+      "id" : "A14",
+      "instruction" : "Overall: aim for a calmer, more trustworthy feel — fewer borders, more whitespace.",
+      "mode" : "single",
+      "priority" : "low",
+      "shape" : "text",
+      "status" : "confirmed",
+      "tags" : [
+        "note"
+      ],
+      "targetRect" : {
+        "height" : 360,
+        "width" : 360,
+        "x" : 660,
+        "y" : 320
+      },
+      "type" : "note"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "diffGroups" : [
+
+  ],
+  "directives" : [
+    {
+      "acceptanceCriteria" : [
+        "All inputs share one corner radius.",
+        "Logo and legal text are unchanged."
+      ],
+      "appliesTo" : {
+        "scope" : "wholeImage"
+      },
+      "doNot" : [
+        "Do not introduce new brand colors."
+      ],
+      "excludes" : [
+        "A11",
+        "A12"
+      ],
+      "id" : "D1",
+      "note" : "Global modernize pass; keep brand and legal locks intact.",
+      "priority" : "medium",
+      "referenceStyle" : {
+        "named" : "stripeClean",
+        "note" : "Trustworthy, generous spacing."
+      },
+      "tokenIntents" : [
+        {
+          "direction" : "increase",
+          "target" : "12px",
+          "token" : "border-radius"
+        },
+        {
+          "direction" : "comfortable",
+          "token" : "density"
+        }
+      ],
+      "type" : "modernize"
+    }
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "ログイン画面を刷新する。落ち着いたレイアウト・余白の改善・コピーの明確化を行いつつ、ブランド要素と法務文言は固定する。",
+  "id" : "11111111-1111-1111-1111-111111111111",
+  "images" : [
+    {
+      "height" : 900,
+      "id" : "source",
+      "path" : "images\/login-screen@2x.png",
+      "role" : "source",
+      "scale" : 2,
+      "width" : 1440
+    }
+  ],
+  "mode" : "single",
+  "preparedBy" : "Design Review",
+  "redactions" : [
+    {
+      "id" : "M1",
+      "radius" : 14,
+      "rect" : {
+        "height" : 48,
+        "width" : 360,
+        "x" : 660,
+        "y" : 360
+      },
+      "style" : "blur"
+    }
+  ],
+  "relations" : [
+    {
+      "from" : "A7",
+      "id" : "R1",
+      "kind" : "matchSize",
+      "note" : "Match the button width to the email input width.",
+      "to" : "A2",
+      "value" : "480px"
+    },
+    {
+      "axis" : "horizontalCenter",
+      "from" : "A1",
+      "id" : "R2",
+      "kind" : "align",
+      "note" : "Center the note block under the header.",
+      "to" : "A14"
+    }
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.4.0",
+  "screenName" : "Login",
+  "title" : "Login screen refinement",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+    {
+      "annotationId" : "A2",
+      "beforeCropRect" : {
+        "height" : 100,
+        "width" : 400,
+        "x" : 640,
+        "y" : 500
+      },
+      "caption" : "8px → 24px の余白差を拡大表示",
+      "id" : "Z1",
+      "magnification" : 3,
+      "title" : "Button gap"
+    },
+    {
+      "annotationId" : "A4",
+      "beforeCropRect" : {
+        "height" : 90,
+        "width" : 400,
+        "x" : 640,
+        "y" : 500
+      },
+      "caption" : "角丸 0 → 12px",
+      "id" : "Z2",
+      "magnification" : 4,
+      "title" : "Corner radius"
+    }
+  ]
+}

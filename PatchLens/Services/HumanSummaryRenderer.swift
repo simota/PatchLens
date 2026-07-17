@@ -1,0 +1,366 @@
+import Foundation
+import CoreGraphics
+
+/// 人間向けレビュー用 `human_summary.md` を生成する Markdown レンダラ（docs/spec/18）。
+///
+/// 既存 `MarkdownRenderer`（LLM 向け `instructions.md`）と並列クラス：
+/// 同じ `ProjectDocument` を入力に取り、出力テンプレートだけが違う。`if humanReadable` 分岐を
+/// 既存クラスに混ぜず、文体マッピング（spec/18 §文体ガイド）をこちらに集約することで
+/// テスト容易性と文体の純度を保つ。
+///
+/// 章構成（spec/18 §章構成）:
+/// 1. タイトル + 更新日時 / モード / 画面
+/// 2. 概要（goal）
+/// 3. サマリー（件数 / type 別内訳 / 優先度 / 保護領域 / Correspondence）
+/// 4. 変更詳細（confirmed 注釈、move は 1 行圧縮、座標は <details> 折りたたみ）
+/// 5. 変更しない範囲（constraint 注釈）
+/// 6. 補足（note / Conformance）
+///
+/// `status != confirmed` は LLM 向けと同様に除外。並び順は `MarkdownRenderer.sortedChangeAnnotations`
+/// を再利用（priority 降順、同 priority 内は ID 昇順）。
+struct HumanSummaryRenderer {
+
+    private let localizer = HumanReadableLocalizer()
+
+    /// `human_summary.md` 本文を生成する。
+    /// - Parameters:
+    ///   - project: 出力対象プロジェクト。
+    ///   - imageSize: 注釈座標の基準となる画像実ピクセル寸法（座標表記の補足用）。
+    ///   - now: 「更新日時」表記に使う Date（テスト固定用に注入可能）。
+    func render(project: ProjectDocument, imageSize: CGSize = .zero, now: Date = Date()) throws -> String {
+        var lines: [String] = []
+        // 注釈の内部 ID → 表示ラベル（配列順 A1..An）。各セクションで共有する。
+        let labels = project.annotationDisplayLabels
+        // 1. タイトル + 更新日時 / モード / 画面
+        appendTitleAndMeta(project: project, now: now, to: &lines)
+        // 2. 概要
+        appendOverview(project: project, to: &lines)
+        // 3. サマリー
+        appendSummary(project: project, to: &lines)
+        // 4. 変更詳細
+        appendChanges(project: project, imageSize: imageSize, labels: labels, to: &lines)
+        // 5. 変更しない範囲
+        appendConstraints(project: project, labels: labels, to: &lines)
+        // 6. 補足
+        appendNotes(project: project, to: &lines)
+
+        // 末尾改行は `instructions.md` と同じ規約（write 時の trailing newline は呼び出し側で扱う）。
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - 1. タイトル / 更新日時 / モード / 画面
+
+    private func appendTitleAndMeta(project: ProjectDocument, now: Date, to lines: inout [String]) {
+        let title = project.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        lines.append("# \(title.isEmpty ? "UI 修正依頼" : title)")
+        lines.append("")
+
+        let updated = formatTimestampJa(now)
+        let modeLabel = localizer.modeLabelJa(project.mode)
+        let screenName = project.screenName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let screenPart = screenName.isEmpty ? "未設定" : screenName
+        lines.append("更新日時: \(updated) ／ モード: \(modeLabel) ／ 画面: \(screenPart)")
+        lines.append("")
+    }
+
+    /// 「2026-06-07 12:08」形式のローカル表記。Locale 固定（en_US_POSIX）+ UTC ではなく、
+    /// レビュー会議資料として読ませる目的なので Locale.current / TimeZone.current を使う。
+    private func formatTimestampJa(_ date: Date) -> String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "ja_JP")
+        fmt.dateFormat = "yyyy-MM-dd HH:mm"
+        return fmt.string(from: date)
+    }
+
+    // MARK: - 2. 概要
+
+    private func appendOverview(project: ProjectDocument, to lines: inout [String]) {
+        lines.append("## 概要")
+        lines.append("")
+        let goal = project.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        if goal.isEmpty {
+            lines.append("_(目的が未設定)_")
+        } else {
+            lines.append(goal)
+        }
+        let preparedBy = project.preparedBy.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !preparedBy.isEmpty {
+            lines.append("")
+            lines.append("作成者: \(preparedBy)")
+        }
+        lines.append("")
+    }
+
+    // MARK: - 3. サマリー
+
+    private func appendSummary(project: ProjectDocument, to lines: inout [String]) {
+        let confirmed = project.annotations.filter { $0.status == .confirmed }
+        let changes = confirmed.filter { !$0.doNotChange }
+        let constraints = confirmed.filter { $0.doNotChange }
+
+        lines.append("## サマリー")
+        lines.append("")
+
+        // 変更件数 + type 別内訳
+        if changes.isEmpty {
+            lines.append("- 変更: 0 件")
+        } else {
+            var typeCounts: [AnnotationType: Int] = [:]
+            for a in changes {
+                typeCounts[a.type, default: 0] += 1
+            }
+            // type rawValue 昇順で安定化（MarkdownRenderer の typeBreakdown と一致）。
+            let breakdown = typeCounts
+                .sorted { $0.key.rawValue < $1.key.rawValue }
+                .map { "\(localizer.typeLabelJa($0.key)) \($0.value)" }
+                .joined(separator: " / ")
+            lines.append("- 変更: \(changes.count) 件（\(breakdown)）")
+        }
+
+        // 優先度
+        let high = changes.filter { $0.priority == .high }.count
+        let medium = changes.filter { $0.priority == .medium }.count
+        let low = changes.filter { $0.priority == .low }.count
+        var priorityParts: [String] = []
+        if high > 0   { priorityParts.append("高 \(high)")   }
+        if medium > 0 { priorityParts.append("中 \(medium)") }
+        if low > 0    { priorityParts.append("低 \(low)")    }
+        if !priorityParts.isEmpty {
+            lines.append("- 優先度: \(priorityParts.joined(separator: " / "))")
+        }
+
+        // 保護領域
+        lines.append("- 変更しない範囲: \(constraints.count) 件")
+
+        // Correspondence（あるときだけ）
+        if !project.correspondences.isEmpty {
+            lines.append("- 画像跨ぎ対応: \(project.correspondences.count) 件")
+        }
+
+        lines.append("")
+    }
+
+    // MARK: - 4. 変更詳細
+
+    private func appendChanges(project: ProjectDocument, imageSize: CGSize,
+                               labels: [Annotation.ID: String], to lines: inout [String]) {
+        lines.append("## 変更詳細")
+        lines.append("")
+
+        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
+
+        guard !sorted.isEmpty else {
+            // confirmed 0 件は spec/18 §エラー処理：1 行で空表記、Diagnostics は `empty-human-summary`。
+            lines.append("変更項目はありません。")
+            lines.append("")
+            return
+        }
+
+        // variants の座標行で内部キー（v1/v2…）でなくユーザー設定ラベルを出すための写像。
+        let variantLabels = project.variantLabelsByKey
+        for (index, annotation) in sorted.enumerated() {
+            appendChangeBlock(annotation: annotation, indexOneBased: index + 1,
+                              label: labels[annotation.id] ?? annotation.id,
+                              variantLabels: variantLabels, to: &lines)
+        }
+    }
+
+    /// 「### 変更 N — <type 日本語> (Aid)」見出しと本文・現状/目標・優先度・座標 <details> を 1 注釈ぶん書き出す。
+    /// 見出しは type ラベルのみに簡潔化し、本文（instruction）は直後の箇条書き先頭に置く（重複排除、spec/18 P3）。
+    /// `label`: 注釈の表示ラベル（`A1..An`）。見出しの参照記号に使う。
+    /// `variantLabels`: variant キー → ユーザー設定ラベル（座標行の版表記に使う）。
+    private func appendChangeBlock(annotation: Annotation, indexOneBased: Int,
+                                   label: String, variantLabels: [String: String],
+                                   to lines: inout [String]) {
+        let typeLabel = localizer.typeLabelJa(annotation.type)
+        let trimmedBody = annotation.instruction
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        lines.append("### 変更 \(indexOneBased) — \(typeLabel) (\(label))")
+        lines.append("")
+
+        // 本文（自由文。空なら type ベースのプレースホルダ）。
+        if !trimmedBody.isEmpty {
+            lines.append("- \(trimmedBody)")
+        } else {
+            lines.append("- _(指示文が未入力)_")
+        }
+
+        // move は 1 行圧縮 + Δ 併記（spec/18 §move 注釈の自然文化）。
+        if annotation.type == .move {
+            if let moveLine = moveSentence(annotation: annotation) {
+                lines.append("- \(moveLine)")
+            }
+        }
+
+        // before / after が埋まっている場合のみ「現状：」「目標：」の 2 行。
+        if let before = annotation.before, !before.isEmpty {
+            lines.append("- 現状：\(before)")
+        }
+        if let after = annotation.after, !after.isEmpty {
+            lines.append("- 目標：\(after)")
+        }
+
+        // numericDelta（spacing/style/resize 等で共用）。
+        if let d = annotation.numericDelta {
+            let before = formatDouble(d.beforeValue)
+            let after = formatDouble(d.afterValue)
+            lines.append("- 数値: \(d.property) \(before)\(d.unit) → \(after)\(d.unit)")
+        }
+
+        // 優先度
+        lines.append("- 優先度：\(localizer.priorityJa(annotation.priority))")
+
+        // 座標は <details> 折りたたみに退避（spec/18 §文体ガイド「座標表現」）。
+        let coordLines = coordinateLines(annotation: annotation, variantLabels: variantLabels)
+        if !coordLines.isEmpty {
+            lines.append("")
+            lines.append("<details><summary>座標</summary>")
+            lines.append("")
+            for c in coordLines {
+                lines.append(c)
+            }
+            lines.append("")
+            lines.append("</details>")
+        }
+        lines.append("")
+    }
+
+    /// move 注釈の 1 行サマリー（spec/18 §move 注釈の自然文化）。
+    /// `destinationRect` がある場合は Δ を併記。`destinationAnchor` だけならアンカー文に変換。
+    private func moveSentence(annotation: Annotation) -> String? {
+        if annotation.destinationRect != nil {
+            // Δ (+dx, +dy) を併記。relativeTo / placement は補足扱いとし、ここでは数値変位を主軸にする。
+            let delta = annotation.moveDelta.map { d -> String in
+                "Δ (\(signed(d.dx)), \(signed(d.dy)))"
+            }
+            if let delta {
+                return "移動の変位：\(delta)"
+            }
+            return "移動先：別領域"
+        }
+        if let anchor = annotation.destinationAnchor {
+            return "移動先：\(anchor.relativeTo)（\(anchor.placement.rawValue)）"
+        }
+        return nil
+    }
+
+    /// 移動量の符号付き Int 表記（dx>=0 で "+8", dx<0 で "-3"）。
+    private func signed(_ value: CGFloat) -> String {
+        let v = Int(value.rounded())
+        return v >= 0 ? "+\(v)" : "\(v)"
+    }
+
+    /// 1 注釈の座標を Image Coordinate ベースで列挙する。
+    /// 折りたたみ内に置く想定なので 1 行 1 領域を `- 領域：x=... y=...` 形式で書く。
+    /// variant 行は内部キー（v1/v2…）でなくユーザー設定ラベルで表記する（他レンダラと一貫）。
+    private func coordinateLines(annotation: Annotation, variantLabels: [String: String]) -> [String] {
+        var result: [String] = []
+        if let r = annotation.targetRect {
+            result.append("- 対象：\(rectJa(r))")
+        }
+        if let r = annotation.beforeRect {
+            result.append("- 現状：\(rectJa(r))")
+        }
+        if let r = annotation.afterRect {
+            result.append("- 目標：\(rectJa(r))")
+        }
+        if let r = annotation.destinationRect {
+            result.append("- 移動先：\(rectJa(r))")
+        }
+        if let vrs = annotation.variantRects, !vrs.isEmpty {
+            for vr in vrs {
+                let variantLabel = variantLabels[vr.variantKey] ?? vr.variantKey
+                result.append("- \(variantLabel)：\(rectJa(vr.rect))")
+            }
+        }
+        return result
+    }
+
+    /// `x=660, y=520, 幅 360, 高さ 48 (Image Coordinate)` 形式（spec/18 §文体ガイド 例）。
+    /// 座標は切り捨てではなく四捨五入でピクセル整数化する（MarkdownRenderer と同じ規約）。
+    private func rectJa(_ r: RectValue) -> String {
+        "x=\(Int(r.x.rounded())), y=\(Int(r.y.rounded())), 幅 \(Int(r.width.rounded())), 高さ \(Int(r.height.rounded())) (Image Coordinate)"
+    }
+
+    /// Double を整数なら整数で、それ以外は小数で表記する（spec/09 ヒューマンリーダブル変換）。
+    private func formatDouble(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(value)
+    }
+
+    private func firstLineOf(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isNewline }).first.map(String.init) ?? text
+    }
+
+    // MARK: - 5. 変更しない範囲
+
+    private func appendConstraints(project: ProjectDocument,
+                                   labels: [Annotation.ID: String], to lines: inout [String]) {
+        let constraints = project.annotations.filter { $0.doNotChange && $0.status == .confirmed }
+        guard !constraints.isEmpty else { return }
+        lines.append("## 変更しない範囲")
+        lines.append("")
+        for c in constraints {
+            let label = constraintLabel(annotation: c)
+            let cLabel = labels[c.id] ?? c.id
+            let reason = c.constraintReason.map { constraintReasonJa($0) } ?? "保護領域"
+            let body = c.instruction
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if body.isEmpty {
+                lines.append("- **\(label)**（\(cLabel)）：\(reason)")
+            } else {
+                lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(body)")
+            }
+        }
+        lines.append("")
+    }
+
+    private func constraintLabel(annotation: Annotation) -> String {
+        // instruction の 1 行目を見出しに使う。空なら type ベースのラベル「保護」。
+        let trimmed = annotation.instruction
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return localizer.typeLabelJa(annotation.type) }
+        return firstLineOf(trimmed)
+    }
+
+    private func constraintReasonJa(_ reason: ConstraintReason) -> String {
+        switch reason {
+        case .brandLock:     return "ブランド要件"
+        case .legalLock:     return "法務要件"
+        case .layoutLock:    return "レイアウト固定"
+        case .accessibility: return "アクセシビリティ"
+        case .dataIntegrity: return "データ整合性"
+        case .other:         return "その他"
+        }
+    }
+
+    // MARK: - 6. 補足
+
+    private func appendNotes(project: ProjectDocument, to lines: inout [String]) {
+        let notes = project.annotations.filter {
+            $0.status == .confirmed && $0.type == .note
+        }
+        let hasConformance = !project.verdicts.isEmpty
+        guard !notes.isEmpty || hasConformance else { return }
+
+        lines.append("## 補足")
+        lines.append("")
+        for n in notes {
+            let body = n.instruction
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if body.isEmpty { continue }
+            lines.append("- \(body)")
+        }
+
+        if hasConformance {
+            lines.append("")
+            lines.append("### 検証結果")
+            lines.append("")
+            let satisfied = project.verdicts.filter { $0.verdict == .satisfied }.count
+            let violated  = project.verdicts.filter { $0.verdict == .violated }.count
+            let unclear   = project.verdicts.filter { $0.verdict == .unclear }.count
+            lines.append("- 達成: \(satisfied) 件 ／ 未達: \(violated) 件 ／ 判定不能: \(unclear) 件")
+        }
+        lines.append("")
+    }
+}

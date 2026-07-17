@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  部分 Info.plist。GENERATE_INFOPLIST_FILE=YES のまま INFOPLIST_FILE で指定し、
+  ビルド時に自動生成キー（CFBundle*, LSApplicationCategoryType 等）とマージされる。
+  ここにはビルド設定で表現できない配列キー（ドキュメントタイプ / 独自 UTI）だけを置く。
+
+  目的: 保存される `.patchlens`（project.json + images/ を含むディレクトリ）を、
+  Finder 上でディレクトリではなく不透明な単一パッケージファイルとして見せる。
+  そのスイッチが「`com.apple.package` に準拠した exported UTI」の宣言である。
+-->
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>PatchLens Project</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSTypeIsPackage</key>
+			<true/>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.patchlens.project</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.patchlens.project</string>
+			<key>UTTypeDescription</key>
+			<string>PatchLens Project</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>com.apple.package</string>
+				<string>public.composite-content</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>patchlens</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

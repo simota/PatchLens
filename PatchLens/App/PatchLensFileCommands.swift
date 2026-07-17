@@ -1,0 +1,199 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct PatchLensFileCommands: Commands {
+    @ObservedObject var viewModel: ProjectViewModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Single Image Project") {
+                newProject(mode: .single)
+            }
+            .keyboardShortcut("n")
+
+            Button("New Before/After Project") {
+                newProject(mode: .beforeAfter)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+
+            Button("New Variants Project") {
+                newProject(mode: .variants)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
+
+            Divider()
+
+            Button("Open...") {
+                openProject()
+            }
+            .keyboardShortcut("o")
+
+            openRecentMenu
+
+            Button("Save") {
+                saveProject()
+            }
+            .keyboardShortcut("s")
+
+            Button("Save As...") {
+                saveProjectAs()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .shift])
+        }
+    }
+
+    /// Open Recent サブメニュー。エントリは security-scoped bookmark として保存されており、
+    /// サンドボックス下でも再起動後にそのまま開ける（RecentProjectsStore 参照）。
+    @ViewBuilder
+    private var openRecentMenu: some View {
+        let store = RecentProjectsStore()
+        let entries = store.entries()
+        Menu("Open Recent") {
+            ForEach(entries) { entry in
+                Button(entry.name) {
+                    openRecentProject(entry, store: store)
+                }
+                .help(entry.path)
+            }
+            if !entries.isEmpty {
+                Divider()
+                Button("Clear Menu") {
+                    store.clear()
+                }
+            }
+        }
+        .disabled(entries.isEmpty)
+    }
+
+    private func openRecentProject(_ entry: RecentProjectsStore.Entry, store: RecentProjectsStore) {
+        endTextEditing()
+        guard confirmDiscardUnsavedChanges() else { return }
+        // 存在チェックはしない（サンドボックスではアクセス開始前の stat が偽陰性になり得る）。
+        // bookmark 解決の失敗だけを stale 扱いで取り除き、open の失敗はアラートに任せる。
+        guard let url = store.resolveURL(for: entry) else {
+            store.remove(entry)
+            showError(
+                title: "Open Failed",
+                message: "\(entry.name) could not be found. It may have been moved or deleted."
+            )
+            return
+        }
+        do {
+            try viewModel.openProject(at: url)
+        } catch {
+            showError(title: "Open Failed", message: error.localizedDescription)
+        }
+    }
+
+    /// 新規作成。現在のドキュメントは履歴ごと破棄されるため、未保存変更があれば先に確認する
+    /// （⌘N の誤打 1 回で作業が復元不能に失われるのを防ぐ）。
+    private func newProject(mode: ProjectMode) {
+        endTextEditing()
+        guard confirmDiscardUnsavedChanges() else { return }
+        viewModel.newProject(mode: mode)
+    }
+
+    /// フォーカス中のテキストフィールドを確定させてからドキュメントを差し替える。
+    /// IMEStableTextField はフォーカス中、上流からの変更を取り込まないため、フォーカスした
+    /// まま New / Open すると旧プロジェクトの文言が残り、次のキー入力で新プロジェクトへ
+    /// stale な全文が書き戻される（PatchLensEditCommands.endTextEditing と同じ機構）。
+    private func endTextEditing() {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+    }
+
+    /// 未保存変更があれば破棄してよいか確認する。変更が無ければ常に true。
+    private func confirmDiscardUnsavedChanges() -> Bool {
+        guard viewModel.hasUnsavedChanges else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Discard unsaved changes?"
+        alert.informativeText = "The current project has unsaved changes that will be lost. This cannot be undone."
+        alert.addButton(withTitle: "Discard")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    private func openProject() {
+        endTextEditing()
+        // Open も現在ドキュメントを置き換えるため、未保存変更があれば先に確認する。
+        guard confirmDiscardUnsavedChanges() else { return }
+        let panel = NSOpenPanel()
+        // `.patchlens` は com.apple.package 準拠の不透明パッケージなので、Finder/パネル上は
+        // ディレクトリではなくファイルとして扱われる。よって canChooseFiles を有効にし、
+        // allowedContentTypes で独自タイプに限定する（パッケージ内部へは降りられない）。
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.canCreateDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.patchLensProject]
+        panel.treatsFilePackagesAsDirectories = false
+        panel.prompt = "Open"
+        panel.message = "Choose a .patchlens project package."
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            try viewModel.openProject(at: url)
+        } catch {
+            showError(title: "Open Failed", message: error.localizedDescription)
+        }
+    }
+
+    /// 保存。既に開いた／保存済みのファイルがあればそこへ上書き保存（パネルを出さない）。
+    /// 未保存なら保存先を尋ねる（Save As 相当）。
+    private func saveProject() {
+        guard let url = viewModel.currentFileURL else {
+            saveProjectAs()
+            return
+        }
+        do {
+            try viewModel.saveProject(to: url)
+        } catch {
+            showError(title: "Save Failed", message: error.localizedDescription)
+        }
+    }
+
+    /// 保存先を毎回尋ねる（新規保存・別名保存）。
+    private func saveProjectAs() {
+        let panel = NSSavePanel()
+        panel.canCreateDirectories = true
+        // パッケージタイプを指定するとパネルが拡張子を管理し、保存物を不透明パッケージとして扱う。
+        panel.allowedContentTypes = [.patchLensProject]
+        panel.treatsFilePackagesAsDirectories = false
+        panel.nameFieldStringValue = defaultProjectFilename
+        panel.prompt = "Save"
+        panel.message = "Save the current PatchLens project."
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            try viewModel.saveProject(to: normalizedProjectURL(url))
+        } catch {
+            showError(title: "Save Failed", message: error.localizedDescription)
+        }
+    }
+
+    private var defaultProjectFilename: String {
+        // 既存ファイルがあればその名前を初期値にする（別名保存の起点）。
+        if let name = viewModel.currentFileURL?.lastPathComponent, !name.isEmpty {
+            return name
+        }
+        let title = viewModel.project.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseName = title.isEmpty ? "Untitled" : title
+        return baseName.hasSuffix(".patchlens") ? baseName : "\(baseName).patchlens"
+    }
+
+    private func normalizedProjectURL(_ url: URL) -> URL {
+        url.pathExtension == "patchlens" ? url : url.appendingPathExtension("patchlens")
+    }
+
+    private func showError(title: String, message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+}

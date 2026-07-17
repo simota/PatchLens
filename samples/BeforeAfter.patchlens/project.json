@@ -1,0 +1,256 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "after" : "Brand-blue header bar.",
+      "afterRect" : {
+        "height" : 80,
+        "width" : 360,
+        "x" : 40,
+        "y" : 40
+      },
+      "before" : "Gray header bar.",
+      "beforeRect" : {
+        "height" : 80,
+        "width" : 360,
+        "x" : 40,
+        "y" : 40
+      },
+      "classification" : "changed",
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "ヘッダーバーにブランドブルーのアクセントが付いた。同じアクセントカラートークンを適用する。",
+      "mode" : "beforeAfter",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "header",
+        "color"
+      ],
+      "type" : "style"
+    },
+    {
+      "after" : "A quick-actions card sits in the top-right.",
+      "afterRect" : {
+        "height" : 140,
+        "width" : 280,
+        "x" : 880,
+        "y" : 120
+      },
+      "before" : "No quick-actions card.",
+      "classification" : "added",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "Add the new \"Quick actions\" card that appears in the after image.",
+      "mode" : "beforeAfter",
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "card",
+        "add"
+      ],
+      "type" : "add"
+    },
+    {
+      "after" : "The footer banner is gone.",
+      "before" : "A promo banner occupies the footer.",
+      "beforeRect" : {
+        "height" : 60,
+        "width" : 1120,
+        "x" : 40,
+        "y" : 680
+      },
+      "classification" : "removed",
+      "doNotChange" : false,
+      "id" : "A3",
+      "instruction" : "before 画像にのみ表示されるプロモーションバナーを削除する。",
+      "mode" : "beforeAfter",
+      "priority" : "low",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "banner",
+        "remove"
+      ],
+      "type" : "remove"
+    },
+    {
+      "afterRect" : {
+        "height" : 480,
+        "width" : 200,
+        "x" : 40,
+        "y" : 140
+      },
+      "beforeRect" : {
+        "height" : 480,
+        "width" : 200,
+        "x" : 40,
+        "y" : 140
+      },
+      "constraintReason" : "layoutLock",
+      "doNotChange" : true,
+      "id" : "A4",
+      "instruction" : "左ナビゲーションの並び順とラベルは変更しないこと。",
+      "mode" : "beforeAfter",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "constraint",
+        "nav"
+      ],
+      "type" : "constraint"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "diffGroups" : [
+    {
+      "afterRect" : {
+        "height" : 80,
+        "width" : 360,
+        "x" : 40,
+        "y" : 40
+      },
+      "beforeRect" : {
+        "height" : 80,
+        "width" : 360,
+        "x" : 40,
+        "y" : 40
+      },
+      "classification" : "changed",
+      "confidence" : 0.92,
+      "diffPixels" : 12400,
+      "id" : "G1",
+      "status" : "confirmed"
+    },
+    {
+      "afterRect" : {
+        "height" : 140,
+        "width" : 280,
+        "x" : 880,
+        "y" : 120
+      },
+      "classification" : "added",
+      "confidence" : 0.81,
+      "diffPixels" : 38900,
+      "id" : "G2",
+      "status" : "candidate"
+    },
+    {
+      "beforeRect" : {
+        "height" : 60,
+        "width" : 1120,
+        "x" : 40,
+        "y" : 680
+      },
+      "classification" : "removed",
+      "confidence" : 0.77,
+      "diffPixels" : 21300,
+      "id" : "G3",
+      "status" : "confirmed"
+    },
+    {
+      "afterRect" : {
+        "height" : 40,
+        "width" : 120,
+        "x" : 620,
+        "y" : 300
+      },
+      "beforeRect" : {
+        "height" : 40,
+        "width" : 120,
+        "x" : 620,
+        "y" : 300
+      },
+      "classification" : "unknown",
+      "confidence" : 0.41,
+      "diffPixels" : 900,
+      "id" : "G4",
+      "status" : "candidate"
+    }
+  ],
+  "directives" : [
+
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "ダッシュボードを承認済みリデザインに合わせる。ヘッダーのアクセント適用、クイックアクションカードの追加、プロモバナーの削除を行う。",
+  "id" : "22222222-2222-2222-2222-222222222222",
+  "images" : [
+    {
+      "alignmentOffset" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "height" : 800,
+      "id" : "before",
+      "path" : "images\/dashboard-before@2x.png",
+      "role" : "before",
+      "scale" : 2,
+      "width" : 1200
+    },
+    {
+      "alignmentOffset" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "height" : 800,
+      "id" : "after",
+      "path" : "images\/dashboard-after@2x.png",
+      "role" : "after",
+      "scale" : 2,
+      "width" : 1200
+    }
+  ],
+  "mode" : "beforeAfter",
+  "preparedBy" : "Design Review",
+  "redactions" : [
+
+  ],
+  "relations" : [
+
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.4.0",
+  "screenName" : "Dashboard",
+  "title" : "Dashboard before\/after review",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+    {
+      "afterCropRect" : {
+        "height" : 120,
+        "width" : 420,
+        "x" : 20,
+        "y" : 20
+      },
+      "annotationId" : "A1",
+      "beforeCropRect" : {
+        "height" : 120,
+        "width" : 420,
+        "x" : 20,
+        "y" : 20
+      },
+      "caption" : "ヘッダー配色の before\/after を拡大",
+      "id" : "Z1",
+      "magnification" : 2.5,
+      "title" : "Header accent"
+    }
+  ]
+}

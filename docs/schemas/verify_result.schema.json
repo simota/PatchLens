@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/verify_result.schema.json",
+  "title": "PatchLens Verify Result",
+  "description": "Machine-readable result emitted to stdout by the headless `patchlens verify` command. A visual conformance acceptance test for agent-applied UI edits (a gradable signal, not a formal proof). Every verdict is rendered from the project's confirmed annotations and ConformanceEngine grading; the guardrail defined in spec/15 routes residual uncertainty to `unclear` rather than `violated`.",
+  "type": "object",
+  "required": [
+    "contractVersion",
+    "alignment",
+    "unclearRate",
+    "verdicts"
+  ],
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "description": "Version of this stdout contract (independent of project.json schemaVersion). A consumer MUST reject a major-version it does not understand (exit code 3).",
+      "examples": ["1.0"]
+    },
+    "alignment": {
+      "type": "object",
+      "description": "Registration of the verify screenshot onto the baseline (from AlignmentEstimator). Image Coordinate, real pixels.",
+      "required": ["scale", "confidence", "offset"],
+      "properties": {
+        "scale": {
+          "type": "number",
+          "description": "Isotropic scale applied to verify to match baseline (1.0 = same magnification; 2.0 = Retina verify against logical baseline).",
+          "exclusiveMinimum": 0
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Registration confidence (0..1). Below AlignmentEstimator.minimumConfidence (0.55) all verdicts are forced to `unclear`.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "offset": {
+          "type": "object",
+          "description": "Translation to register verify onto baseline (px). Convention: baseline(x,y) corresponds to verify(x - offset.x, y - offset.y).",
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" }
+          }
+        }
+      }
+    },
+    "unclearRate": {
+      "type": "number",
+      "description": "Fraction of gradable verdicts (0..1) that resolved to `unclear`. A high rate signals an inconclusive run rather than a pass/fail.",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "verdicts": {
+      "type": "array",
+      "description": "Per-annotation conformance verdicts, ascending by annotationID. Mirrors ProjectDocument.verdicts.",
+      "items": {
+        "type": "object",
+        "required": ["annotationID", "verdict", "changedPixelRatio", "source"],
+        "properties": {
+          "annotationID": {
+            "type": "string",
+            "description": "Annotation ID (A1/A2 ...) this verdict grades.",
+            "examples": ["A1"]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["satisfied", "violated", "unclear"],
+            "description": "Grading outcome. `unclear` absorbs all residual uncertainty; `violated` is only emitted when a change was observed with full confidence."
+          },
+          "changedPixelRatio": {
+            "type": "number",
+            "description": "Changed-pixel ratio within the annotation region (0..1). The evidence value behind the verdict; 0 when the region was ungradable (verdict then `unclear`).",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": ["auto", "human"],
+            "description": "`auto` = engine grading; `human` = manual override from the Verify panel (not produced by the headless command, but accepted on persisted verdicts)."
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Optional convenience counts over `verdicts`. When present, counts MUST agree with the array.",
+      "required": ["satisfied", "violated", "unclear"],
+      "properties": {
+        "satisfied": { "type": "integer", "minimum": 0 },
+        "violated": { "type": "integer", "minimum": 0 },
+        "unclear": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

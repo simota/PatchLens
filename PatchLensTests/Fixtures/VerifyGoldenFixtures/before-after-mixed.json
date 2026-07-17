@@ -1,0 +1,37 @@
+{
+  "alignment" : {
+    "confidence" : 0.7195854610620921,
+    "offset" : {
+      "x" : 0,
+      "y" : 0
+    },
+    "scale" : 1
+  },
+  "contractVersion" : "1.0",
+  "summary" : {
+    "satisfied" : 3,
+    "unclear" : 0,
+    "violated" : 0
+  },
+  "unclearRate" : 0,
+  "verdicts" : [
+    {
+      "annotationID" : "A1",
+      "changedPixelRatio" : 1,
+      "source" : "auto",
+      "verdict" : "satisfied"
+    },
+    {
+      "annotationID" : "A2",
+      "changedPixelRatio" : 0,
+      "source" : "auto",
+      "verdict" : "satisfied"
+    },
+    {
+      "annotationID" : "A3",
+      "changedPixelRatio" : 1,
+      "source" : "auto",
+      "verdict" : "satisfied"
+    }
+  ]
+}

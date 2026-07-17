@@ -1,0 +1,123 @@
+# XcodeGen プロジェクト定義。
+# 雛形は .xcodeproj をコミットせず、この project.yml を single source of truth とする。
+# 再生成: `xcodegen generate`（または `make project`）。
+name: PatchLens
+options:
+  bundleIdPrefix: com.patchlens
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    # Swift 6 コンパイラだが、雛形段階は言語モード 5 で strict concurrency を回避する。
+    # サービス層の async 実装が固まったら "6" へ引き上げる。
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    # 全ターゲット（アプリ / テスト）で Info.plist を自動生成する。
+    GENERATE_INFOPLIST_FILE: YES
+
+targets:
+  PatchLens:
+    type: application
+    platform: macOS
+    sources:
+      - path: PatchLens
+        # Info.plist は INFOPLIST_FILE で参照する部分 plist。リソースとして
+        # 二重にコピーされないよう sources からは除外する。
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.patchlens.PatchLens
+        # 自動生成キー（CFBundle* / LSApplicationCategoryType 等）は維持しつつ、
+        # 配列キー（ドキュメントタイプ / 独自 UTI）だけを部分 plist でマージする。
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: PatchLens/Info.plist
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.developer-tools"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+    entitlements:
+      path: PatchLens/PatchLens.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+
+  PatchLensTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PatchLensTests
+    dependencies:
+      - target: PatchLens
+
+  PatchLensUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: PatchLensUITests
+    dependencies:
+      - target: PatchLens
+
+  # ヘッドレス `patchlens verify` CLI（docs/spec/15「ヘッドレス verify コントラクト」）。
+  # 採点コア（Models / Persistence の ProjectStore / Services の Alignment・Conformance・Diff
+  # エンジンと、CLI・GUI 共有オーケストレーション ConformancePassRunner・VerifyContract・
+  # HeadlessVerifyRunner）は PatchLens アプリターゲットと同じソースファイルを共有コンパイルする
+  # （2 ターゲットの sources に同一パスを列挙）ことで、GUI パスとバイト単位で同一の挙動を保証する。
+  # main.swift（PatchLensVerifyCLI/）だけがこのターゲット専用の薄い CLI シェル。
+  # App Sandbox 非対象（ヘッドレス/CI 用途、パスは明示引数で渡す。entitlements は付与しない）。
+  PatchLensVerifyCLI:
+    type: tool
+    platform: macOS
+    sources:
+      - path: PatchLens/Models
+      - path: PatchLens/Persistence/ProjectStore.swift
+      - path: PatchLens/Utilities/PatchLensError.swift
+      - path: PatchLens/Services/AlignmentEstimator.swift
+      - path: PatchLens/Services/ConformanceEngine.swift
+      - path: PatchLens/Services/DiffEngine.swift
+      - path: PatchLens/Services/ConformancePassRunner.swift
+      - path: PatchLens/Services/VerifyContract.swift
+      - path: PatchLens/Services/HeadlessVerifyRunner.swift
+      - path: PatchLensVerifyCLI
+    settings:
+      base:
+        PRODUCT_NAME: patchlens
+        GENERATE_INFOPLIST_FILE: NO
+
+schemes:
+  PatchLens:
+    build:
+      targets:
+        PatchLens: all
+        PatchLensTests: [test]
+        PatchLensUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PatchLensTests
+        - PatchLensUITests
+      # `make samples` / `make verify-fixtures` 用: 親プロセスの環境変数を test 実行プロセスへ透過する。
+      # 通常の `make test` ではどちらも未設定のため、対応する生成テストは skip される。
+      environmentVariables:
+        - variable: PATCHLENS_SAMPLE_OUT
+          value: $(PATCHLENS_SAMPLE_OUT)
+          isEnabled: true
+        - variable: PATCHLENS_VERIFY_FIXTURE_OUT
+          value: $(PATCHLENS_VERIFY_FIXTURE_OUT)
+          isEnabled: true
+
+  PatchLensVerifyCLI:
+    build:
+      targets:
+        PatchLensVerifyCLI: all
+    run:
+      config: Debug

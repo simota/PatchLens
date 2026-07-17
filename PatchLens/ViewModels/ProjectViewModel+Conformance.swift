@@ -1,0 +1,313 @@
+import Foundation
+import CoreGraphics
+import ImageIO
+
+// MARK: - Conformance Pass（flag-gated, Conformance Pass フェーズ4）
+extension ProjectViewModel {
+    /// `conformancePass` フラグが ON か。UI のゲートに使う。
+    var conformancePassEnabled: Bool { featureFlags.conformancePass }
+
+    /// 現在のドキュメントで Conformance Pass を実行できるか。variants モードは未対応
+    /// （docs/spec/16。全パネルが role=.source のため baseline が任意のパネルに解決され、
+    /// 誤った採点結果を書き込んでしまう）。UI 表示と実行の両方をこれでゲートする。
+    var conformancePassAvailable: Bool { featureFlags.conformancePass && project.mode != .variants }
+
+    /// 採点の baseline 画像（修正後の期待像）。single=source、beforeAfter=after。
+    /// ロール選択は CLI と共有（`ConformancePassRunner.baselineRole`）。
+    private var conformanceBaselineImage: CGImage? {
+        guard let role = ConformancePassRunner.baselineRole(for: project.mode) else { return nil }
+        return image(for: role)
+    }
+
+    /// 検証画像（post-fix スクショ）を取り込み、`verifyImageRef` に記録する。
+    /// フラグ OFF のときは何もしない（既存挙動を変えない）。
+    func importVerifyImage(at url: URL) async throws {
+        guard conformancePassAvailable else { return }
+        // 検証画像の取り込みも Undo 対象外。
+        try await withImageImportSuppressed {
+            let generation = documentGeneration
+            let result = try await imageImportService.loadImage(at: url)
+            // 読み込み中に New / Open でドキュメントが差し替わっていたら適用しない。
+            guard generation == documentGeneration else { return }
+            var asset = result.asset
+            // role は採点で使わないが ImageAsset 互換のため baseline と同じ意味づけにする。
+            asset.role = project.mode == .beforeAfter ? .after : .source
+            project.verifyImageRef = asset
+            verifyImageCache = result.image
+        }
+    }
+
+    /// Conformance Pass を実行する: AlignmentEstimator → ConformanceEngine。
+    /// 結果を `project.verdicts` へ書き込む。フラグ OFF / 画像未準備では何もしない。
+    ///
+    /// - Parameter manualOffset: 自動アライメントが不安定な場合にユーザーがドラッグで指定した
+    ///   手動オフセット（Image Coordinate, 画像 px 相当）。`.zero` のときは自動推定のみ使用。
+    ///   非ゼロの場合は自動推定の `offset` をこの値で上書きし（アライメント fallback）、
+    ///   `confidence` を `AlignmentEstimator.minimumConfidence`（採点可能下限）に固定する。
+    ///   これにより手動オフセットが確実に採点パイプラインへ届く。
+    func runConformancePass(manualOffset: CGPoint = .zero) async throws {
+        guard conformancePassAvailable else { return }
+        guard let baseline = conformanceBaselineImage,
+              let verify = verifyImage() else {
+            throw PatchLensError.diffFailed
+        }
+
+        // 採点中のドキュメント差し替え・verify 差し替え・注釈削除を検出するための基準。
+        let generation = documentGeneration
+        let verifyRefAtStart = project.verifyImageRef
+
+        // NCC 全探索は重い同期計算なので main actor から降ろす（UI フリーズ防止）。
+        // 推定そのものは CLI と共有する ConformancePassRunner.estimateAlignment を呼ぶ
+        // （同一の AlignmentEstimator 既定設定 = バイト単位で同一の登録結果）。
+        var alignment = try await Task.detached(priority: .userInitiated) {
+            try ConformancePassRunner.estimateAlignment(baseline: baseline, verify: verify)
+        }.value
+        // 手動オフセット fallback: 非ゼロのときは自動推定の offset を上書きし、
+        // confidence を採点可能下限に固定してガードレールをすり抜けさせる。
+        // scale は自動推定値をそのまま引き継ぐ（Retina 不一致のガードレールは維持する）。
+        if manualOffset != .zero {
+            alignment.offset = PointValue(x: manualOffset.x, y: manualOffset.y)
+            alignment.confidence = AlignmentEstimator.minimumConfidence
+        }
+
+        // 採点コア（確定済み注釈の絞り込み + ConformanceEngine）も CLI と共有する。
+        let verdicts = try await ConformancePassRunner.grade(
+            project: project, baseline: baseline, verify: verify, alignment: alignment
+        )
+        // 採点中にドキュメントや verify 画像が差し替わっていたら、旧画像での判定を書き戻さない。
+        guard generation == documentGeneration,
+              project.verifyImageRef == verifyRefAtStart else { return }
+        // 採点中に削除された注釈の verdict はダングリングとして残さない
+        // （canStartFollowUpRound が幽霊 violated を根拠に true になるのを防ぐ）。
+        let existingIDs = Set(project.annotations.map(\.id))
+        project.verdicts = verdicts.filter { existingIDs.contains($0.annotationID) }
+    }
+
+    /// ユーザーによる verdict 手動上書き（source=.human）。既存があれば置換、無ければ追加する。
+    func overrideVerdict(annotationID: String, to verdict: Verdict) {
+        guard featureFlags.conformancePass else { return }
+        if let index = project.verdicts.firstIndex(where: { $0.annotationID == annotationID }) {
+            project.verdicts[index].verdict = verdict
+            project.verdicts[index].source = .human
+        } else {
+            project.verdicts.append(ConformanceVerdict(
+                annotationID: annotationID, verdict: verdict,
+                changedPixelRatio: 0, source: .human
+            ))
+        }
+    }
+
+    /// 検証画像 CGImage を返す。キャッシュ優先、無ければ `verifyImageRef.path` から読む。
+    func verifyImage() -> CGImage? {
+        if let cached = verifyImageCache { return cached }
+        guard let asset = project.verifyImageRef else { return nil }
+        let url = URL(fileURLWithPath: asset.path)
+        guard FileManager.default.fileExists(atPath: url.path),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return nil
+        }
+        verifyImageCache = image
+        return image
+    }
+
+    /// 指定注釈の現在の verdict（無ければ nil）。Verify UI のチップ描画に使う。
+    func verdict(for annotationID: String) -> ConformanceVerdict? {
+        project.verdicts.first { $0.annotationID == annotationID }
+    }
+
+    // MARK: - Conformance-Driven Re-Request（収束ループ）
+
+    /// 次ラウンド依頼を開始できるか。flag ON + 検証像あり + 未解決(violated/unclear)が1件以上。
+    /// single / beforeAfter の両モードに対応。すべて満たすときだけ Verify UI に「次ラウンドを生成」を出す。
+    var canStartFollowUpRound: Bool {
+        featureFlags.conformancePass
+            && project.verifyImageRef != nil
+            && project.verdicts.contains { $0.verdict == .violated || $0.verdict == .unclear }
+    }
+
+    /// 現ラウンドの解決/残差サマリ。出力ヘッダ・UI に使う human-readable な 1 行。
+    var roundSummary: String {
+        let total = project.verdicts.count
+        let resolved = project.verdicts.filter { $0.verdict == .satisfied }.count
+        return "Round \(project.round) — \(resolved) of \(total) resolved, \(total - resolved) carried forward"
+    }
+
+    /// Conformance verdict を起点に次ラウンドへ収束させる（flag ON のみ）。single / beforeAfter 両対応。
+    ///
+    /// - `satisfied` の注釈は `doNotChange` 制約へ昇格し回帰を防ぐ（"今正しくなった所を壊すな"）。
+    /// - `violated` / `unclear` は残差として change のまま繰り越す。
+    /// - 現ラウンドを `roundHistory` にスナップショットし、round++、verdicts/verifyImage をクリアする。
+    /// - 画像昇格はモード依存:
+    ///   - **single**: baseline=source。`verifyImageRef`（post-fix）を新 source へ昇格し、
+    ///     NCC アライメントが信頼できる場合は全注釈 rect を新座標系へ再投影する（ずれ吸収）。
+    ///   - **beforeAfter**: baseline=after（目標・不変）。verify を新 `before`（現状）へ昇格し、
+    ///     after 目標へ残差を収束させる。rect は据え置く（after↔verify と before 座標系が
+    ///     異なり再投影が信頼できないため）。
+    /// 呼び出しは同期シグネチャのまま（VerifyPanelView のボタンから直接呼べる）。
+    /// single モードで再投影用アライメント推定（NCC 全探索 = 重い同期計算）が必要な場合のみ、
+    /// 内部で Task を起動して推定を main actor から降ろし、完了後に状態遷移を適用する
+    /// （runConformancePass と同方針の UI フリーズ防止）。推定中にドキュメントや verify が
+    /// 差し替わった場合は適用しない（stale 結果の書き戻し防止）。
+    func startFollowUpRound() {
+        guard featureFlags.conformancePass else { return }
+        guard !project.verdicts.isEmpty, let verifyAsset = project.verifyImageRef else { return }
+
+        let promotedImage = verifyImage()
+
+        // アライメント推定が要るのは single モードで旧 baseline と verify が両方揃うときだけ。
+        guard project.mode == .single,
+              let oldBaseline = image(for: .source),
+              let verify = promotedImage else {
+            // beforeAfter / variants / 画像未準備のフォールバックは推定不要なので同期適用する
+            // （テスト・既存挙動どおり呼び出し直後に状態遷移が完了する）。
+            applyFollowUpRound(verifyAsset: verifyAsset, promotedImage: promotedImage, alignment: nil)
+            return
+        }
+
+        // NCC 全探索は重い同期計算なので main actor から降ろす（UI フリーズ防止）。
+        let generation = documentGeneration
+        Task {
+            // 推定失敗は「アライメント不能」として nil 扱い（rect 据え置きフォールバック）。
+            let alignment = try? await Task.detached(priority: .userInitiated) {
+                try ConformancePassRunner.estimateAlignment(baseline: oldBaseline, verify: verify)
+            }.value
+            // 推定中に New / Open でドキュメントが差し替わった・verify が差し替わった・
+            // 既に別経路でラウンドが進んだ（verdicts クリア済み）場合は適用しない。
+            // 適用本体は main actor 上で同期実行されるため、二重起動してもこのガードを
+            // 先に通過した 1 回だけが適用される（適用が verifyImageRef を nil にする）。
+            guard generation == self.documentGeneration,
+                  self.project.verifyImageRef == verifyAsset else { return }
+            self.applyFollowUpRound(verifyAsset: verifyAsset, promotedImage: verify, alignment: alignment)
+        }
+    }
+
+    /// 収束ループの状態遷移本体。スナップショット → doNotChange 昇格 → 画像昇格（必要なら再投影）
+    /// → round++ を main actor 上で途中 await なしの 1 トランザクションとして適用する。
+    /// 集計は適用時点の `project.verdicts` で行う（アライメント推定待ちの間に手動 override
+    /// され得るため、開始時のスナップショットではなく現在値を使う）。
+    private func applyFollowUpRound(verifyAsset: ImageAsset, promotedImage: CGImage?, alignment: AlignmentResult?) {
+        guard !project.verdicts.isEmpty else { return }
+
+        // 1. 現ラウンドをスナップショット（解決/残差の集計付き）。
+        let resolvedCount = project.verdicts.filter { $0.verdict == .satisfied }.count
+        let residualIDs = project.verdicts
+            .filter { $0.verdict == .violated || $0.verdict == .unclear }
+            .map(\.annotationID)
+            .sorted()
+        project.roundHistory.append(ConformanceRound(
+            round: project.round,
+            verdicts: project.verdicts,
+            resolvedCount: resolvedCount,
+            residualIDs: residualIDs
+        ))
+
+        // 2. satisfied の注釈を doNotChange 制約へ昇格(回帰防止)。
+        let satisfiedIDs = Set(project.verdicts.filter { $0.verdict == .satisfied }.map(\.annotationID))
+        for index in project.annotations.indices where satisfiedIDs.contains(project.annotations[index].id) {
+            guard !project.annotations[index].doNotChange else { continue }
+            project.annotations[index].doNotChange = true
+            if project.annotations[index].constraintReason == nil {
+                project.annotations[index].constraintReason = .other
+            }
+        }
+
+        // 3. 画像昇格(モード依存)。
+        var promoted = verifyAsset
+        switch project.mode {
+        case .single:
+            // baseline=source。アライメントが信頼できれば全幾何を新座標系へ再投影してから source 差し替え。
+            reprojectGeometryIfConfident(alignment)
+            promoted.role = .source
+            project.images.removeAll { $0.role == .source }
+            project.images.append(promoted)
+            imageCache[ImageAsset.Role.source.rawValue] = promotedImage
+        case .beforeAfter:
+            // baseline=after(目標・不変)。verify を新 before(現状)へ昇格。rect は据え置く。
+            promoted.role = .before
+            project.images.removeAll { $0.role == .before }
+            project.images.append(promoted)
+            imageCache[ImageAsset.Role.before.rawValue] = promotedImage
+        case .variants:
+            // Conformance Pass は variants モード未対応(docs/spec/16)。画像昇格は行わない。
+            break
+        }
+
+        // 4. 次ラウンドへ。verdict と検証像は次の採点までクリアする。
+        project.round += 1
+        project.verdicts = []
+        project.verifyImageRef = nil
+        verifyImageCache = nil
+    }
+
+    /// single モードの幾何再投影。旧 baseline(source)→verify の NCC アライメントが
+    /// 信頼できる（confidence 十分 + scale≈1.0 + 非ゼロ offset）ときだけ、source 画像座標系に
+    /// 載っている**すべての幾何**を新座標系へ平行移動する。rect（注釈・拡大・マスク・対応）だけ
+    /// でなく、描画実体（callout / pathPoints）も bbox と一緒に動かす（moveAnnotation と同じ
+    /// 不変条件: bbox だけ動かすと画面上の矢印・曲線は旧位置のままデータが壊れる）。
+    /// 登録規約 baseline(x,y) ≡ verify(x − offset) より、新座標(=verify)では −offset 平行移動する。
+    /// 信頼できない場合は何もしない（据え置き = 同寸再スクショ前提のフォールバック）。
+    /// テストから直接検証できるよう internal（@testable 経由でのみ呼ぶこと）。
+    func reprojectGeometryIfConfident(_ alignment: AlignmentResult?) {
+        guard let alignment,
+              AlignmentEstimator.isConfident(alignment),
+              abs(alignment.scale - 1.0) <= 0.01 else { return }
+        let dx = -alignment.offset.x
+        let dy = -alignment.offset.y
+        guard dx != 0 || dy != 0 else { return }
+
+        // 注釈: rect 系 + callout（矢印）+ pathPoints（freehand）。
+        for index in project.annotations.indices {
+            project.annotations[index].targetRect = Self.offsetRect(project.annotations[index].targetRect, dx: dx, dy: dy)
+            project.annotations[index].beforeRect = Self.offsetRect(project.annotations[index].beforeRect, dx: dx, dy: dy)
+            project.annotations[index].afterRect = Self.offsetRect(project.annotations[index].afterRect, dx: dx, dy: dy)
+            project.annotations[index].destinationRect = Self.offsetRect(project.annotations[index].destinationRect, dx: dx, dy: dy)
+            if var callout = project.annotations[index].callout {
+                callout.labelPosition = Self.offsetPoint(callout.labelPosition, dx: dx, dy: dy)
+                callout.arrowStart = Self.offsetPoint(callout.arrowStart, dx: dx, dy: dy)
+                callout.arrowEnd = Self.offsetPoint(callout.arrowEnd, dx: dx, dy: dy)
+                project.annotations[index].callout = callout
+            }
+            if let points = project.annotations[index].pathPoints {
+                project.annotations[index].pathPoints = points.map { Self.offsetPoint($0, dx: dx, dy: dy) }
+            }
+        }
+
+        // ZoomInset の切り出し矩形（single の格納先は afterCropRect だが、両方とも source 座標系）。
+        for index in project.zoomInsets.indices {
+            project.zoomInsets[index].beforeCropRect = Self.offsetRect(project.zoomInsets[index].beforeCropRect, dx: dx, dy: dy)
+            project.zoomInsets[index].afterCropRect = Self.offsetRect(project.zoomInsets[index].afterCropRect, dx: dx, dy: dy)
+        }
+
+        // Redaction のマスク領域（Image Coordinate）。
+        for index in project.redactions.indices {
+            let rect = project.redactions[index].rect
+            project.redactions[index].rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+        }
+
+        // Correspondence のうち source 画像を指すエンドポイントのみ動かす
+        // （他画像の座標系は今回の昇格で動いていない）。
+        let sourceRef = ImageRef(kind: .role, value: ImageAsset.Role.source.rawValue)
+        for index in project.correspondences.indices {
+            if project.correspondences[index].reference.imageRef == sourceRef {
+                let rect = project.correspondences[index].reference.rect
+                project.correspondences[index].reference.rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+            }
+            if project.correspondences[index].target.imageRef == sourceRef {
+                let rect = project.correspondences[index].target.rect
+                project.correspondences[index].target.rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+            }
+        }
+    }
+
+    /// rect を (dx, dy) 平行移動する。寸法は不変。nil はそのまま nil。
+    private static func offsetRect(_ rect: RectValue?, dx: CGFloat, dy: CGFloat) -> RectValue? {
+        guard let rect else { return nil }
+        return RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+    }
+
+    /// point を (dx, dy) 平行移動する。
+    private static func offsetPoint(_ point: PointValue, dx: CGFloat, dy: CGFloat) -> PointValue {
+        PointValue(x: point.x + dx, y: point.y + dy)
+    }
+}

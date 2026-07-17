@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.3.0",
+  "projectId": "example-correspondence-webapp-parity",
+  "title": "Web/App search bar parity",
+  "goal": "Bring the App search bar to parity with the Web one.",
+  "screenName": "Search",
+  "mode": "variants",
+  "images": [
+    {
+      "id": "web",
+      "role": "source",
+      "path": "assets/search-web.png",
+      "width": 1440,
+      "height": 900,
+      "scale": 2,
+      "variant": { "key": "web", "label": "Web" }
+    },
+    {
+      "id": "app",
+      "role": "source",
+      "path": "assets/search-app.png",
+      "width": 1170,
+      "height": 2532,
+      "scale": 3,
+      "variant": { "key": "app", "label": "App" }
+    }
+  ],
+  "annotations": [],
+  "correspondences": [
+    {
+      "id": "C1",
+      "reference": {
+        "imageRef": { "kind": "variant", "value": "web" },
+        "rect": { "x": 640, "y": 120, "width": 360, "height": 48 }
+      },
+      "target": {
+        "imageRef": { "kind": "variant", "value": "app" },
+        "rect": { "x": 32, "y": 900, "width": 1106, "height": 64 }
+      },
+      "parity": "missing",
+      "instruction": "Add the category filter chips to the App search bar to match Web.",
+      "priority": "high"
+    },
+    {
+      "id": "C2",
+      "reference": {
+        "imageRef": { "kind": "variant", "value": "web" },
+        "rect": { "x": 1020, "y": 120, "width": 120, "height": 48 }
+      },
+      "target": {
+        "imageRef": { "kind": "variant", "value": "app" },
+        "rect": { "x": 980, "y": 900, "width": 158, "height": 64 }
+      },
+      "parity": "mismatch",
+      "instruction": "The App submit button uses a different label and color than Web; align them.",
+      "priority": "medium"
+    }
+  ],
+  "zoomInsets": [],
+  "relations": [],
+  "directives": [],
+  "redactions": [],
+  "exportConfig": {
+    "template": "codingAgentPatch",
+    "outputWidth": 1600,
+    "outputScale": 1,
+    "includeSourceImages": true,
+    "includeZoomedDetails": true,
+    "showLegend": true
+  }
+}

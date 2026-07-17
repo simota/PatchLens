@@ -1,0 +1,243 @@
+import Foundation
+import CoreGraphics
+
+// MARK: - variants モード（docs/spec/16）
+extension ProjectViewModel {
+    /// variants モードのパネル（images 配列順、variant 付き）。
+    var variantAssets: [ImageAsset] {
+        project.images.filter { $0.variant != nil }
+    }
+
+    /// ドロップ画像を新しい variant パネルとして取り込む。role は `.source`、
+    /// variant キー/ラベルは未使用の番号で自動採番し、mode を `.variants` に切り替える。
+    /// 複数の `.source` 画像が共存するため、キャッシュは role でなく asset.id をキーにする。
+    func importImageAsNewVariant(at url: URL) async throws {
+        // 画像取り込みは Undo 対象外。
+        try await withImageImportSuppressed {
+            let generation = documentGeneration
+            let result = try await imageImportService.loadImage(at: url)
+            // 読み込み中に New / Open でドキュメントが差し替わっていたら適用しない。
+            guard generation == documentGeneration else { return }
+            var asset = result.asset
+            asset.role = .source
+            let n = (variantAssets.count) + 1
+            // 既存キーと衝突しない番号まで進める。
+            var index = n
+            let existingKeys = Set(variantAssets.compactMap { $0.variant?.key })
+            while existingKeys.contains("v\(index)") { index += 1 }
+            asset.id = "v\(index)"
+            asset.variant = VariantRef(key: "v\(index)", label: "Variant \(index)")
+            project.images.append(asset)
+            imageCache[asset.id] = result.image
+            project.mode = .variants
+            setEditorMode(.variants)
+            // 最初のパネルをアクティブにする。
+            if activeVariantKey == nil {
+                activeVariantKey = asset.variant?.key
+            }
+        }
+    }
+
+    /// variants モードのパネルラベルを更新する（Inspector から直接編集）。
+    func updateVariantLabel(_ label: String, forKey key: String) {
+        guard let index = project.images.firstIndex(where: { $0.variant?.key == key }) else { return }
+        project.images[index].variant?.label = label
+    }
+
+    /// variants モードで指定パネル上に新規注釈を作成し、その variantRect を追加する。
+    /// 注釈は mode=.variants、targetRect=nil で作成し、指定 variant の rect を variantRects に持つ。
+    /// `isConstraint=true` のときは single モードの addConstraintAnnotation と同じ初期値
+    /// （type=.constraint / doNotChange=true / 既定指示文 / status=.confirmed）で作る。
+    @discardableResult
+    func addVariantRectAnnotation(
+        viewRect: CGRect,
+        variantKey: String,
+        mapper: CoordinateMapper,
+        isConstraint: Bool = false
+    ) -> Annotation {
+        addVariantRectAnnotation(
+            imageRect: mapper.viewToImage(viewRect),
+            variantKey: variantKey,
+            isConstraint: isConstraint
+        )
+    }
+
+    /// 画像座標版。pin のように「画像座標で固定サイズ」の矩形を作る呼び出し側が使う
+    /// （ビュー座標サイズで渡すとズーム倍率によって注釈サイズが変わってしまう）。
+    @discardableResult
+    func addVariantRectAnnotation(
+        imageRect: RectValue,
+        variantKey: String,
+        isConstraint: Bool = false
+    ) -> Annotation {
+        let variantRect = VariantRect(variantKey: variantKey, rect: imageRect, callout: nil)
+        let annotation = Annotation(
+            id: nextAnnotationID(),
+            type: isConstraint ? .constraint : .layout,
+            mode: .variants,
+            targetRect: nil,
+            beforeRect: nil,
+            afterRect: nil,
+            callout: nil,
+            instruction: isConstraint ? "Do not change this area." : "",
+            before: nil,
+            after: nil,
+            priority: isConstraint ? .high : .medium,
+            classification: nil,
+            doNotChange: isConstraint,
+            tags: [],
+            status: isConstraint ? .confirmed : .candidate,
+            variantRects: [variantRect]
+        )
+        project.annotations.append(annotation)
+        selectedAnnotationID = annotation.id
+        activeVariantKey = variantKey
+        return annotation
+    }
+
+    /// 既存 variant パネルの画像だけを差し替える（key / label / 注釈の variantRects リンクは維持）。
+    /// 「Replace」操作用。importImageAsNewVariant は新規パネル追加なので差し替えには使えない。
+    func replaceVariantImage(key: String, url: URL) async throws {
+        try await withImageImportSuppressed {
+            let generation = documentGeneration
+            let result = try await imageImportService.loadImage(at: url)
+            guard generation == documentGeneration,
+                  let index = project.images.firstIndex(where: { $0.variant?.key == key }) else { return }
+            var asset = result.asset
+            asset.role = .source
+            // variants のキャッシュキー規約（asset.id == variantKey）と既存の variant 情報を維持する。
+            asset.id = key
+            asset.variant = project.images[index].variant
+            project.images[index] = asset
+            imageCache[key] = result.image
+        }
+    }
+
+    /// 既存の選択注釈に新しいパネルの variantRect を追加・更新する（同一注釈を複数パネルにリンク）。
+    /// 同一 variantKey が既にあれば上書き、なければ追加する。
+    func addOrUpdateVariantRect(
+        annotationID: Annotation.ID,
+        variantKey: String,
+        viewRect: CGRect,
+        mapper: CoordinateMapper
+    ) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }) else { return }
+        let imageRect = mapper.viewToImage(viewRect)
+        let newEntry = VariantRect(variantKey: variantKey, rect: imageRect, callout: nil)
+        var rects = project.annotations[index].variantRects ?? []
+        if let existing = rects.firstIndex(where: { $0.variantKey == variantKey }) {
+            rects[existing] = newEntry
+        } else {
+            rects.append(newEntry)
+        }
+        project.annotations[index].variantRects = rects
+        activeVariantKey = variantKey
+    }
+
+    /// variants モードの注釈を variantKey ごとに移動する（ビュー座標の変位を画像座標に変換）。
+    func moveVariantRect(
+        annotationID: Annotation.ID,
+        variantKey: String,
+        viewTranslation: CGSize,
+        mapper: CoordinateMapper
+    ) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }),
+              let rectIndex = project.annotations[index].variantRects?.firstIndex(where: { $0.variantKey == variantKey })
+        else { return }
+        let delta = mapper.scaleDragDelta(viewTranslation)
+        project.annotations[index].variantRects?[rectIndex].rect.x += delta.width
+        project.annotations[index].variantRects?[rectIndex].rect.y += delta.height
+        recomputeMoveDelta(at: index, source: project.annotations[index].variantRects?[rectIndex].rect)
+    }
+
+    /// variants モードの指示文オーバーライドを更新する。空文字は削除する。
+    func updateVariantInstruction(_ instruction: String, variantKey: String, for id: Annotation.ID) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
+        var instructions = project.annotations[index].variantInstructions ?? []
+        let trimmed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let existing = instructions.firstIndex(where: { $0.variantKey == variantKey }) {
+            if trimmed.isEmpty {
+                instructions.remove(at: existing)
+            } else {
+                instructions[existing].instruction = trimmed
+            }
+        } else if !trimmed.isEmpty {
+            instructions.append(VariantInstruction(variantKey: variantKey, instruction: trimmed))
+        }
+        project.annotations[index].variantInstructions = instructions.isEmpty ? nil : instructions
+        // 版別指示文が入った時点で注釈を確定する（single モードの updateInstruction と同じ規則）。
+        // 確定しないと status=.candidate のままエクスポート（confirmed のみ描画）から脱落する。
+        if !trimmed.isEmpty {
+            project.annotations[index].status = .confirmed
+        }
+    }
+
+    /// variants モードで指定 variantKey の variantRect を削除する。
+    func removeVariantRect(annotationID: Annotation.ID, variantKey: String) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }) else { return }
+        project.annotations[index].variantRects?.removeAll { $0.variantKey == variantKey }
+        project.annotations[index].variantInstructions?.removeAll { $0.variantKey == variantKey }
+    }
+
+    /// variants パネル（variant 画像）を 1 つ削除し、それを参照する従属データをすべて掃除する。
+    /// `importImageAsNewVariant` の逆操作。掃除しないと variantRects / Correspondence の imageRef /
+    /// ZoomInset の variantCropRects が、消えた variantKey を指すダングリング参照として残る。
+    func deleteVariant(key: String) {
+        // 画像とキャッシュ（variants では imageCache のキーは asset.id == variant key）。
+        if let asset = project.images.first(where: { $0.variant?.key == key }) {
+            imageCache[asset.id] = nil
+        }
+        project.images.removeAll { $0.variant?.key == key }
+
+        // 注釈: 該当 variant の rect / instruction を除去。rect が空になった variants 注釈は
+        // 無描画（targetRect も無い）なので注釈ごと削除する（deleteAnnotation が従属も掃除）。
+        for i in project.annotations.indices {
+            project.annotations[i].variantRects?.removeAll { $0.variantKey == key }
+            project.annotations[i].variantInstructions?.removeAll { $0.variantKey == key }
+            // 空配列は nil に正規化する（updateVariantInstruction と同じ規約）。
+            if project.annotations[i].variantInstructions?.isEmpty == true {
+                project.annotations[i].variantInstructions = nil
+            }
+        }
+        let emptied = project.annotations
+            .filter { $0.mode == .variants && ($0.variantRects?.isEmpty ?? true) }
+            .map { $0.id }
+        for id in emptied { deleteAnnotation(id: id) }
+
+        // ZoomInset: 該当 variant の crop を除去。variants 用 crop が空になったら inset ごと削除。
+        for i in project.zoomInsets.indices {
+            project.zoomInsets[i].variantCropRects?.removeAll { $0.variantKey == key }
+        }
+        project.zoomInsets.removeAll { $0.variantCropRects?.isEmpty == true }
+
+        // Correspondence: その variant を端点に持つものは成立しないため削除し、選択/pending も補正。
+        let removedCorrespondenceIDs = Set(project.correspondences
+            .filter { isVariantRef($0.reference.imageRef, key) || isVariantRef($0.target.imageRef, key) }
+            .map { $0.id })
+        project.correspondences.removeAll { removedCorrespondenceIDs.contains($0.id) }
+        if let sel = selectedCorrespondenceID, removedCorrespondenceIDs.contains(sel) {
+            selectedCorrespondenceID = nil
+        }
+        if let pending = pendingCorrespondenceReference, isVariantRef(pending.imageRef, key) {
+            pendingCorrespondenceReference = nil
+        }
+
+        // アクティブパネルが消えたら残りの先頭へ寄せる（無ければ nil）。
+        if activeVariantKey == key {
+            activeVariantKey = variantAssets.first?.variant?.key
+        }
+    }
+
+    private func isVariantRef(_ ref: ImageRef, _ key: String) -> Bool {
+        ref.kind == .variant && ref.value == key
+    }
+
+    /// variants モードの指定パネル上でビュー点に対応する注釈 ID を返す。
+    /// `annotationID` に `.variant(key:)` 役割で委譲し、rect 本体に加えて ID バッジ・
+    /// move 移動先 ghost・コネクタ線も single/beforeAfter と同等にヒットさせる
+    /// （variantRects だけの判定だと、ghost 上のドラッグが既存 move 注釈の更新にならず
+    /// 二重注釈を生む／バッジクリックで選択できない）。
+    func variantAnnotationID(atViewPoint point: CGPoint, variantKey: String, mapper: CoordinateMapper) -> Annotation.ID? {
+        annotationID(atViewPoint: point, mapper: mapper, rectRole: .variant(key: variantKey))
+    }
+}
