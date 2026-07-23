@@ -40,17 +40,21 @@ extension InspectorView {
                 .foregroundStyle(.secondary)
         }
 
-        // instruction（空のとき警告）。
-        IMEStableTextField(
-            "Instruction (required for export)",
-            text: correspondenceInstructionBinding(for: correspondence),
-            axis: .vertical,
-            lineLimit: 1...4
-        )
-        if current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text("Required — describe what needs to change.")
-                .font(.caption)
-                .foregroundStyle(.orange)
+        // instruction（必須）。表示領域が狭いため required はラベル文言ではなくアイコン + 色で示す。
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            IMEStableTextField(
+                "Instruction",
+                text: correspondenceInstructionBinding(for: correspondence),
+                axis: .vertical,
+                lineLimit: 1...4
+            )
+            .accessibilityLabel("Instruction (required for export)")
+            if current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Image(systemName: "asterisk.circle.fill")
+                    .foregroundStyle(.orange)
+                    .help("Required for export — describe what needs to change.")
+                    .accessibilityLabel("Required for export")
+            }
         }
 
         Picker("Priority", selection: correspondencePriorityBinding(for: correspondence)) {

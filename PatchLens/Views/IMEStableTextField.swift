@@ -37,6 +37,8 @@ struct IMEStableTextField: View {
 
     var body: some View {
         field
+            // Form 内の TextField は macOS では内容が trailing 寄せになるため、常に左寄せに固定する。
+            .multilineTextAlignment(.leading)
             .focused($focused)
             .onChange(of: local) { _, newLocal in
                 if text != newLocal { text = newLocal }
