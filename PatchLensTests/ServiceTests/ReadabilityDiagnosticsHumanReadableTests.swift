@@ -54,4 +54,30 @@ final class ReadabilityDiagnosticsHumanReadableTests: XCTestCase {
         let diagnostics = ReadabilityDiagnostics().run(on: project, config: defaultOnConfig)
         XCTAssertTrue(diagnostics.contains { $0.code == "empty-human-summary" })
     }
+
+    func testCorrespondenceSuppressesEmptyHumanSummary() {
+        var project = ProjectDocument.empty()
+        project.title = "Correspondence Only"
+        project.goal = "日本語の目的文"
+        project.annotations = []
+        project.correspondences = [
+            Correspondence(
+                id: "C1",
+                reference: CorrespondenceEndpoint(
+                    imageRef: ImageRef(kind: .variant, value: "web"),
+                    rect: RectValue(x: 0, y: 0, width: 100, height: 100)
+                ),
+                target: CorrespondenceEndpoint(
+                    imageRef: ImageRef(kind: .variant, value: "app"),
+                    rect: RectValue(x: 0, y: 0, width: 100, height: 100)
+                ),
+                parity: .mismatch,
+                instruction: "WEB版のようにAPP版でも4つの画像が表示されるべき"
+            )
+        ]
+
+        let diagnostics = ReadabilityDiagnostics().run(on: project, config: defaultOnConfig)
+        XCTAssertFalse(diagnostics.contains { $0.code == "empty-human-summary" },
+                       "correspondence は instructions.md / human_summary.md に出力される実コンテンツのため、空サマリ警告でブロックしない")
+    }
 }
