@@ -12,12 +12,16 @@ extension InspectorView {
                         .foregroundStyle(
                             viewModel.activeVariantKey == key ? Color.accentColor : Color.primary
                         )
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(asset.variant?.label ?? key)
                     Spacer()
                     // ラベル編集フィールド。
                     IMEStableTextField("Label", text: variantLabelBinding(key: key, currentLabel: asset.variant?.label ?? key))
-                        .frame(maxWidth: 100)
+                        .frame(width: 100)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11))
+                        .accessibilityLabel("Label for panel \(key)")
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { viewModel.activeVariantKey = key }
