@@ -9,10 +9,13 @@ DEVELOPMENT_TEAM ?=
 CODE_SIGN_IDENTITY ?= Developer ID Application
 NOTARY_PROFILE ?=
 
+RESOLVED_DEVELOPMENT_TEAM = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)" scripts/distribution-preflight.sh team)
+RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)" scripts/distribution-preflight.sh identity)
+
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures run release app archive release-check distribution-preflight archive-distribution export notarize-preflight clean cli
+.PHONY: help project build test samples verify-fixtures run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -84,11 +87,15 @@ distribution-preflight: ## Developer ID 署名のローカル前提を検証（�
 	DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)" \
 		scripts/distribution-preflight.sh signing
 
+distribution-signing-test: ## Developer ID 署名IDの選択ロジックをfixtureで検証
+	scripts/test-distribution-signing.sh
+
 archive-distribution: project distribution-preflight ## Developer ID 署名済み archive を作成（資格情報必須）
 	xcodebuild archive -project PatchLens.xcodeproj -scheme $(SCHEME) \
 		-configuration Release -destination '$(DESTINATION)' \
-		-archivePath $(ARCHIVE) DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" \
-		CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$(CODE_SIGN_IDENTITY)"
+		-archivePath $(ARCHIVE) DEVELOPMENT_TEAM="$(RESOLVED_DEVELOPMENT_TEAM)" \
+		CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$(RESOLVED_CODE_SIGN_IDENTITY)" \
+		CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS="--timestamp"
 	@echo "Distribution archive: $(ARCHIVE)"
 
 export: archive-distribution ## Developer ID archive から配布用 .app を書き出す（ネットワークアクセスなし）

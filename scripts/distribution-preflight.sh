@@ -3,26 +3,15 @@ set -eu
 
 case ${1:-} in
   signing)
-    if [ -z "${DEVELOPMENT_TEAM:-}" ]; then
-      echo "ERROR: set DEVELOPMENT_TEAM to the 10-character Apple Developer Team ID" >&2
-      exit 1
-    fi
-    case "$DEVELOPMENT_TEAM" in
-      ??????????) ;; *) echo "ERROR: DEVELOPMENT_TEAM must be a 10-character Team ID" >&2; exit 1 ;;
-    esac
-    case "$DEVELOPMENT_TEAM" in
-      *[!A-Z0-9]*) echo "ERROR: DEVELOPMENT_TEAM must contain only A-Z and 0-9" >&2; exit 1 ;;
-    esac
-    identity=${CODE_SIGN_IDENTITY:-}
-    [ -n "$identity" ] || { echo "ERROR: set CODE_SIGN_IDENTITY to a Developer ID Application identity" >&2; exit 1; }
-    security find-identity -v -p codesigning 2>/dev/null \
-      | grep -F "\"$identity" \
-      | grep -F "($DEVELOPMENT_TEAM)" >/dev/null || {
-        echo "ERROR: no Developer ID Application identity for team $DEVELOPMENT_TEAM was found in the keychain" >&2
-        echo "Install the certificate/private key, then rerun make distribution-preflight DEVELOPMENT_TEAM=$DEVELOPMENT_TEAM" >&2
-        exit 1
-      }
-    echo "Developer ID signing prerequisites: available ($identity, team $DEVELOPMENT_TEAM)"
+    resolved=$(security find-identity -v -p codesigning 2>/dev/null |
+      "$(dirname "$0")/resolve-signing-identity.sh" pair)
+    team=$(printf '%s\n' "$resolved" | cut -f1)
+    identity=$(printf '%s\n' "$resolved" | cut -f2-)
+    echo "Developer ID signing prerequisites: available ($identity, team $team)"
+    ;;
+  team|identity)
+    security find-identity -v -p codesigning 2>/dev/null |
+      "$(dirname "$0")/resolve-signing-identity.sh" "$1"
     ;;
   notarization)
     if [ -z "${NOTARY_PROFILE:-}" ]; then
