@@ -32,6 +32,7 @@ struct RelationLayerView: View {
                 connectorView(connector)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
     }
 

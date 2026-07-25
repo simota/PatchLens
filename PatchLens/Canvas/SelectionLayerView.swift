@@ -68,6 +68,7 @@ struct SelectionLayerView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(name: Self.coordinateSpaceName)
     }
 

@@ -28,6 +28,7 @@ struct RedactionLayerView: View {
                 inProgressView(rect)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
     }
 
