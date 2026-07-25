@@ -35,7 +35,9 @@ struct InspectorView: View {
                 Section {
                     rows(for: annotation)
                 } header: {
-                    HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: annotationIconName(for: annotation))
+                            .foregroundStyle(headerColor(for: annotation))
                         Text(headerTitle(for: annotation))
                             .font(.system(.headline, design: .monospaced))
                             .foregroundStyle(headerColor(for: annotation))
@@ -50,9 +52,18 @@ struct InspectorView: View {
                     }
                 }
             } else {
-                Section("Selection") {
-                    Label("Select a change on the canvas or Changes list.", systemImage: "cursorarrow.click")
-                        .foregroundStyle(.secondary)
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Select a change on the canvas or Changes list.", systemImage: "cursorarrow.click")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text("Tip: Click any badge (A1, A2...) or drag an area to inspect properties.")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 2)
+                } header: {
+                    Label("Selection", systemImage: "text.magnifyingglass")
                 }
             }
 
@@ -76,7 +87,7 @@ struct InspectorView: View {
                         set: { viewModel.updatePreparedBy($0) }
                     ))
                 } label: {
-                    disclosureLabel("Project", summary: projectSummary)
+                    disclosureLabel("Project", systemImage: "folder", summary: projectSummary)
                 }
 
                 DisclosureGroup(isExpanded: $isOutputExpanded) {
@@ -100,13 +111,13 @@ struct InspectorView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } label: {
-                    disclosureLabel("Output", summary: outputSummary)
+                    disclosureLabel("Output", systemImage: "square.and.arrow.up", summary: outputSummary)
                 }
 
                 DisclosureGroup(isExpanded: $isStyleExpanded) {
                     directiveSectionBody
                 } label: {
-                    disclosureLabel("Style", summary: styleSummary, needsReview: styleNeedsReview)
+                    disclosureLabel("Style", systemImage: "paintpalette", summary: styleSummary, needsReview: styleNeedsReview)
                 }
             }
 
@@ -116,7 +127,7 @@ struct InspectorView: View {
                     DisclosureGroup(isExpanded: $isFindChangesExpanded) {
                         diffDetectionControls
                     } label: {
-                        disclosureLabel("Find changes", summary: "5 controls")
+                        disclosureLabel("Find changes", systemImage: "magnifyingglass", summary: "5 controls")
                     }
 
                     if !candidateDiffGroups.isEmpty {
@@ -125,7 +136,7 @@ struct InspectorView: View {
                                 detectedDiffRow(for: group)
                             }
                         } label: {
-                            disclosureLabel("Results", summary: "\(candidateDiffGroups.count) to review", needsReview: true)
+                            disclosureLabel("Results", systemImage: "checklist", summary: "\(candidateDiffGroups.count) to review", needsReview: true)
                         }
                     }
                 }
@@ -137,7 +148,7 @@ struct InspectorView: View {
                     DisclosureGroup(isExpanded: $isPanelsExpanded) {
                         variantPanelsSectionBody
                     } label: {
-                        disclosureLabel("Panels", summary: "\(viewModel.variantAssets.count)")
+                        disclosureLabel("Panels", systemImage: "square.on.square", summary: "\(viewModel.variantAssets.count)")
                     }
                 }
             }
@@ -150,7 +161,7 @@ struct InspectorView: View {
                             redactionRows(for: redaction)
                         }
                     } label: {
-                        disclosureLabel("Masks", summary: "\(viewModel.project.redactions.count)")
+                        disclosureLabel("Masks", systemImage: "eye.slash", summary: "\(viewModel.project.redactions.count)")
                     }
                 }
             }
@@ -163,7 +174,7 @@ struct InspectorView: View {
                             zoomInsetRows(for: inset)
                         }
                     } label: {
-                        disclosureLabel("Zooms", summary: "\(viewModel.project.zoomInsets.count)")
+                        disclosureLabel("Zooms", systemImage: "plus.magnifyingglass", summary: "\(viewModel.project.zoomInsets.count)")
                     }
                 }
             }
@@ -183,6 +194,7 @@ struct InspectorView: View {
                     } label: {
                         disclosureLabel(
                             "Relations",
+                            systemImage: "link",
                             summary: viewModel.pendingRelationFromID == nil ? "\(viewModel.project.relations.count)" : "Continue",
                             needsReview: viewModel.pendingRelationFromID != nil
                         )
@@ -205,6 +217,7 @@ struct InspectorView: View {
                     } label: {
                         disclosureLabel(
                             "Links",
+                            systemImage: "arrow.left.arrow.right",
                             summary: viewModel.pendingCorrespondenceReference == nil ? "\(viewModel.project.correspondences.count)" : "Continue",
                             needsReview: viewModel.pendingCorrespondenceReference != nil
                         )
@@ -275,9 +288,24 @@ struct InspectorView: View {
             && directive.tokenIntents.isEmpty
     }
 
-    private func disclosureLabel(_ title: String, summary: String, needsReview: Bool = false) -> some View {
+    private func annotationIconName(for annotation: Annotation) -> String {
+        switch annotation.shape {
+        case .rect: return "square"
+        case .arrow: return "arrow.up.right"
+        case .text: return "text.quote"
+        case .freehand: return "scribble"
+        }
+    }
+
+    private func disclosureLabel(_ title: String, systemImage: String? = nil, summary: String, needsReview: Bool = false) -> some View {
         HStack(spacing: 6) {
+            if let systemImage = systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(needsReview ? Color.orange : Color.secondary)
+                    .imageScale(.medium)
+            }
             Text(title)
+                .fontWeight(.medium)
             Spacer()
             if needsReview {
                 Image(systemName: "exclamationmark.circle.fill")
