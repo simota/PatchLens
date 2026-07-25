@@ -328,47 +328,69 @@ extension ProjectViewModel {
     }
 
     /// ビュー座標のドラッグ差分を画像座標に変換して注釈を移動する。
-    /// pan 依存のない純粋スケール変換（`scaleDragDelta`）を使用する。
-    ///
-    /// `rectRole` は掴んだパネルの役割。before/after はパネルごとに画像サイズ（= fitZoom）が
-    /// 異なり得るため、ドラッグしたパネルの rect **だけ**を動かす（両方動かすと、もう片方は
-    /// スケール誤差つきで連動してしまう。パネルごとの座標系は独立: docs/spec/06）。
-    func moveAnnotation(id: Annotation.ID, viewTranslation: CGSize, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) {
-        guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
-        let delta = mapper.scaleDragDelta(viewTranslation)
-        switch rectRole {
-        case .target:
-            if project.annotations[index].targetRect != nil {
-                project.annotations[index].targetRect!.x += delta.width
-                project.annotations[index].targetRect!.y += delta.height
+    /// 複数選択時は `selectedAnnotationIDs` 内のすべての注釈を一緒に移動する。
+    /// また、移動中に `SnapEngine` を呼び出してスマートスナップガイド (`activeSnapGuides`) を更新する。
+    func moveAnnotation(id: Annotation.ID, viewTranslation: CGSize, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target, enableSnap: Bool = true) {
+        let targets = selectedAnnotationIDs.contains(id) ? selectedAnnotationIDs : [id]
+        guard !targets.isEmpty else { return }
+
+        // スナップ判定用: 主対象の現在のビュー座標矩形を計算
+        var adjustedTranslation = viewTranslation
+        if enableSnap, let primaryAnnotation = project.annotations.first(where: { $0.id == id }),
+           let primaryRect = rect(of: primaryAnnotation, for: rectRole) {
+            let currentViewRect = mapper.imageToView(primaryRect)
+            let draggedViewRect = currentViewRect.offsetBy(dx: viewTranslation.width, dy: viewTranslation.height)
+
+            // 他の注釈（選択対象外）のビュー座標矩形をリストアップ
+            let otherViewRects = project.annotations
+                .filter { !targets.contains($0.id) }
+                .compactMap { rect(of: $0, for: rectRole) }
+                .map { mapper.imageToView($0) }
+
+            let snapResult = SnapEngine.snap(targetRect: draggedViewRect, otherRects: otherViewRects)
+            activeSnapGuides = snapResult.guides
+
+            let snapDx = snapResult.snappedRect.minX - draggedViewRect.minX
+            let snapDy = snapResult.snappedRect.minY - draggedViewRect.minY
+            adjustedTranslation.width += snapDx
+            adjustedTranslation.height += snapDy
+        }
+
+        let delta = mapper.scaleDragDelta(adjustedTranslation)
+
+        for targetID in targets {
+            guard let index = project.annotations.firstIndex(where: { $0.id == targetID }) else { continue }
+            switch rectRole {
+            case .target:
+                if project.annotations[index].targetRect != nil {
+                    project.annotations[index].targetRect!.x += delta.width
+                    project.annotations[index].targetRect!.y += delta.height
+                }
+                if var callout = project.annotations[index].callout {
+                    callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
+                    callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
+                    callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
+                    project.annotations[index].callout = callout
+                }
+                if let pts = project.annotations[index].pathPoints {
+                    project.annotations[index].pathPoints = pts.map { Self.offset($0, by: delta) }
+                }
+                recomputeMoveDelta(at: index)
+            case .before:
+                if project.annotations[index].beforeRect != nil {
+                    project.annotations[index].beforeRect!.x += delta.width
+                    project.annotations[index].beforeRect!.y += delta.height
+                    recomputeMoveDelta(at: index, source: project.annotations[index].beforeRect)
+                }
+            case .after:
+                if project.annotations[index].afterRect != nil {
+                    project.annotations[index].afterRect!.x += delta.width
+                    project.annotations[index].afterRect!.y += delta.height
+                    recomputeMoveDelta(at: index, source: project.annotations[index].afterRect)
+                }
+            case .variant(let key):
+                moveVariantRect(annotationID: targetID, variantKey: key, viewTranslation: adjustedTranslation, mapper: mapper)
             }
-            // 描画実体が callout（arrow）/ pathPoints（freehand）の注釈は targetRect（bbox）と
-            // 一緒に実体も平行移動する。bbox だけ動かすと画面は不動のままデータが壊れる。
-            if var callout = project.annotations[index].callout {
-                callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
-                callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
-                callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
-                project.annotations[index].callout = callout
-            }
-            if let pts = project.annotations[index].pathPoints {
-                project.annotations[index].pathPoints = pts.map { Self.offset($0, by: delta) }
-            }
-            // move の移動元を動かしたら移動先は固定のまま変位を再計算する。
-            recomputeMoveDelta(at: index)
-        case .before:
-            if project.annotations[index].beforeRect != nil {
-                project.annotations[index].beforeRect!.x += delta.width
-                project.annotations[index].beforeRect!.y += delta.height
-                recomputeMoveDelta(at: index, source: project.annotations[index].beforeRect)
-            }
-        case .after:
-            if project.annotations[index].afterRect != nil {
-                project.annotations[index].afterRect!.x += delta.width
-                project.annotations[index].afterRect!.y += delta.height
-                recomputeMoveDelta(at: index, source: project.annotations[index].afterRect)
-            }
-        case .variant(let key):
-            moveVariantRect(annotationID: id, variantKey: key, viewTranslation: viewTranslation, mapper: mapper)
         }
     }
 
@@ -670,4 +692,74 @@ extension ProjectViewModel {
             return [badgeHitRect(outside: CGRect(origin: origin, size: .zero), label: label)]
         }
     }
+
+    // MARK: - Multi-selection & Marquee helpers
+
+    /// 単一または複数選択を行う（Shift キーなどのトグル操作に対応）
+    func selectAnnotation(_ id: Annotation.ID?, multiSelect: Bool = false) {
+        guard let id = id else {
+            selectedAnnotationID = nil
+            selectedAnnotationIDs.removeAll()
+            return
+        }
+        if multiSelect {
+            if selectedAnnotationIDs.contains(id) {
+                selectedAnnotationIDs.remove(id)
+                if selectedAnnotationID == id {
+                    selectedAnnotationID = selectedAnnotationIDs.first
+                }
+            } else {
+                selectedAnnotationIDs.insert(id)
+                selectedAnnotationID = id
+            }
+        } else {
+            selectedAnnotationIDs = [id]
+            selectedAnnotationID = id
+        }
+    }
+
+    /// 選択中のアノテーション（単一または複数）を一括削除する
+    func deleteSelectedAnnotations() {
+        let targets = selectedAnnotationIDs
+        guard !targets.isEmpty else {
+            if let singleID = selectedAnnotationID {
+                deleteAnnotation(id: singleID)
+            }
+            return
+        }
+        for id in targets {
+            deleteAnnotation(id: id)
+        }
+        selectedAnnotationIDs.removeAll()
+        selectedAnnotationID = nil
+        commitUndoCheckpoint()
+    }
+
+    /// プロジェクト内のすべての注釈を選択する (Cmd + A)
+    func selectAllAnnotations() {
+        let allIDs = Set(project.annotations.map { $0.id })
+        selectedAnnotationIDs = allIDs
+        selectedAnnotationID = allIDs.first
+    }
+
+    /// 指定されたビュー領域 (marqueeRect) と交差するすべての注釈を選択する
+    func selectAnnotations(inViewRect viewRect: CGRect, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target, multiSelect: Bool = false) {
+        guard viewRect.width > 0, viewRect.height > 0 else { return }
+        var hitIDs = Set<Annotation.ID>()
+        for annotation in project.annotations {
+            if let roleRect = rect(of: annotation, for: rectRole) {
+                let annotationViewRect = mapper.imageToView(roleRect)
+                if viewRect.intersects(annotationViewRect) {
+                    hitIDs.insert(annotation.id)
+                }
+            }
+        }
+        if multiSelect {
+            selectedAnnotationIDs.formUnion(hitIDs)
+        } else {
+            selectedAnnotationIDs = hitIDs
+        }
+        selectedAnnotationID = selectedAnnotationIDs.first
+    }
 }
+

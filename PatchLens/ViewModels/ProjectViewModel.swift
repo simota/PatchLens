@@ -134,11 +134,26 @@ final class ProjectViewModel: ObservableObject {
     static let shared = ProjectViewModel()
 
     @Published var project: ProjectDocument
+    @Published var selectedAnnotationIDs: Set<Annotation.ID> = []
     @Published var selectedAnnotationID: Annotation.ID? {
-        // 注釈選択と Correspondence 選択は相互排他にする。両方残るとキャンバスの強調が
-        // 二重になり、Inspector がどちらを編集しているのか分からなくなる。
-        didSet { if selectedAnnotationID != nil { selectedCorrespondenceID = nil } }
+        didSet {
+            if selectedAnnotationID != nil {
+                selectedCorrespondenceID = nil
+            }
+            // selectedAnnotationID と selectedAnnotationIDs を同調させる
+            if let id = selectedAnnotationID {
+                if !selectedAnnotationIDs.contains(id) {
+                    selectedAnnotationIDs = [id]
+                }
+            } else if !selectedAnnotationIDs.isEmpty {
+                selectedAnnotationIDs = []
+            }
+        }
     }
+    /// アクティブなスナップガイドライン一覧
+    @Published var activeSnapGuides: [SnapGuide] = []
+    /// 範囲選択（ラバーバンド / Marquee selection）のビュー矩形
+    @Published var marqueeRect: CGRect?
     /// 新規矩形確定後、Context Dock の instruction editor へ一度だけフォーカスを渡す要求。
     @Published var requestedInstructionFocusID: Annotation.ID?
     /// 選択中の Redaction ID（M プレフィックス）。Inspector の radius 編集に使う。

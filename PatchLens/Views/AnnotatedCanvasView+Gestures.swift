@@ -12,7 +12,6 @@ extension AnnotatedCanvasView {
                     dragStart = value.startLocation
                     dragRectRole = rectRole
                     // 移動（select）ツール以外でも、開始点が既存オブジェクト上なら掴んで移動対象にする。
-                    // relation/pan/move は専用ドラッグ挙動のため掴まない（toolAllowsObjectGrab）。
                     if viewModel.toolAllowsObjectGrab(viewModel.canvasState.tool) {
                         dragTargetID = viewModel.annotationID(
                             atViewPoint: value.startLocation,
@@ -20,31 +19,44 @@ extension AnnotatedCanvasView {
                             rectRole: rectRole
                         )
                         if let id = dragTargetID {
-                            viewModel.selectedAnnotationID = id
+                            let isShiftPressed = NSEvent.modifierFlags.contains(.shift)
+                            viewModel.selectAnnotation(id, multiSelect: isShiftPressed)
                             viewModel.selectedRedactionID = nil
                         } else if rectRole == .target, let rid = viewModel.redactionID(
                             atViewPoint: value.startLocation,
                             mapper: mapper
                         ) {
-                            // 注釈に当たらなければマスクを掴む（移動対象）。
-                            // マスクは single（target）でのみ描画されるため他パネルでは掴まない。
                             dragRedactionID = rid
                             viewModel.selectedRedactionID = rid
                             viewModel.selectedAnnotationID = nil
+                            viewModel.selectedAnnotationIDs.removeAll()
                         }
                     }
-                    // ぼかしツール: 開始点が既存マスク上ならそれを掴んで移動する
-                    // （空白から始めれば従来どおり新規マスクを作成）。move ツールと同じ考え方。
                     if viewModel.canvasState.tool == .redaction, rectRole == .target,
                        dragTargetID == nil, dragRedactionID == nil,
                        let rid = viewModel.redactionID(atViewPoint: value.startLocation, mapper: mapper) {
                         dragRedactionID = rid
                         viewModel.selectedRedactionID = rid
                         viewModel.selectedAnnotationID = nil
+                        viewModel.selectedAnnotationIDs.removeAll()
                     }
                     lastDragLocation = value.startLocation
                 }
                 dragCurrent = value.location
+
+                // select ツールで空白領域からドラッグが開始された場合はラバーバンド（Marquee）矩形を更新する
+                if viewModel.canvasState.tool == .select, dragTargetID == nil, dragRedactionID == nil, let start = dragStart {
+                    let minX = min(start.x, value.location.x)
+                    let minY = min(start.y, value.location.y)
+                    let width = abs(value.location.x - start.x)
+                    let height = abs(value.location.y - start.y)
+                    let rect = CGRect(x: minX, y: minY, width: width, height: height)
+                    if width > 4 || height > 4 {
+                        viewModel.marqueeRect = rect
+                        let isShiftPressed = NSEvent.modifierFlags.contains(.shift)
+                        viewModel.selectAnnotations(inViewRect: rect, mapper: mapper, rectRole: rectRole, multiSelect: isShiftPressed)
+                    }
+                }
 
                 // freehand: ドラッグ軌跡をビュー座標で逐次蓄積する（確定は onEnded で画像座標へ）。
                 // 直前点から一定距離（2pt）未満の点は間引いて配列肥大化・再帰深度・毎フレーム描画コストを抑える。
@@ -105,6 +117,8 @@ extension AnnotatedCanvasView {
                     dragCurrent = nil
                     dragRectRole = nil
                     freehandPoints = []
+                    viewModel.activeSnapGuides.removeAll()
+                    viewModel.marqueeRect = nil
                 }
                 isCanvasFocused = true
                 guard hasImage else { return }
@@ -278,7 +292,8 @@ extension AnnotatedCanvasView {
                             mapper: mapper,
                             rectRole: rectRole
                         )
-                        viewModel.selectedAnnotationID = hit
+                        let isShiftPressed = NSEvent.modifierFlags.contains(.shift)
+                        viewModel.selectAnnotation(hit, multiSelect: isShiftPressed)
                         // 空白タップではマスクの選択も解除する（注釈グラブ時のクリアと対称）。
                         if hit == nil,
                            rectRole != .target
@@ -302,7 +317,10 @@ extension AnnotatedCanvasView {
     }
 
     func deleteSelectedAnnotation() {
-        guard let id = viewModel.selectedAnnotationID else { return }
-        viewModel.deleteAnnotation(id: id)
+        if !viewModel.selectedAnnotationIDs.isEmpty {
+            viewModel.deleteSelectedAnnotations()
+        } else if let id = viewModel.selectedAnnotationID {
+            viewModel.deleteAnnotation(id: id)
+        }
     }
 }

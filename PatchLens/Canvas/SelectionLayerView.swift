@@ -42,28 +42,33 @@ struct SelectionLayerView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let annotation = viewModel.selectedAnnotation,
-               let rect = selectedRect(for: annotation) {
-                let viewRect = mapper.imageToView(rect)
-                Rectangle()
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                    .frame(width: viewRect.width, height: viewRect.height)
-                    .position(x: viewRect.midX, y: viewRect.midY)
-                    .allowsHitTesting(false)
+            let selectedAnnotations = viewModel.project.annotations.filter {
+                viewModel.selectedAnnotationIDs.contains($0.id) || $0.id == viewModel.selectedAnnotationID
+            }
+            ForEach(selectedAnnotations, id: \.id) { annotation in
+                if let rect = selectedRect(for: annotation) {
+                    let viewRect = mapper.imageToView(rect)
+                    Rectangle()
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
+                        .frame(width: viewRect.width, height: viewRect.height)
+                        .position(x: viewRect.midX, y: viewRect.midY)
+                        .allowsHitTesting(false)
 
-                // 選択領域から右ドック方向へ短い tether を出し、長い配線で画面を横断せず
-                // 「キャンバス上の選択」と「現在の編集対象」の関係だけを示す。
-                Path { path in
-                    let start = CGPoint(x: viewRect.maxX, y: viewRect.midY)
-                    path.move(to: start)
-                    path.addLine(to: CGPoint(x: start.x + 24, y: start.y))
-                }
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .allowsHitTesting(false)
+                    if annotation.id == viewModel.selectedAnnotationID {
+                        // 選択領域から右ドック方向へ短い tether を出す
+                        Path { path in
+                            let start = CGPoint(x: viewRect.maxX, y: viewRect.midY)
+                            path.move(to: start)
+                            path.addLine(to: CGPoint(x: start.x + 24, y: start.y))
+                        }
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .allowsHitTesting(false)
 
-                if canResize(annotation) {
-                    ForEach(Array(AnnotationResizeHandle.allCases.enumerated()), id: \.offset) { _, handle in
-                        resizeHandle(handle, in: viewRect, annotationID: annotation.id)
+                        if canResize(annotation) {
+                            ForEach(Array(AnnotationResizeHandle.allCases.enumerated()), id: \.offset) { _, handle in
+                                resizeHandle(handle, in: viewRect, annotationID: annotation.id)
+                            }
+                        }
                     }
                 }
             }

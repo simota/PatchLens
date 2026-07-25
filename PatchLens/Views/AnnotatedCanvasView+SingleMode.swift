@@ -34,6 +34,10 @@ extension AnnotatedCanvasView {
             // Correspondence: single モードでは imageRefFilter=nil で全エンドポイントを描く。
             CorrespondenceLayerView(mapper: mapper, imageRefFilter: nil)
             SelectionLayerView(mapper: mapper, imageSize: imageSize)
+            SnapGuideLayerView(guides: viewModel.activeSnapGuides)
+            if let marquee = viewModel.marqueeRect {
+                MarqueeSelectionOverlayView(rect: marquee)
+            }
             // オブジェクト（注釈・マスク）を掴んでドラッグ中は作成プレビューを出さない（移動操作のため）。
             if let start = dragStart, let current = dragCurrent,
                dragTargetID == nil, dragRedactionID == nil {
@@ -60,7 +64,19 @@ extension AnnotatedCanvasView {
         .focused($isCanvasFocused)
         .gesture(canvasGesture(mapper: mapper, hasImage: image != nil,
                                imageRef: viewModel.imageRef(forRole: .source)))
-        .onKeyPress(keys: [.return, .space]) { _ in
+        .onKeyPress(keys: [.return, .space, .escape]) { keyPress in
+            if keyPress.key == .escape {
+                viewModel.selectedAnnotationID = nil
+                viewModel.selectedAnnotationIDs.removeAll()
+                viewModel.selectedRedactionID = nil
+                dragStart = nil
+                dragTargetID = nil
+                dragRedactionID = nil
+                freehandPoints = []
+                viewModel.activeSnapGuides.removeAll()
+                viewModel.marqueeRect = nil
+                return .handled
+            }
             guard image != nil, viewModel.canvasState.tool == .rectangle else { return .ignored }
             let width = min(imageSize.width * 0.25, 240)
             let height = min(imageSize.height * 0.18, 160)
