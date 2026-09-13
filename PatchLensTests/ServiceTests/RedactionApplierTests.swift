@@ -150,6 +150,30 @@ final class RedactionApplierTests: XCTestCase {
         return ctx.makeImage()!
     }
 
+    func testOverlappingBlurDoesNotUndoEarlierStrongerMask() throws {
+        let ctx = makeContext(width: 120, height: 80)
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fill(CGRect(x: 60, y: 0, width: 60, height: 80))
+        let original = try XCTUnwrap(ctx.makeImage())
+        let strong = Redaction(id: "M1", rect: RectValue(x: 0, y: 0, width: 120, height: 80),
+                               style: .blur, radius: 18)
+        let weak = Redaction(id: "M2", rect: RectValue(x: 30, y: 0, width: 60, height: 80),
+                             style: .blur, radius: 1)
+        let applier = RedactionApplier()
+        let strongOnly = try applier.redacted(original, redactions: [strong])
+        let both = try applier.redacted(original, redactions: [strong, weak])
+        let weakOnly = try applier.redacted(original, redactions: [weak])
+
+        // 境界から 8px の暗い側は強いブラーで明るくなる。後の弱いマスクで黒へ戻らない。
+        let before = Int(pixel(of: strongOnly, x: 52, y: 40).r)
+        let after = Int(pixel(of: both, x: 52, y: 40).r)
+        XCTAssertGreaterThan(before, 20)
+        XCTAssertGreaterThanOrEqual(after, before - 3)
+        XCTAssertGreaterThan(after, Int(pixel(of: weakOnly, x: 52, y: 40).r) + 20)
+    }
+
     // MARK: - C-4: Empty redactions returns pixel-identical image
 
     func testEmptyRedactions_ReturnsInputUnchanged() throws {

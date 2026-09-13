@@ -31,13 +31,28 @@ extension SheetRenderer {
         config: ExportConfig
     ) -> [ZoomInset] {
         guard config.includeZoomedDetails else { return [] }
+        let confirmedIDs = Set(project.annotations.filter { $0.status == .confirmed }.map { $0.id })
+        let includedInsets = project.zoomInsets.filter { confirmedIDs.contains($0.annotationId) }
         if project.mode == .variants {
             guard !screenshot.variantImages.isEmpty else { return [] }
-            return project.zoomInsets.filter { !($0.variantCropRects ?? []).isEmpty }
+            return includedInsets.filter { !($0.variantCropRects ?? []).isEmpty }
         } else {
             guard screenshot.image != nil else { return [] }
-            return project.zoomInsets.filter { ($0.afterCropRect ?? $0.beforeCropRect) != nil }
+            return includedInsets.filter { ($0.afterCropRect ?? $0.beforeCropRect) != nil }
         }
+    }
+
+    /// 画像外の部分を切り落とす。原点だけを 0 へ移すと、左/上にはみ出した分だけ
+    /// 別のピクセルを余分に取り込むため、元の矩形と画像境界の交差を使う。
+    static func clippedZoomCrop(_ crop: RectValue, imageSize: CGSize) -> CGRect? {
+        guard crop.x.isFinite, crop.y.isFinite, crop.width.isFinite, crop.height.isFinite,
+              crop.width > 0, crop.height > 0,
+              imageSize.width.isFinite, imageSize.height.isFinite,
+              imageSize.width > 0, imageSize.height > 0 else { return nil }
+        let rect = CGRect(x: crop.x, y: crop.y, width: crop.width, height: crop.height)
+            .intersection(CGRect(origin: .zero, size: imageSize))
+        guard !rect.isNull, rect.width >= 1, rect.height >= 1 else { return nil }
+        return rect
     }
 
     /// source 画像から crop して描画可能なパネル列を構築する。
@@ -45,18 +60,10 @@ extension SheetRenderer {
     /// Y 反転は不要。crop 後は flip 済み context 内でローカル再反転して正立描画する。
     private func buildZoomPanels(insets: [ZoomInset], source: CGImage?, s: CGFloat) -> [ZoomPanel] {
         guard let source else { return [] }
-        let imgW = CGFloat(source.width)
-        let imgH = CGFloat(source.height)
         var panels: [ZoomPanel] = []
         for inset in insets {
             guard let crop = inset.afterCropRect ?? inset.beforeCropRect else { continue }
-            let cropRect = CGRect(
-                x: max(0, crop.x),
-                y: max(0, crop.y),
-                width: min(crop.width, imgW - max(0, crop.x)),
-                height: min(crop.height, imgH - max(0, crop.y))
-            )
-            guard cropRect.width >= 1, cropRect.height >= 1,
+            guard let cropRect = Self.clippedZoomCrop(crop, imageSize: CGSize(width: source.width, height: source.height)),
                   let cropImage = source.cropping(to: cropRect) else { continue }
 
             let mag = CGFloat(inset.magnification)
@@ -152,15 +159,7 @@ extension SheetRenderer {
             guard let cropEntries = inset.variantCropRects, !cropEntries.isEmpty else { continue }
             for entry in cropEntries {
                 guard let source = variantImageMap[entry.variantKey] else { continue }
-                let imgW = CGFloat(source.width)
-                let imgH = CGFloat(source.height)
-                let cropRect = CGRect(
-                    x: max(0, entry.cropRect.x),
-                    y: max(0, entry.cropRect.y),
-                    width: min(entry.cropRect.width, imgW - max(0, entry.cropRect.x)),
-                    height: min(entry.cropRect.height, imgH - max(0, entry.cropRect.y))
-                )
-                guard cropRect.width >= 1, cropRect.height >= 1,
+                guard let cropRect = Self.clippedZoomCrop(entry.cropRect, imageSize: CGSize(width: source.width, height: source.height)),
                       let cropImage = source.cropping(to: cropRect) else { continue }
 
                 let mag = CGFloat(inset.magnification)
@@ -222,15 +221,7 @@ extension SheetRenderer {
             ]
             for side in sides {
                 guard let source = side.source, let crop = side.crop else { continue }
-                let imgW = CGFloat(source.width)
-                let imgH = CGFloat(source.height)
-                let cropRect = CGRect(
-                    x: max(0, crop.x),
-                    y: max(0, crop.y),
-                    width: min(crop.width, imgW - max(0, crop.x)),
-                    height: min(crop.height, imgH - max(0, crop.y))
-                )
-                guard cropRect.width >= 1, cropRect.height >= 1,
+                guard let cropRect = Self.clippedZoomCrop(crop, imageSize: CGSize(width: source.width, height: source.height)),
                       let cropImage = source.cropping(to: cropRect) else { continue }
 
                 let mag = CGFloat(inset.magnification)

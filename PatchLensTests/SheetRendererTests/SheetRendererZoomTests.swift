@@ -184,4 +184,37 @@ final class SheetRendererZoomTests: XCTestCase {
             "nil source image and includeZoomedDetails=false must produce the same height (both skip zoom section)"
         )
     }
+    func testZoomCropIntersectsAllImageEdgesWithoutShiftingTheRequestedRegion() throws {
+        let size = CGSize(width: 100, height: 80)
+        XCTAssertEqual(SheetRenderer.clippedZoomCrop(
+            RectValue(x: -20, y: -10, width: 30, height: 25), imageSize: size),
+            CGRect(x: 0, y: 0, width: 10, height: 15))
+        XCTAssertEqual(SheetRenderer.clippedZoomCrop(
+            RectValue(x: 90, y: 70, width: 30, height: 25), imageSize: size),
+            CGRect(x: 90, y: 70, width: 10, height: 10))
+        XCTAssertNil(SheetRenderer.clippedZoomCrop(
+            RectValue(x: -30, y: 0, width: 20, height: 25), imageSize: size))
+        XCTAssertNil(SheetRenderer.clippedZoomCrop(
+            RectValue(x: 100, y: 0, width: 20, height: 25), imageSize: size))
+    }
+
+    func testZoomInsetsForExcludedCandidateAndMissingAnnotationsAreNotRendered() throws {
+        let url = try makeFixturePNG(width: 800, height: 600)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var project = sampleProjectWithAllShapes(imagePath: url.path)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let screenshot = SheetRenderer.AnnotatedScreenshot(image: image, imageSize: CGSize(width: 800, height: 600))
+        var config = ExportConfig.default
+        config.includeZoomedDetails = true
+        let renderer = SheetRenderer()
+        XCTAssertEqual(renderer.zoomInsetsToRender(project: project, screenshot: screenshot, config: config).count, 1)
+        project.annotations[0].status = .ignored
+        XCTAssertTrue(renderer.zoomInsetsToRender(project: project, screenshot: screenshot, config: config).isEmpty)
+        project.annotations[0].status = .candidate
+        XCTAssertTrue(renderer.zoomInsetsToRender(project: project, screenshot: screenshot, config: config).isEmpty)
+        project.annotations.removeFirst()
+        XCTAssertTrue(renderer.zoomInsetsToRender(project: project, screenshot: screenshot, config: config).isEmpty)
+    }
+
 }

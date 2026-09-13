@@ -292,10 +292,10 @@ struct SheetRenderer {
         // variants モード: variant key → label マップを渡して "Applies to:" 行を有効にする。
         if variantsCapable {
             let variantLabelMap = Dictionary(
-                uniqueKeysWithValues: variantPanels.compactMap { pair -> (String, String)? in
+                variantPanels.compactMap { pair -> (String, String)? in
                     guard let v = pair.asset.variant else { return nil }
                     return (v.key, v.label)
-                }
+                }, uniquingKeysWith: { _, latest in latest }
             )
             drawInstructions(context, confirmed: confirmed, card: instructionsCard,
                              labels: project.annotationDisplayLabels,
@@ -313,10 +313,10 @@ struct SheetRenderer {
             if variantsCapable {
                 // variants モード: variantCropRects を使って版ごとの crop を描画する。
                 let variantImageMap = Dictionary(
-                    uniqueKeysWithValues: variantPanels.compactMap { pair -> (String, CGImage)? in
+                    variantPanels.compactMap { pair -> (String, CGImage)? in
                         guard let key = pair.asset.variant?.key else { return nil }
                         return (key, pair.image)
-                    }
+                    }, uniquingKeysWith: { _, latest in latest }
                 )
                 drawZoomedDetailsVariants(
                     context,

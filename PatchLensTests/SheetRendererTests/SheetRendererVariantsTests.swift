@@ -128,4 +128,22 @@ final class SheetRendererVariantsTests: XCTestCase {
         let result = SheetRenderer().render(project: project, config: .default, screenshot: screenshot)
         XCTAssertNotNil(result, "render must not return nil even when variantImages is empty")
     }
+    func testDuplicateVariantKeysDoNotCrashImageOrZoomRendering() throws {
+        let (url, image) = try makeFixturePNG(width: 120, height: 80)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var project = sampleVariantsProject(webPath: url.path, appPath: url.path)
+        project.images[1].variant = VariantRef(key: "web", label: "Duplicate Web")
+        project.zoomInsets = [ZoomInset(
+            id: "Z1", annotationId: "A1", title: "Detail", beforeCropRect: nil, afterCropRect: nil,
+            variantCropRects: [VariantCropRect(variantKey: "web", cropRect: RectValue(x: 0, y: 0, width: 20, height: 20))],
+            magnification: 2, caption: nil)]
+        let screenshot = SheetRenderer.AnnotatedScreenshot(
+            image: image, imageSize: CGSize(width: 120, height: 80),
+            variantImages: project.images.map { (asset: $0, image: image) })
+        var config = ExportConfig.default
+        config.outputWidth = 600
+        config.includeZoomedDetails = true
+        XCTAssertNotNil(SheetRenderer().render(project: project, config: config, screenshot: screenshot))
+    }
+
 }

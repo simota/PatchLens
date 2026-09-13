@@ -32,7 +32,7 @@ struct MarkdownRenderer {
     /// 改行が混ざると 1 行フィールドの契約が壊れ、見出し行注入も起こり得る
     /// （SheetRenderer+HumanReadable の吹き出し正規化と同じ規則）。
     private func oneLine(_ text: String) -> String {
-        text.replacingOccurrences(of: "\n", with: " ")
+        text.components(separatedBy: .newlines).joined(separator: " ")
     }
 
     /// 座標値をピクセル整数で出力する（切り捨てではなく四捨五入）。
@@ -108,7 +108,7 @@ struct MarkdownRenderer {
 
         // Global Design Direction: 大域指示を局所変更の前に出力する（docs/spec/14）。
         // 参照スタイルのキャラクターとトークン署名も併記し、LLM が方向性を具体的に解釈できるようにする。
-        appendDirectives(project.directives, to: &lines)
+        appendDirectives(project.directives, labels: labels, to: &lines)
 
         // Summary: confirmed 注釈の機械可読集計 + 人間向け平易要約（## Changes の直前）。
         appendSummary(project: project, to: &lines)
@@ -126,12 +126,7 @@ struct MarkdownRenderer {
             // variants モード: 版別の指示文 + Applies to + 版別箇条書き（docs/spec/16 Change List 出力）。
             if project.mode == .variants, let variantRects = annotation.variantRects, !variantRects.isEmpty {
                 // 有効な variantKey からラベルを解決（images 配列から引く）。
-                let variantLabelMap = Dictionary(
-                    uniqueKeysWithValues: project.images.compactMap { img -> (String, String)? in
-                        guard let v = img.variant else { return nil }
-                        return (v.key, v.label)
-                    }
-                )
+                let variantLabelMap = project.variantLabelsByKey
                 let appliesLabels = variantRects
                     .map { variantLabelMap[$0.variantKey] ?? $0.variantKey }
                     .joined(separator: ", ")
@@ -171,6 +166,13 @@ struct MarkdownRenderer {
             // copy/replace の現状・目標テキスト: HumanSummaryRenderer と同様に明示出力する
             // （ReadabilityDiagnostics も欠落を警告するフィールドのため、出力から落とさない）。
             appendBeforeAfterLines(annotation, to: &lines)
+            if let behavior = annotation.behaviorSpec {
+                lines.append("Trigger: \(behavior.trigger.rawValue)")
+                if let condition = behavior.condition, !condition.isEmpty {
+                    lines.append("Condition: \(oneLine(condition))")
+                }
+                lines.append("Action: \(oneLine(behavior.action))")
+            }
             // 数値デルタ：type を問わず出力する（spacing/style/resize 等で共用）。
             if let d = annotation.numericDelta {
                 let before = d.beforeValue.truncatingRemainder(dividingBy: 1) == 0
@@ -329,7 +331,7 @@ struct MarkdownRenderer {
     /// directives を `## Global Design Direction` セクションとして出力する。
     /// 参照スタイルの displayName / character / tokenSignature を併記し、トークン意図・スコープ・
     /// 禁止事項・受入基準まで構造化して LLM に渡す。directives が空なら何も出力しない。
-    private func appendDirectives(_ directives: [ProjectDirective], to lines: inout [String]) {
+    private func appendDirectives(_ directives: [ProjectDirective], labels: [String: String], to lines: inout [String]) {
         guard !directives.isEmpty else { return }
         lines.append("## Global Design Direction")
         for d in directives {
@@ -366,7 +368,11 @@ struct MarkdownRenderer {
                 }
             }
 
-            lines.append("Applies to: \(scopeDescription(d.appliesTo, excludes: d.excludes))")
+            let excludes = d.excludes.map { labels[$0] ?? "\($0) (removed)" }
+            lines.append("Applies to: \(scopeDescription(d.appliesTo, excludes: excludes))")
+            if let note = d.note, !note.isEmpty {
+                lines.append("Note: \(oneLine(note))")
+            }
 
             if !d.doNot.isEmpty {
                 lines.append("Do not:")

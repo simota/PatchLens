@@ -201,6 +201,14 @@ struct HumanSummaryRenderer {
             lines.append("- 目標：\(after)")
         }
 
+        if let behavior = annotation.behaviorSpec {
+            lines.append("- イベント：\(behavior.trigger.rawValue)")
+            if let condition = behavior.condition, !condition.isEmpty {
+                lines.append("- 条件：\(condition)")
+            }
+            lines.append("- 動作：\(behavior.action)")
+        }
+
         // numericDelta（spacing/style/resize 等で共用）。
         if let d = annotation.numericDelta {
             let before = formatDouble(d.beforeValue)

@@ -44,7 +44,9 @@ struct RedactionApplier {
             case .blur:
                 // 透明エッジのにじみを防ぐため、ブラー前に対象領域を端まで拡張する（clamp）。
                 let radius = max(1, redaction.radius)
-                masked = base
+                // 重なるマスクも適用済み画像から作る。原本から作ると、後の弱いブラーが
+                // 先の強いマスクを上書きして詳細を復元してしまう。
+                masked = composite
                     .cropped(to: cgRect)
                     .clampedToExtent()
                     .applyingGaussianBlur(sigma: radius)

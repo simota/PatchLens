@@ -27,6 +27,7 @@ struct JSONRenderer {
         var moveDelta: MoveDelta?
         // 数値プロパティの変更前後（type を問わず使用可）。
         var numericDelta: NumericDelta?
+        var behaviorSpec: BehaviorSpec?
         // variants モード: 版ごと矩形と版ごと指示文オーバーライド（docs/spec/16）。
         var variantRects: [VariantRect]?
         var variantInstructions: [VariantInstruction]?
@@ -82,10 +83,13 @@ struct JSONRenderer {
         var referenceStyle: AgentReferenceStyle?
         var tokenIntents: [TokenIntent]
         var appliesTo: String
+        /// appliesTo の既存文字列契約を維持しつつ、region の正確な座標を渡す。
+        var regionRect: RectValue?
         var excludes: [String]
         var doNot: [String]
         var acceptanceCriteria: [String]
         var priority: String
+        var note: String?
     }
 
     /// final annotations / PNG には含めないが、除外の事実と理由を明示して silent omission を防ぐ。
@@ -150,10 +154,12 @@ struct JSONRenderer {
                     },
                     tokenIntents: d.tokenIntents,
                     appliesTo: scopeString(d.appliesTo),
-                    excludes: d.excludes,
+                    regionRect: d.appliesTo.scope == .region ? d.appliesTo.regionRect : nil,
+                    excludes: d.excludes.map { project.annotationDisplayLabel(for: $0) },
                     doNot: d.doNot,
                     acceptanceCriteria: d.acceptanceCriteria,
-                    priority: d.priority.rawValue
+                    priority: d.priority.rawValue,
+                    note: d.note
                 )
             },
             annotations: project.annotations
@@ -177,6 +183,7 @@ struct JSONRenderer {
                         destinationAnchor: a.type == .move ? a.destinationAnchor : nil,
                         moveDelta: a.type == .move ? a.moveDelta : nil,
                         numericDelta: a.numericDelta,
+                        behaviorSpec: a.behaviorSpec,
                         variantRects: project.mode == .variants ? a.variantRects : nil,
                         variantInstructions: project.mode == .variants ? a.variantInstructions : nil
                     )
