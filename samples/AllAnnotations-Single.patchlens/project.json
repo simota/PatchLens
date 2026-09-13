@@ -226,6 +226,7 @@
       "after" : "The divider is gone.",
       "before" : "A redundant divider separates the form and social buttons.",
       "doNotChange" : false,
+      "exclusionReason" : "Keep the existing social-login divider for this iteration.",
       "id" : "A9",
       "instruction" : "Remove the social-login divider; it is redundant with the buttons below.",
       "mode" : "single",

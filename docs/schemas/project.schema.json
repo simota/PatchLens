@@ -5,7 +5,7 @@
   "type": "object",
   "required": [
     "schemaVersion",
-    "projectId",
+    "id",
     "title",
     "mode",
     "images",
@@ -16,8 +16,10 @@
     "schemaVersion": {
       "type": "string"
     },
-    "projectId": {
-      "type": "string"
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Persisted ProjectDocument identifier. Agent-facing exports use their own document shape."
     },
     "title": {
       "type": "string"

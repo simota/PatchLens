@@ -242,6 +242,7 @@
     "classification": {
       "type": "string",
       "enum": [
+        "changed",
         "added",
         "removed",
         "moved",

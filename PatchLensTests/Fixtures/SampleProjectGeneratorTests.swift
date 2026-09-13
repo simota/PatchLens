@@ -81,6 +81,9 @@ final class SampleProjectGeneratorTests: XCTestCase {
         XCTAssertTrue(statuses.contains(.confirmed))
         XCTAssertTrue(statuses.contains(.candidate))
         XCTAssertTrue(statuses.contains(.ignored))
+        XCTAssertTrue(loaded.annotations.filter { $0.status == .ignored }.allSatisfy {
+            !($0.exclusionReason?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        }, "Ignored sample annotations need a reason so the sample can pass the export readiness gate")
 
         // priority が分散している。
         let priorities = Set(loaded.annotations.map { $0.priority })
@@ -311,7 +314,8 @@ final class SampleProjectGeneratorTests: XCTestCase {
             before: "A redundant divider separates the form and social buttons.",
             after: "The divider is gone.",
             priority: .low, classification: nil, doNotChange: false,
-            tags: ["remove"], status: .ignored, shape: .rect))
+            tags: ["remove"], status: .ignored,
+            exclusionReason: "Keep the existing social-login divider for this iteration.", shape: .rect))
 
         // A10 replace — before/after, EN+JA
         annotations.append(Annotation(
