@@ -24,9 +24,10 @@ struct DiffLayerView: View {
                         .frame(width: viewRect.width, height: viewRect.height)
                         .position(x: viewRect.midX, y: viewRect.midY)
 
-                    // 候補 ID バッジ。枠の左上隅に表示し、Detected Diffs リストの D-id と画像領域を対応づける。
+                    // 左上端でも ID 全体を表示し、候補領域そのものを覆わない。
+                    let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: group.id)
                     diffBadge(group.id)
-                        .position(x: viewRect.minX, y: viewRect.minY)
+                        .position(x: badgeRect.midX, y: badgeRect.midY)
                 }
             }
         }
@@ -39,8 +40,8 @@ struct DiffLayerView: View {
         Text(id)
             .font(.system(size: 12, weight: .bold, design: .monospaced))
             .foregroundStyle(.black)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
+            .frame(width: BadgeLayout.estimatedBadgeSize(for: id).width,
+                   height: BadgeLayout.estimatedBadgeSize(for: id).height)
             .background(
                 RoundedRectangle(cornerRadius: 4)
                     .fill(Color.yellow)

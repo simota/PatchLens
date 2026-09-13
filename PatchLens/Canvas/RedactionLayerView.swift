@@ -53,15 +53,18 @@ struct RedactionLayerView: View {
             .frame(width: viewRect.width, height: viewRect.height)
             .position(x: viewRect.midX, y: viewRect.midY)
 
-        // ぼかし記号（波線アイコンの代替として "blur" テキストを薄く描く）
-        Text("blur")
-            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-            .foregroundStyle(Self.maskColor.opacity(0.5))
-            .position(x: viewRect.midX, y: viewRect.midY)
+        // 余裕のあるマスクだけ中央ラベルを表示し、小さな領域から文字がはみ出さないようにする。
+        if viewRect.width >= 64, viewRect.height >= 24 {
+            Label("Blur", systemImage: "eye.slash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.primary)
+                .position(x: viewRect.midX, y: viewRect.midY)
+        }
 
-        // ID バッジ（左上角に配置 — AnnotationLayerView と同じ convention）
+        // ヒットテストと共有する外側配置。左上端のマスクでも ID が欠けない。
+        let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: redaction.id)
         maskBadge(id: redaction.id, isSelected: isSelected)
-            .position(x: viewRect.minX, y: viewRect.minY)
+            .position(x: badgeRect.midX, y: badgeRect.midY)
     }
 
     // MARK: - ドラッグ中プレビュー
@@ -84,9 +87,8 @@ struct RedactionLayerView: View {
         Text(id)
             .font(.system(size: 14, weight: .bold, design: .monospaced))
             .foregroundStyle(.white)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .frame(minWidth: 28, minHeight: 22)
+            .frame(width: BadgeLayout.estimatedBadgeSize(for: id).width,
+                   height: BadgeLayout.estimatedBadgeSize(for: id).height)
             .background(
                 RoundedRectangle(cornerRadius: 6)
                     .fill(Self.maskColor)

@@ -5,6 +5,64 @@ import XCTest
 
 final class InspectorSelectionTests: XCTestCase {
     @MainActor
+    func testSelectingMaskClearsAnnotationAndCorrespondenceSelections() {
+        let viewModel = ProjectViewModel()
+        viewModel.selectedAnnotationIDs = ["A1", "A2"]
+        viewModel.selectedAnnotationID = "A1"
+
+        viewModel.selectedRedactionID = "M1"
+
+        XCTAssertNil(viewModel.selectedAnnotationID)
+        XCTAssertTrue(viewModel.selectedAnnotationIDs.isEmpty)
+        XCTAssertEqual(viewModel.selectedRedactionID, "M1")
+
+        viewModel.selectedCorrespondenceID = "C1"
+        XCTAssertNil(viewModel.selectedRedactionID)
+
+        viewModel.selectedRedactionID = "M2"
+        XCTAssertNil(viewModel.selectedCorrespondenceID)
+        XCTAssertEqual(viewModel.selectedRedactionID, "M2")
+    }
+
+    @MainActor
+    func testSelectingAnnotationClearsOtherKindsAndPreservesAnnotationMultiselection() {
+        let viewModel = ProjectViewModel()
+        viewModel.selectedRedactionID = "M1"
+        viewModel.selectedAnnotationID = "A1"
+        XCTAssertNil(viewModel.selectedRedactionID)
+
+        viewModel.selectedCorrespondenceID = "C1"
+        XCTAssertNil(viewModel.selectedAnnotationID)
+        XCTAssertTrue(viewModel.selectedAnnotationIDs.isEmpty)
+
+        viewModel.selectedAnnotationIDs = ["A1", "A2"]
+        viewModel.selectedAnnotationID = "A2"
+
+        XCTAssertNil(viewModel.selectedCorrespondenceID)
+        XCTAssertEqual(viewModel.selectedAnnotationIDs, ["A1", "A2"])
+        XCTAssertEqual(viewModel.selectedAnnotationID, "A2")
+    }
+
+    @MainActor
+    func testClearingInactiveSelectionDoesNotDismissCurrentInspectorTarget() {
+        let viewModel = ProjectViewModel()
+        viewModel.selectedRedactionID = "M1"
+        viewModel.selectedAnnotationID = nil
+        viewModel.selectedCorrespondenceID = nil
+        XCTAssertEqual(viewModel.selectedRedactionID, "M1")
+
+        viewModel.selectedCorrespondenceID = "C1"
+        viewModel.selectedRedactionID = nil
+        XCTAssertEqual(viewModel.selectedCorrespondenceID, "C1")
+
+        viewModel.selectedAnnotationID = "A1"
+        viewModel.selectedRedactionID = nil
+        viewModel.selectedCorrespondenceID = nil
+        XCTAssertEqual(viewModel.selectedAnnotationID, "A1")
+        XCTAssertEqual(viewModel.selectedAnnotationIDs, ["A1"])
+    }
+
+    @MainActor
     func testChangingSelectionWhileEditingKeepsInstructionsSeparate() throws {
         let viewModel = ProjectViewModel()
         let first = viewModel.addRectangleAnnotation(

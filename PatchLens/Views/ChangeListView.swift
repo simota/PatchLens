@@ -7,20 +7,35 @@ struct ChangeListView: View {
     var body: some View {
         List(selection: $viewModel.selectedAnnotationID) {
             Section {
+                if viewModel.project.annotations.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("No changes yet", systemImage: "square.and.pencil")
+                            .font(.subheadline.weight(.medium))
+                        Text(viewModel.exportReadiness.hasImage
+                             ? "Choose a drawing tool, then mark an area on the canvas to add an instruction."
+                             : "Add an image to start marking changes.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 8)
+                    .selectionDisabled(true)
+                }
                 ForEach(viewModel.project.annotations) { annotation in
                     traceRow(annotation)
                         .tag(annotation.id)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(accessibilityLabel(for: annotation))
+                        .accessibilityIdentifier("change-row-\(annotation.id)")
                 }
             } header: {
-                HStack {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Changes")
-                    Spacer()
                     let readiness = viewModel.exportReadiness
                     Text(readinessSummary(readiness))
                         .font(.caption.monospacedDigit())
                         .textCase(nil)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -37,18 +52,29 @@ struct ChangeListView: View {
                 }
             }
         }
+        .listStyle(.sidebar)
+        .accessibilityIdentifier("change-list")
     }
 
     private func traceRow(_ annotation: Annotation) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let isSelected = viewModel.selectedAnnotationID == annotation.id
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Label {
                     Text(viewModel.project.annotationDisplayLabel(for: annotation.id))
                         .font(.system(.headline, design: .monospaced))
                 } icon: {
                     Image(systemName: annotation.status.systemImage)
+                        .foregroundStyle(isSelected ? Color.primary : statusColor(annotation.status))
                 }
-                if viewModel.selectedAnnotationID == annotation.id {
+                Spacer(minLength: 4)
+                Text(annotation.status.displayName)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            if isSelected {
+                HStack(spacing: 6) {
                     Text(annotation.type.rawValue.capitalized)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -58,35 +84,36 @@ struct ChangeListView: View {
                         .padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.12)))
                 }
-                Spacer()
-                Text(annotation.status.displayName)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(statusColor(annotation.status))
             }
             Text(summary(for: annotation))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(isSelected ? 4 : 2)
+                .help(summary(for: annotation))
             // variants モード: 対象プラットフォームを "Applies to:" で示す（docs/spec/16）。
             if viewModel.editorMode == .variants,
                let rects = annotation.variantRects, !rects.isEmpty {
                 Text("Applies to: \(appliesTo(rects: rects))")
-                    .font(.caption2)
-                    .foregroundStyle(Color.accentColor)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(isSelected ? nil : 2)
             }
-            if viewModel.editorMode == .variants,
+            if isSelected, viewModel.editorMode == .variants,
                let instructions = annotation.variantInstructions, !instructions.isEmpty {
                 ForEach(instructions, id: \.variantKey) { vi in
                     let variantLabel = viewModel.project.images
                         .first(where: { $0.variant?.key == vi.variantKey })?.variant?.label
                         ?? vi.variantKey
                     Text("· \(variantLabel): \(vi.instruction)")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .help("\(variantLabel): \(vi.instruction)")
                 }
             }
         }
         .frame(minHeight: 44, alignment: .leading)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
     }
 
@@ -133,44 +160,44 @@ struct ChangeListView: View {
     /// Correspondence 1 件の行。`[target ← reference] PARITY: instruction` 形式。
     @ViewBuilder
     private func correspondenceRow(_ correspondence: Correspondence) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(correspondence.id)
-                    .font(.system(.headline, design: .monospaced))
-                    .foregroundStyle(Color(cgColor: BadgeStyle.color(0xF97316)))
-                // [target ← reference] 形式で対応方向を示す（color に依存せず文字で種別）。
-                // variant は内部キーでなくユーザー設定ラベルで表示する。
-                Text("[\(correspondence.target.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey)) ← \(correspondence.reference.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))]")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        let isSelected = viewModel.selectedCorrespondenceID == correspondence.id
+        Button {
+            viewModel.selectedCorrespondenceID = correspondence.id
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Label(correspondence.id, systemImage: "arrow.left.arrow.right")
+                        .font(.system(.headline, design: .monospaced))
+                    Spacer(minLength: 4)
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
                 Text(correspondence.parity.label)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(parityColor(correspondence.parity))
-            }
-            if !correspondence.instruction.isEmpty {
-                Text(correspondence.instruction)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                // ユーザー設定ラベルを別行に置き、長いパネル名でも ID と状態を押し出さない。
+                Text("\(correspondence.target.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey)) ← \(correspondence.reference.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                Text(correspondence.instruction.isEmpty ? "Add an instruction before export." : correspondence.instruction)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(isSelected ? 4 : 2)
             }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
         // Correspondence 選択は selectedCorrespondenceID で管理する（List のタグは annotation 専用）。
-        .contentShape(Rectangle())
-        .onTapGesture { viewModel.selectedCorrespondenceID = correspondence.id }
-        .listRowBackground(
-            viewModel.selectedCorrespondenceID == correspondence.id
-                ? Color(cgColor: BadgeStyle.color(0xF97316)).opacity(0.08)
-                : Color.clear
-        )
-    }
-
-    /// parity 種別の強調色（色だけで意味を伝えず、ラベル文字を主体とする補助色）。
-    private func parityColor(_ parity: ParityKind) -> Color {
-        switch parity {
-        case .missing:     return Color(cgColor: BadgeStyle.color(0xEF4444)) // 赤系
-        case .mismatch:    return Color(cgColor: BadgeStyle.color(0xF97316)) // オレンジ
-        case .extra:       return Color(cgColor: BadgeStyle.color(0x8B5CF6)) // 紫
-        case .shouldMatch: return Color(cgColor: BadgeStyle.color(0x0EA5E9)) // シアン
-        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Select link \(correspondence.id), \(correspondence.parity.label), \(correspondence.instruction)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("correspondence-row-\(correspondence.id)")
+        .help(correspondence.humanInstruction(variantLabels: viewModel.project.variantLabelsByKey))
+        .listRowBackground(isSelected ? Color.accentColor.opacity(0.12) : Color.clear)
     }
 
     /// variants 注釈の Applies to: ラベルをカンマ区切りで返す。

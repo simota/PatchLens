@@ -1,0 +1,71 @@
+name: macOS UI validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit, acceptance, and UI tests
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare XcodeGen
+        run: |
+          mkdir -p artifacts
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodebuild -version | tee artifacts/toolchain.txt
+          xcodegen --version | tee -a artifacts/toolchain.txt
+
+      - name: Run the repository test suite
+        run: make test 2>&1 | tee artifacts/xcodebuild-test.log
+
+      - name: Collect Xcode results and screenshots
+        if: always()
+        run: |
+          mkdir -p artifacts/screenshots
+          shopt -s nullglob
+          result_bundles=("$HOME"/Library/Developer/Xcode/DerivedData/PatchLens-*/Logs/Test/*.xcresult)
+          if [ "${#result_bundles[@]}" -eq 0 ]; then
+            echo "::warning::No xcresult bundle was produced; inspect the build log."
+          fi
+          for result in "${result_bundles[@]}"; do
+            result_name="$(basename "$result")"
+            ditto "$result" "artifacts/$result_name"
+            if ! xcrun xcresulttool export attachments \
+              --path "$result" \
+              --output-path "artifacts/screenshots/${result_name%.xcresult}"; then
+              echo "::warning::Attachment export failed; screenshots remain in $result_name."
+            fi
+          done
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macOS-ui-validation-${{ github.run_attempt }}
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: warn

@@ -3,6 +3,7 @@ import SwiftUI
 /// アプリのトップレベル画面。サイドバー / キャンバス / インスペクターの 3 ペイン構成。
 struct EditorView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// UX-4: 削除トーストの表示中ラベル。nil で非表示。
     @State private var deletionToastLabel: String?
     /// 直前の自動消滅タイマー。連続削除時に古いタイマーを打ち切り、都度 3 秒を取り直す。
@@ -19,31 +20,23 @@ struct EditorView: View {
             VStack(spacing: 0) {
                 MainEditorRouteBarView()
                 Divider()
-                // ツールバーのホバーツールチップが下方向にはみ出すため、
-                // 兄弟の Canvas に被られないよう描画順を上げる。
                 ToolbarView()
-                    .zIndex(1)
                 Divider()
                 CanvasEditorView()
             }
-            // キャンバス列を主表示とし、起動時から広く取る（右カラム固定の相棒）。
+            // 可変幅をキャンバスへ優先的に割り当てる。
             .navigationSplitViewColumnWidth(min: 520, ideal: 1000, max: .infinity)
         } detail: {
-            Group {
-                if UITestSupport.isEnabled {
-                    // XCUITest では Inspector の実入力をクリップなしで操作する。
-                    // 通常起動の Inspector / ChangeList 分割は下の分岐で不変。
-                    InspectorView()
-                } else {
-                    VStack(spacing: 0) {
-                        InspectorView()
-                        Divider()
-                        ChangeListView()
-                    }
-                }
+            VSplitView {
+                InspectorView()
+                    .frame(minHeight: 260, idealHeight: 430)
+                    .accessibilityIdentifier("editor-inspector")
+                ChangeListView()
+                    .frame(minHeight: 150, idealHeight: 200)
+                    .accessibilityIdentifier("editor-change-list")
             }
-            // 右カラム（Inspector / ChangeList）は固定幅にして、可変分をキャンバスへ回す。
-            .navigationSplitViewColumnWidth(340)
+            // フォームと一覧を同時に表示し、それぞれの読みやすさをユーザーが調整できる。
+            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 440)
         }
         .navigationTitle(viewModel.project.title)
         // UX-4: キャンバスの delete キーと Inspector のゴミ箱、どちらの削除経路でも
@@ -53,13 +46,15 @@ struct EditorView: View {
             VStack(spacing: 8) {
                 if let exportWarningToastMessage {
                     ExportWarningToastView(message: exportWarningToastMessage)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
                 if let deletionToastLabel {
                     DeletionToastView(label: deletionToastLabel)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
         .overlay(alignment: .topLeading) {
@@ -106,6 +101,10 @@ struct EditorView: View {
                 viewModel.lastExportWarningMessage = nil
             }
         }
+        .onDisappear {
+            deletionToastDismissTask?.cancel()
+            exportWarningToastDismissTask?.cancel()
+        }
     }
 }
 
@@ -118,6 +117,7 @@ private struct DeletionToastView: View {
         HStack(spacing: 6) {
             Image(systemName: "trash")
             Text("Deleted \(label) — \u{2318}Z to undo")
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 12)
@@ -140,18 +140,20 @@ private struct ExportWarningToastView: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
             Text(message)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.orange.opacity(0.9))
+                .fill(Color(nsColor: .controlBackgroundColor))
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
         )
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.3)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange.opacity(0.5)))
         .allowsHitTesting(false)
     }
 }

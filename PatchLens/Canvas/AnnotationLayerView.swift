@@ -158,13 +158,13 @@ struct AnnotationLayerView: View {
     private func destinationBadge(for annotation: Annotation) -> some View {
         Text("\(annotation.status.canvasGlyph) \(viewModel.project.annotationDisplayLabel(for: annotation.id))→")
             .font(.system(size: 14, weight: .bold, design: .monospaced))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: badgeBackgroundColor(annotation))))
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
             .frame(minHeight: 22)
             .background(
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(fillColor(annotation).opacity(0.85))
+                    .fill(Color(cgColor: badgeBackgroundColor(annotation)))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(.white, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
@@ -268,13 +268,13 @@ struct AnnotationLayerView: View {
         let isSelected = viewModel.selectedAnnotationID == annotation.id
         return Text("\(annotation.status.canvasGlyph) \(viewModel.project.annotationDisplayLabel(for: annotation.id))")
             .font(.system(size: 14, weight: .bold, design: .monospaced))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: badgeBackgroundColor(annotation))))
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
             .frame(minWidth: 28, minHeight: 22)
             .background(
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(fillColor(annotation))
+                    .fill(Color(cgColor: badgeBackgroundColor(annotation)))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(.white, lineWidth: 1.5)
@@ -309,6 +309,12 @@ struct AnnotationLayerView: View {
         )
         return destinationBadge(for: annotation)
             .position(x: rect.midX, y: rect.midY)
+    }
+
+    /// 領域の半透明色と分離し、背景画像や外観に左右されない ID 文字のコントラストを保つ。
+    private func badgeBackgroundColor(_ annotation: Annotation) -> CGColor {
+        if annotation.status == .ignored { return BadgeStyle.color(0x6B7280) }
+        return rectRole.overrideColor ?? BadgeStyle.fillColor(for: annotation)
     }
 
     private func fillColor(_ annotation: Annotation) -> Color {

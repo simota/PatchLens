@@ -8,16 +8,15 @@ extension InspectorView {
         let current = currentCorrespondence(for: correspondence.id) ?? correspondence
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(correspondence.id)
-                    .font(.system(.subheadline, design: .monospaced))
-                    .foregroundStyle(Color(cgColor: BadgeStyle.color(0xF97316)))
-                Picker("Parity", selection: correspondenceParityBinding(for: correspondence)) {
-                    ForEach(ParityKind.allCases, id: \.self) { kind in
-                        Text(kind.label).tag(kind)
-                    }
+                Button {
+                    viewModel.selectedCorrespondenceID = correspondence.id
+                } label: {
+                    Label(correspondence.id, systemImage: "arrow.left.arrow.right")
+                        .font(.system(.subheadline, design: .monospaced))
                 }
-                .labelsHidden()
-                .frame(maxWidth: 110)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select link \(correspondence.id)")
+                .accessibilityAddTraits(viewModel.selectedCorrespondenceID == correspondence.id ? .isSelected : [])
                 Spacer()
                 Button(role: .destructive) {
                     viewModel.deleteCorrespondence(id: correspondence.id)
@@ -28,21 +27,29 @@ extension InspectorView {
                 .help("Delete \(correspondence.id)")
                 .accessibilityLabel("Delete \(correspondence.id)")
             }
-            .contentShape(Rectangle())
-            .onTapGesture { viewModel.selectedCorrespondenceID = correspondence.id }
+
+            Picker("Parity", selection: correspondenceParityBinding(for: correspondence)) {
+                ForEach(ParityKind.allCases, id: \.self) { kind in
+                    Text(kind.label).tag(kind)
+                }
+            }
 
             // reference / target の imageRef + rect サマリー（読み取り専用）。
             VStack(alignment: .leading, spacing: 4) {
-                Text("ref: \(current.reference.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))  x=\(Int(current.reference.rect.x)), y=\(Int(current.reference.rect.y)), \(Int(current.reference.rect.width))×\(Int(current.reference.rect.height))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                Text("tgt: \(current.target.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))  x=\(Int(current.target.rect.x)), y=\(Int(current.target.rect.y)), \(Int(current.target.rect.width))×\(Int(current.target.rect.height))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                Text("Reference: \(current.reference.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))")
+                Text("x=\(Int(current.reference.rect.x)), y=\(Int(current.reference.rect.y)), \(Int(current.reference.rect.width))×\(Int(current.reference.rect.height)) px")
+                    .monospacedDigit()
+                Text("Target: \(current.target.imageRef.label(variantLabels: viewModel.project.variantLabelsByKey))")
+                    .padding(.top, 4)
+                Text("x=\(Int(current.target.rect.x)), y=\(Int(current.target.rect.y)), \(Int(current.target.rect.width))×\(Int(current.target.rect.height)) px")
+                    .monospacedDigit()
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
-            // instruction（必須）。表示領域が狭いため required はラベル文言ではなくアイコン + 色で示す。
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            // 必須条件をテキストでも表示し、アイコンの意味や色だけに依存しない。
+            VStack(alignment: .leading, spacing: 6) {
                 IMEStableTextField(
                     "Instruction",
                     text: correspondenceInstructionBinding(for: correspondence),
@@ -51,10 +58,10 @@ extension InspectorView {
                 )
                 .accessibilityLabel("Instruction (required for export)")
                 if current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Image(systemName: "asterisk.circle.fill")
-                        .foregroundStyle(.orange)
-                        .help("Required for export — describe what needs to change.")
-                        .accessibilityLabel("Required for export")
+                    Label("Add an instruction before export.", systemImage: "exclamationmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -68,6 +75,7 @@ extension InspectorView {
             Text(current.humanInstruction(variantLabels: viewModel.project.variantLabelsByKey))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 4)
     }

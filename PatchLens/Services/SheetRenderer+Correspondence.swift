@@ -110,9 +110,9 @@ extension SheetRenderer {
         context.fillPath()
         context.restoreGState()
         // id テキスト
-        drawText(id, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV), font: idFont, hex: 0xFFFFFF)
+        drawText(id, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV), font: idFont, hex: BadgeStyle.textHex(on: BadgeStyle.color(hex)))
         // parity ラベル
-        drawText(label, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV + idSize.height + 2 * s), font: lblFont, hex: 0xFFFFFF)
+        drawText(label, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV + idSize.height + 2 * s), font: lblFont, hex: BadgeStyle.textHex(on: BadgeStyle.color(hex)))
     }
 
     /// side 固有のアクセント色（before=青 / after=緑）で注釈矩形を描く。
@@ -143,7 +143,7 @@ extension SheetRenderer {
         context.setFillColor(BadgeStyle.color(accentHex))
         context.fillPath()
         context.restoreGState()
-        drawText(text, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV), font: font, hex: 0xFFFFFF)
+        drawText(text, at: CGPoint(x: chip.minX + padH, y: chip.minY + padV), font: font, hex: BadgeStyle.textHex(on: BadgeStyle.color(accentHex)))
     }
 
     /// ZoomInset の元領域マーカー: 緑の破線枠 + 拡大鏡グリフ + Z-id ラベル（ZoomInsetLayerView と対応）。
@@ -169,7 +169,7 @@ extension SheetRenderer {
         context.fill(chip)
         context.restoreGState()
         drawText(id, at: CGPoint(x: chip.minX + pad, y: chip.minY + pad / 2),
-                 font: font, hex: 0xFFFFFF)
+                 font: font, hex: BadgeStyle.textHex(on: green))
     }
 
     /// Correspondence 用パネル跨ぎ矢印: 白ハロー + amber 軸 + 矢じり。

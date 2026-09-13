@@ -38,17 +38,10 @@ extension ProjectViewModel {
             ).contains(imagePoint) {
                 return true
             }
-            // ID バッジは rect 左上角を中心に描かれ、約半分がマスク外へはみ出す
-            // （RedactionLayerView.maskBadge）。見えているバッジを掴んで選択・移動
-            // できるよう、バッジ矩形（ビュー座標・ズーム非依存の固定サイズ）にも
-            // 当たり判定を持たせる（annotationBadgeHitRects と同方針）。
-            let corner = mapper.imageToView(redaction.rect).origin
-            let badgeSize = BadgeLayout.estimatedBadgeSize(for: redaction.id)
-            let badgeRect = CGRect(
-                x: corner.x - badgeSize.width / 2,
-                y: corner.y - badgeSize.height / 2,
-                width: badgeSize.width,
-                height: badgeSize.height
+            // 描画と同じ外側配置を使い、見えている ID をそのまま掴めるようにする。
+            let badgeRect = BadgeLayout.canvasBadgeRect(
+                target: mapper.imageToView(redaction.rect),
+                label: redaction.id
             ).insetBy(dx: -4, dy: -4)
             return badgeRect.contains(point)
         }?.id

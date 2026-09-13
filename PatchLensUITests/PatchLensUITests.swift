@@ -1,11 +1,92 @@
 import XCTest
 
 final class PatchLensUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
     @MainActor
     func testAppLaunches() throws {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(of: app.windows.firstMatch, named: "Launch — empty editor")
+        app.terminate()
+    }
+
+    /// Exercises the production Inspector / Changes split at a laptop-sized window.
+    @MainActor
+    func testCompactEditorKeepsInspectorAndChangesUsable() throws {
+        let app = launchApp(runID: UUID().uuidString)
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        resize(window: window, to: CGSize(width: 1100, height: 760))
+
+        let instruction = app.descendants(matching: .any)["annotation-instruction-editor"]
+        XCTAssertTrue(instruction.waitForExistence(timeout: 5))
+        makeHittable(instruction, in: app)
+        assertVisible(instruction, in: window)
+        let change = app.descendants(matching: .any)["change-row-A1"]
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        assertVisible(change, in: window)
+
+        for identifier in ["preview-button", "export-button", "zoom-in-button", "zoom-out-button", "zoom-reset-button"] {
+            assertVisible(app.buttons[identifier], in: window)
+        }
+
+        instruction.click()
+        instruction.typeKey("a", modifierFlags: .command)
+        instruction.typeText("A compact window still supports editing this change.")
+        // Selecting the Changes row must keep the same instruction and its canvas selection.
+        change.click()
+        XCTAssertEqual(instruction.value as? String, "A compact window still supports editing this change.")
+        XCTAssertTrue(app.descendants(matching: .any)["annotation-resize-bottom-right"].exists)
+        attachScreenshot(of: window, named: "Compact editor — instruction and Changes")
+
+        let reset = app.buttons["zoom-reset-button"]
+        app.typeKey("0", modifierFlags: .command)
+        XCTAssertTrue(waitForValue("100 percent", on: reset))
+        app.typeKey("=", modifierFlags: .command)
+        let zoomChanged = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value != %@", "100 percent"),
+            object: reset
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [zoomChanged], timeout: 5), .completed)
+        app.typeKey("0", modifierFlags: .command)
+        XCTAssertTrue(waitForValue("100 percent", on: reset))
+    }
+
+    @MainActor
+    func testCompactPreflightCanBeReviewedAndDismissedWithKeyboard() throws {
+        let app = launchApp(runID: UUID().uuidString)
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        resize(window: window, to: CGSize(width: 1100, height: 760))
+
+        let previewButton = app.buttons["preview-button"]
+        assertVisible(previewButton, in: window)
+        previewButton.click()
+
+        let done = app.buttons["preflight-done-button"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(done.isHittable)
+        let preview = app.images["preflight-preview-image"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 20), "Synthetic fixture must render a real final PNG")
+        XCTAssertTrue(app.descendants(matching: .any)["preflight-readiness"].exists)
+        let partition = app.descendants(matching: .any)["preflight-output-partition"]
+        XCTAssertTrue(partition.exists)
+        XCTAssertTrue(partition.isHittable)
+        attachScreenshot(of: window, named: "Compact Visual Preflight — rendered output")
+
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        let dismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: done
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 5), .completed)
+        assertVisible(previewButton, in: window)
     }
 
     /// @critical MVP journey: fixture load → resize → instruction edit → export → save → relaunch.
@@ -32,6 +113,7 @@ final class PatchLensUITests: XCTestCase {
         instruction.click()
         instruction.typeKey("a", modifierFlags: .command)
         instruction.typeText("Expand the highlighted card to fit the content")
+        attachScreenshot(of: window, named: "MVP journey — resized and edited annotation")
 
         let exportButton = app.buttons["export-button"]
         XCTAssertTrue(exportButton.waitForExistence(timeout: 5))
@@ -84,6 +166,47 @@ final class PatchLensUITests: XCTestCase {
             object: window
         )
         _ = XCTWaiter.wait(for: [expectation], timeout: 5)
+    }
+
+    @MainActor
+    private func resize(window: XCUIElement, to size: CGSize) {
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let corner = origin.withOffset(CGVector(dx: window.frame.width - 2, dy: window.frame.height - 2))
+        let target = origin.withOffset(CGVector(dx: size.width - 2, dy: size.height - 2))
+        corner.press(forDuration: 0.1, thenDragTo: target)
+        let resized = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                abs(window.frame.width - size.width) < 40 && abs(window.frame.height - size.height) < 40
+            },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [resized], timeout: 5), .completed,
+                       "The regression must run in a constrained window, not silently keep a large window")
+    }
+
+    @MainActor
+    private func assertVisible(_ element: XCUIElement, in window: XCUIElement,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(element.isHittable, "\(element.identifier) must be reachable", file: file, line: line)
+        XCTAssertTrue(window.frame.insetBy(dx: -1, dy: -1).contains(element.frame),
+                      "\(element.identifier) must fit inside the window", file: file, line: line)
+    }
+
+    @MainActor
+    private func waitForValue(_ value: String, on element: XCUIElement) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", value), object: element
+        )
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    }
+
+    @MainActor
+    private func attachScreenshot(of element: XCUIElement, named name: String) {
+        let attachment = XCTAttachment(screenshot: element.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor

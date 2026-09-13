@@ -6,11 +6,19 @@ extension AnnotatedCanvasView {
     func beforeAfterCanvas(proxy: GeometryProxy) -> some View {
         let gutter: CGFloat = 1
         let panelWidth = max(1, (proxy.size.width - gutter) / 2)
-        let panelSize = CGSize(width: panelWidth, height: proxy.size.height)
+        let panelSize = CGSize(width: panelWidth, height: max(1, proxy.size.height - CanvasPanelHeader.height))
 
         HStack(spacing: gutter) {
-            panel(role: .before, rectRole: .before, containerSize: panelSize)
-            panel(role: .after, rectRole: .after, containerSize: panelSize)
+            VStack(spacing: 0) {
+                CanvasPanelHeader(title: "BEFORE", systemImage: "square.lefthalf.filled")
+                panel(role: .before, rectRole: .before, containerSize: panelSize)
+            }
+            .frame(width: panelWidth)
+            VStack(spacing: 0) {
+                CanvasPanelHeader(title: "AFTER", systemImage: "square.righthalf.filled")
+                panel(role: .after, rectRole: .after, containerSize: panelSize)
+            }
+            .frame(width: panelWidth)
         }
         .contentShape(Rectangle())
         .focusable()
@@ -33,7 +41,13 @@ extension AnnotatedCanvasView {
         let ref = viewModel.imageRef(forRole: role)
 
         ZStack(alignment: .topLeading) {
-            Color(nsColor: .windowBackgroundColor)
+            Color(nsColor: .underPageBackgroundColor)
+            if image == nil {
+                CanvasEmptyState(
+                    title: role == .before ? "Add a Before image" : "Add an After image",
+                    message: "Choose the matching slot in Images, or use Open Image to load a pair."
+                )
+            }
             ImageLayerView(image: image, mapper: mapper, imageSize: imageSize)
             DiffLayerView(mapper: mapper, rectRole: rectRole)
             AnnotationLayerView(mapper: mapper, rectRole: rectRole)
@@ -69,6 +83,8 @@ extension AnnotatedCanvasView {
             viewModel.zoomCanvas(by: factor, around: anchor, containerSize: containerSize)
         }
         .gesture(canvasGesture(mapper: mapper, hasImage: image != nil, imageRef: ref, rectRole: rectRole))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(role == .before ? "Before image canvas" : "After image canvas")
     }
 
     /// beforeAfter パネルで実際にオブジェクトを作成できるツール（+Gestures のガードと対応）。

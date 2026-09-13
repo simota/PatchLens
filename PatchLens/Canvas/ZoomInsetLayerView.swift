@@ -46,14 +46,15 @@ struct ZoomInsetLayerView: View {
             .frame(width: rect.width, height: rect.height)
             .position(x: rect.midX, y: rect.midY)
 
-        Image(systemName: "plus.magnifyingglass")
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Self.markerColor)
-            .position(x: rect.minX + 12, y: rect.minY + 12)
-
-        Text(inset.id)
+        // 小さな crop でもグリフと ID が衝突しないよう、固定 pt の 1 チップへまとめる。
+        let label = "⊕ " + inset.id
+        let badgeRect = BadgeLayout.canvasBadgeRect(target: rect, label: label)
+        Label(inset.id, systemImage: "plus.magnifyingglass")
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-            .foregroundStyle(Self.markerColor)
-            .position(x: rect.maxX - 16, y: rect.minY + 10)
+            .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: BadgeStyle.color(0x22C55E))))
+            .frame(width: badgeRect.width, height: badgeRect.height)
+            .background(Self.markerColor, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white, lineWidth: 1))
+            .position(x: badgeRect.midX, y: badgeRect.midY)
     }
 }

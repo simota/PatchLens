@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 
 /// 注釈 ID バッジ／対象矩形の配色トークン（Muse 由来・docs/spec/05）。
@@ -11,6 +12,30 @@ enum BadgeStyle {
             blue: CGFloat(hex & 0xFF) / 255.0,
             alpha: alpha
         )
+    }
+
+    /// 不透明なバッジ背景に対し、sRGB 相対輝度から高い方の白/黒コントラストを選ぶ。
+    /// 半透明の背景は背後の画像に依存するため、ID バッジは不透明で描画する。
+    static func textHex(on background: CGColor) -> UInt32 {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let converted = background.converted(to: space, intent: .defaultIntent, options: nil),
+              let components = converted.components, components.count >= 3 else {
+            return 0xFFFFFF
+        }
+        func linear(_ value: CGFloat) -> Double {
+            let channel = Double(min(1, max(0, value)))
+            return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(components[0])
+            + 0.7152 * linear(components[1])
+            + 0.0722 * linear(components[2])
+        let blackContrast = (luminance + 0.05) / 0.05
+        let whiteContrast = 1.05 / (luminance + 0.05)
+        return blackContrast >= whiteContrast ? 0x000000 : 0xFFFFFF
+    }
+
+    static func textColor(on background: CGColor) -> CGColor {
+        color(textHex(on: background))
     }
 
     /// バッジ塗り色。constraint / doNotChange は紫、それ以外は優先度色。

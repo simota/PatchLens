@@ -8,9 +8,10 @@ extension InspectorView {
             // 最大1つ。複数化は許可しない（複数の参照スタイル＝矛盾シグナル）。
             directiveRows(for: directive)
         } else {
-            Label("Compile a holistic intent (e.g. \"modernize the whole design\") into a reference style + token deltas.", systemImage: "wand.and.stars")
+            Label("Choose a reference style and describe the design values to change across the whole screen.", systemImage: "wand.and.stars")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Set design direction") {
                 viewModel.addDirective()
             }
@@ -22,9 +23,8 @@ extension InspectorView {
         let current = currentDirective(for: directive.id) ?? directive
 
         HStack {
-            Text(directive.id)
+            Label(directive.id, systemImage: "paintpalette")
                 .font(.system(.subheadline, design: .monospaced))
-                .foregroundStyle(Color(cgColor: BadgeStyle.color(0xEC4899)))
             Spacer()
             Button(role: .destructive) {
                 viewModel.deleteDirective(id: directive.id)
@@ -63,7 +63,8 @@ extension InspectorView {
             if let caution = preset.accessibilityCaution {
                 Label(caution, systemImage: "exclamationmark.triangle")
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
 
@@ -75,29 +76,41 @@ extension InspectorView {
 
         // Token intents（編集可能）。
         ForEach(Array(current.tokenIntents.enumerated()), id: \.offset) { index, _ in
-            HStack {
-                IMEStableTextField("token", text: tokenIntentFieldBinding(directive: directive, index: index, field: .token))
-                IMEStableTextField("direction", text: tokenIntentFieldBinding(directive: directive, index: index, field: .direction))
-                IMEStableTextField("target", text: tokenIntentFieldBinding(directive: directive, index: index, field: .target))
-                Button(role: .destructive) {
-                    viewModel.removeTokenIntent(at: index, for: directive.id)
-                } label: {
-                    Image(systemName: "minus.circle")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Token \(index + 1)")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Button(role: .destructive) {
+                        viewModel.removeTokenIntent(at: index, for: directive.id)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Remove token intent")
+                    .accessibilityLabel("Remove token intent \(index + 1)")
                 }
-                .buttonStyle(.borderless)
-                .help("Remove token intent")
-                .accessibilityLabel("Remove token intent")
+                IMEStableTextField("Token", text: tokenIntentFieldBinding(directive: directive, index: index, field: .token))
+                    .accessibilityLabel("Token name \(index + 1)")
+                IMEStableTextField("Direction", text: tokenIntentFieldBinding(directive: directive, index: index, field: .direction))
+                    .accessibilityLabel("Token direction \(index + 1)")
+                IMEStableTextField("Target (optional)", text: tokenIntentFieldBinding(directive: directive, index: index, field: .target))
+                    .accessibilityLabel("Token target \(index + 1), optional")
             }
-            .font(.system(.caption, design: .monospaced))
+            .padding(.vertical, 4)
             // 識別子が位置（offset）ベースのため、行削除時にフォーカス中のフィールドが別 index へ
             // 再バインドされ、IMEStableTextField の保持テキストが別 intent に書き込まれてしまう。
             // 件数を識別子に含めて削除時に全行を再生成し、stale な再バインドを防ぐ
             // （フォーカスは落ちるが、別 intent を上書きするより安全）。
             .id("tokenIntent-\(index)-of-\(current.tokenIntents.count)")
         }
-        HStack {
-            Button("+ Token") { viewModel.addTokenIntent(for: directive.id) }
-                .buttonStyle(.borderless)
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                viewModel.addTokenIntent(for: directive.id)
+            } label: {
+                Label("Add token", systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
             if current.referenceStyle?.named != nil {
                 Button("Use preset tokens") { viewModel.prefillTokenIntentsFromPreset(for: directive.id) }
                     .buttonStyle(.borderless)
@@ -116,9 +129,10 @@ extension InspectorView {
         if current.referenceStyle?.named == nil
             && current.referenceStyle?.referenceImageId == nil
             && current.tokenIntents.isEmpty {
-            Text("Pick a reference style or add token intents — \"make it modern\" alone is too vague to export.")
+            Label("Choose a reference style or add design values before export.", systemImage: "exclamationmark.circle")
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

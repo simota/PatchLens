@@ -18,13 +18,15 @@ extension InspectorView {
                 let variantLabel = viewModel.project.images
                     .first(where: { $0.variant?.key == vr.variantKey })?.variant?.label ?? vr.variantKey
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(variantLabel)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                        Text("x=\(Int(vr.rect.x)), y=\(Int(vr.rect.y)), \(Int(vr.rect.width))×\(Int(vr.rect.height))")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(variantLabel)
+                                .font(.subheadline.weight(.medium))
+                            Text("x=\(Int(vr.rect.x)), y=\(Int(vr.rect.y)), \(Int(vr.rect.width))×\(Int(vr.rect.height))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button(role: .destructive) {
                             viewModel.removeVariantRect(annotationID: annotation.id, variantKey: vr.variantKey)
@@ -42,8 +44,9 @@ extension InspectorView {
                         axis: .vertical,
                         lineLimit: 1...3
                     )
-                    .font(.system(size: 11))
+                    .accessibilityLabel("Override instruction for \(variantLabel), optional")
                 }
+                .padding(.vertical, 4)
             }
             Text("Applies to: \(appliesTo(rects: rects))")
                 .font(.caption)

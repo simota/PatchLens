@@ -29,6 +29,17 @@ enum BadgeLayout {
         return CGSize(width: max(28, estimatedTextWidth + 16), height: 26)
     }
 
+    /// ID マーカーの描画とヒットテストが共有する、対象矩形の外側の配置。
+    /// 画像左上でもバッジ全体を非負座標に保ち、対象内容を覆わない。
+    static func canvasBadgeRect(target: CGRect, label: String) -> CGRect {
+        outsideBadgeRect(
+            target: target,
+            badgeSize: estimatedBadgeSize(for: label),
+            gap: 4,
+            bounds: nonNegativeBounds
+        )
+    }
+
     /// キャンバス描画用のバッジ配置有効領域。原点（パネル左上）より外＝負座標に置くと
     /// `.clipped()` でバッジごと消えるため、非負領域へフォールバックさせる。
     static let nonNegativeBounds = CGRect(

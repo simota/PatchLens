@@ -3,8 +3,7 @@ import CoreGraphics
 @testable import PatchLens
 
 /// `redactionID(atViewPoint:mapper:)` のヒット判定の回帰テスト。
-/// ID バッジは rect 左上角を中心に描かれ約半分がマスク外へはみ出すため
-/// （RedactionLayerView.maskBadge）、バッジ領域のクリックでも掴めることを保証する。
+/// マスクの外側に置かれる ID バッジを、端やズーム後でも見た位置から掴めることを保証する。
 final class RedactionHitTestTests: XCTestCase {
 
     @MainActor
@@ -29,13 +28,31 @@ final class RedactionHitTestTests: XCTestCase {
         XCTAssertEqual(vm.redactionID(atViewPoint: CGPoint(x: 120, y: 115), mapper: mapper), id)
     }
 
-    /// マスク外へはみ出したバッジ部分（左上角の上側）のクリックでもヒットする。
+    /// マスク左上の外側に配置されたバッジのクリックでもヒットする。
     @MainActor
     func testHitOnBadgeOverhangOutsideMaskRect() {
         let (vm, id) = makeVMWithRedaction()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        // バッジは (100,100) を中心に描かれるため、マスク矩形外のすぐ上左でも当たる。
+        // バッジは (63,70)〜(96,96) に描かれ、対象矩形と重ならない。
         XCTAssertEqual(vm.redactionID(atViewPoint: CGPoint(x: 92, y: 92), mapper: mapper), id)
+    }
+
+    @MainActor
+    func testHitBadgeBelowSmallMaskAtImageOrigin() {
+        let (vm, id) = makeVMWithRedaction()
+        vm.project.redactions[0].rect = RectValue(x: 0, y: 0, width: 12, height: 8)
+        // 上側の余白がないため、バッジはマスクの下へ退避する。
+        XCTAssertEqual(vm.redactionID(atViewPoint: CGPoint(x: 16, y: 25), mapper: CoordinateMapper()), id)
+    }
+
+    @MainActor
+    func testLongBadgeHitAfterZoomAndPan() {
+        let (vm, _) = makeVMWithRedaction()
+        vm.project.redactions[0].id = "M12345"
+        let mapper = CoordinateMapper(viewOrigin: CGPoint(x: 80, y: 40), zoom: 0.5, imageScale: 1)
+        // マスクは (130,90) から始まり、固定 pt のバッジはその左上にある。
+        XCTAssertEqual(vm.redactionID(atViewPoint: CGPoint(x: 70, y: 70), mapper: mapper), "M12345")
+        XCTAssertNil(vm.redactionID(atViewPoint: CGPoint(x: 30, y: 30), mapper: mapper))
     }
 
     /// バッジからもマスクからも離れた点はヒットしない。

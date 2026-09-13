@@ -49,3 +49,61 @@ struct AnnotatedCanvasView: View {
         }
     }
 }
+
+/// 画像の役割を文字で示す専用ヘッダー。画像や注釈に重ねず、座標空間の外側に配置する。
+struct CanvasPanelHeader: View {
+    static let height: CGFloat = 36
+    let title: String
+    let systemImage: String
+    var isActive = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if isActive {
+                Label("Active", systemImage: "checkmark.circle.fill")
+                    .font(.caption2.weight(.semibold))
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.height)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottom) { Divider() }
+        .accessibilityElement(children: .combine)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 空の画像スロットで、次に行える操作とドロップ先を説明する。
+struct CanvasEmptyState: View {
+    let title: String
+    let message: String
+    var systemImage = "photo.badge.plus"
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 280)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .allowsHitTesting(false)
+    }
+}

@@ -5,9 +5,8 @@ extension InspectorView {
     @ViewBuilder
     func zoomInsetRows(for inset: ZoomInset) -> some View {
         HStack {
-            Text(inset.id)
+            Label(inset.id, systemImage: "plus.magnifyingglass")
                 .font(.system(.subheadline, design: .monospaced))
-                .foregroundStyle(Color(cgColor: BadgeStyle.color(0x22C55E)))
             Spacer()
             Button(role: .destructive) {
                 viewModel.deleteZoomInset(id: inset.id)

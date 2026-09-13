@@ -139,6 +139,7 @@ final class ProjectViewModel: ObservableObject {
         didSet {
             if selectedAnnotationID != nil {
                 selectedCorrespondenceID = nil
+                selectedRedactionID = nil
             }
             // selectedAnnotationID と selectedAnnotationIDs を同調させる
             if let id = selectedAnnotationID {
@@ -157,7 +158,14 @@ final class ProjectViewModel: ObservableObject {
     /// 新規矩形確定後、Context Dock の instruction editor へ一度だけフォーカスを渡す要求。
     @Published var requestedInstructionFocusID: Annotation.ID?
     /// 選択中の Redaction ID（M プレフィックス）。Inspector の radius 編集に使う。
-    @Published var selectedRedactionID: String?
+    @Published var selectedRedactionID: String? {
+        didSet {
+            if selectedRedactionID != nil {
+                selectedAnnotationID = nil
+                selectedCorrespondenceID = nil
+            }
+        }
+    }
     /// UX-4: 直近で削除した注釈の表示ラベル（"A3" 等）。キャンバスの delete キーと Inspector の
     /// ゴミ箱ボタン、どちらの削除経路でも deleteAnnotation が更新する。View 側（EditorView）が
     /// onChange で拾って一時トーストを表示し、表示側の責務でタイマー経過後に nil へ戻す。
@@ -176,8 +184,13 @@ final class ProjectViewModel: ObservableObject {
     @Published var pendingCorrespondenceReference: CorrespondenceEndpoint?
     /// 選択中の Correspondence ID（C プレフィックス）。Inspector の編集に使う。
     @Published var selectedCorrespondenceID: String? {
-        // selectedAnnotationID と相互排他（双方向。nil 代入は連鎖しないため無限再帰しない）。
-        didSet { if selectedCorrespondenceID != nil { selectedAnnotationID = nil } }
+        // Context Dock は 1 対象を編集する。nil の代入は連鎖させず、3 種の選択を相互排他にする。
+        didSet {
+            if selectedCorrespondenceID != nil {
+                selectedAnnotationID = nil
+                selectedRedactionID = nil
+            }
+        }
     }
     @Published var editorMode: EditorMode
     @Published var canvasState: CanvasState

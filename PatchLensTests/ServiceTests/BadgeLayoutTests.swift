@@ -44,6 +44,24 @@ final class BadgeLayoutTests: XCTestCase {
         XCTAssertFalse(result.intersects(target), "下側退避でも対象矩形を隠さない")
     }
 
+    func testCanvasBadgeRemainsVisibleForSmallTargetAtImageOrigin() {
+        let target = CGRect(x: 0, y: 0, width: 12, height: 8)
+        let badge = BadgeLayout.canvasBadgeRect(target: target, label: "M1")
+        XCTAssertGreaterThanOrEqual(badge.minX, 0)
+        XCTAssertGreaterThanOrEqual(badge.minY, 0)
+        XCTAssertFalse(badge.intersects(target), "小さな左上マスクでも ID が対象内容を隠さない")
+        XCTAssertEqual(badge.size, CGSize(width: 33, height: 26))
+    }
+
+    func testCanvasBadgeAccommodatesLongIDsAtLeftEdge() {
+        let target = CGRect(x: 1, y: 100, width: 10, height: 10)
+        let badge = BadgeLayout.canvasBadgeRect(target: target, label: "D123456")
+        XCTAssertGreaterThanOrEqual(badge.minX, 0)
+        XCTAssertGreaterThan(badge.width, target.width)
+        XCTAssertLessThan(badge.maxY, target.minY)
+        XCTAssertFalse(badge.intersects(target))
+    }
+
     func testNonIntersectingDesiredIsUnchanged() {
         var placed: [CGRect] = [CGRect(x: 0, y: 0, width: 40, height: 30)]
         let desired = CGRect(x: 200, y: 200, width: 40, height: 30)

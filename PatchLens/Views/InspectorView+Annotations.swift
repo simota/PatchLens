@@ -9,31 +9,44 @@ extension InspectorView {
         // 複数行の修正指示（Enter で改行）を書けるよう TextEditor を使う。TextEditor は
         // プレースホルダを持たないため、空のとき placeholderText を非操作オーバーレイで重ねる。
         let instruction = instructionBinding(for: annotation)
-        ZStack(alignment: .topLeading) {
-            if instruction.wrappedValue.isEmpty {
-                Text(placeholderText(for: annotation))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 8)
-                    .allowsHitTesting(false)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(annotation.shape == .text ? "Label text" : "Instruction")
+                .font(.subheadline.weight(.medium))
+            ZStack(alignment: .topLeading) {
+                IMEStableTextEditor(
+                    text: instruction,
+                    requestFocus: viewModel.requestedInstructionFocusID == annotation.id,
+                    onFocusConsumed: { viewModel.requestedInstructionFocusID = nil }
+                )
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 96, maxHeight: 180)
+                    .accessibilityLabel(annotation.shape == .text ? "Label text" : "Change instruction")
+                    .accessibilityIdentifier("annotation-instruction-editor")
+
+                if instruction.wrappedValue.isEmpty {
+                    Text(placeholderText(for: annotation))
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
-            IMEStableTextEditor(
-                text: instruction,
-                requestFocus: viewModel.requestedInstructionFocusID == annotation.id,
-                onFocusConsumed: { viewModel.requestedInstructionFocusID = nil }
-            )
-                .font(.body)
-                .frame(minHeight: 44, maxHeight: 160)
-                .accessibilityIdentifier("annotation-instruction-editor")
+            .padding(4)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.3)))
         }
 
         // 案B: confirmed かつ doNotChange でない注釈の instruction が空白のみのとき警告を表示する。
         // ReadabilityDiagnostics の empty-instruction 判定（status == .confirmed && !doNotChange && trimmed.isEmpty）と整合。
         if current.status == .confirmed && !current.doNotChange
             && current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text("Add instruction")
+            Label("Add an instruction before export.", systemImage: "exclamationmark.circle")
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         }
 
         Picker("Status", selection: statusBinding(for: annotation)) {
@@ -46,9 +59,10 @@ extension InspectorView {
             IMEStableTextField("Exclusion reason", text: exclusionReasonBinding(for: annotation), axis: .vertical, lineLimit: 1...3)
                 .accessibilityIdentifier("annotation-exclusion-reason")
             if current.exclusionReason?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
-                Text("Add an exclusion reason")
+                Label("Add an exclusion reason before export.", systemImage: "exclamationmark.circle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
 
@@ -88,14 +102,13 @@ extension InspectorView {
                 variantRectsRows(for: annotation)
             }
         } label: {
-            HStack {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("Details")
-                Spacer()
                 if let summary = detailsSummary(for: current) {
                     Text(summary)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -156,17 +169,11 @@ extension InspectorView {
         IMEStableTextField("Numeric delta property (e.g. padding)", text: numericDeltaPropertyBinding(for: annotation))
 
         if hasDelta {
-            HStack {
-                TextField("Before", value: numericDeltaBeforeBinding(for: annotation), format: .number)
-                    .frame(maxWidth: .infinity)
-                Text("→")
-                    .foregroundStyle(.secondary)
-                TextField("After", value: numericDeltaAfterBinding(for: annotation), format: .number)
-                    .frame(maxWidth: .infinity)
-                IMEStableTextField("Unit", text: numericDeltaUnitBinding(for: annotation))
-                    .frame(width: 48)
-            }
-            .font(.system(.body, design: .monospaced))
+            TextField("Before", value: numericDeltaBeforeBinding(for: annotation), format: .number)
+                .monospacedDigit()
+            TextField("After", value: numericDeltaAfterBinding(for: annotation), format: .number)
+                .monospacedDigit()
+            IMEStableTextField("Unit", text: numericDeltaUnitBinding(for: annotation))
 
             Button("Clear numeric delta") {
                 viewModel.updateNumericDelta(nil, for: annotation.id)

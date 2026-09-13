@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// 全注釈を番号付きリスト（A1, A2…）として表示し、各行で instruction / type / priority /
-/// doNotChange を編集できる入力パネル（docs/spec/05 の "Change Instructions" 入力欄に対応）。
-/// 行を選択すると `selectedAnnotationID` がセットされ、キャンバスのバッジが強調される。
+/// キャンバス／Changes で選択した注釈、リンク、マスクを先頭で編集する Context Dock。
+/// プロジェクト設定と未選択の補助要素は折りたたんで表示する。
 ///
 /// 実装は責務分離のため Swift extension で機能別ファイルに分割している:
 /// - `+VariantPanels`     variants モードのパネル一覧
@@ -44,7 +43,8 @@ struct InspectorView: View {
                             .foregroundStyle(headerColor(for: annotation))
                         Text(headerTitle(for: annotation))
                             .font(.system(.headline, design: .monospaced))
-                            .foregroundStyle(headerColor(for: annotation))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
                         Spacer()
                         Button(role: .destructive) {
                             viewModel.deleteAnnotation(id: annotation.id)
@@ -53,7 +53,22 @@ struct InspectorView: View {
                         }
                         .buttonStyle(.borderless)
                         .help("Delete \(viewModel.project.annotationDisplayLabel(for: annotation.id))")
+                        .accessibilityLabel("Delete \(viewModel.project.annotationDisplayLabel(for: annotation.id))")
                     }
+                }
+            } else if let correspondence = viewModel.selectedCorrespondence {
+                Section {
+                    correspondenceRows(for: correspondence)
+                        .id(correspondence.id)
+                } header: {
+                    Label("Selected link", systemImage: "arrow.left.arrow.right")
+                }
+            } else if let redaction = selectedRedaction {
+                Section {
+                    redactionRows(for: redaction)
+                        .id(redaction.id)
+                } header: {
+                    Label("Selected mask", systemImage: "eye.slash")
                 }
             } else {
                 Section {
@@ -61,9 +76,10 @@ struct InspectorView: View {
                         Label("Select a change on the canvas or Changes list.", systemImage: "cursorarrow.click")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text("Tip: Click any badge (A1, A2...) or drag an area to inspect properties.")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                        Text("Select a badge (A1, A2…) to edit its instruction, status, and priority.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, 2)
                 } header: {
@@ -158,14 +174,14 @@ struct InspectorView: View {
             }
 
             // MARK: Redactions（ぼかしマスク）セクション
-            if !viewModel.project.redactions.isEmpty {
+            if !otherRedactions.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $isMasksExpanded) {
-                        ForEach(viewModel.project.redactions) { redaction in
+                        ForEach(otherRedactions) { redaction in
                             redactionRows(for: redaction)
                         }
                     } label: {
-                        disclosureLabel("Masks", systemImage: "eye.slash", summary: "\(viewModel.project.redactions.count)")
+                        disclosureLabel("Masks", systemImage: "eye.slash", summary: "\(otherRedactions.count)")
                     }
                 }
             }
@@ -207,7 +223,7 @@ struct InspectorView: View {
             }
 
             // MARK: Correspondences section（画像跨ぎ基準→対象, docs/spec/17）
-            if !viewModel.project.correspondences.isEmpty || viewModel.pendingCorrespondenceReference != nil {
+            if !otherCorrespondences.isEmpty || viewModel.pendingCorrespondenceReference != nil {
                 Section {
                     DisclosureGroup(isExpanded: $isCorrespondencesExpanded) {
                         if viewModel.pendingCorrespondenceReference != nil {
@@ -215,31 +231,47 @@ struct InspectorView: View {
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         }
-                        ForEach(viewModel.project.correspondences) { correspondence in
+                        ForEach(otherCorrespondences) { correspondence in
                             correspondenceRows(for: correspondence)
                         }
                     } label: {
                         disclosureLabel(
                             "Links",
                             systemImage: "arrow.left.arrow.right",
-                            summary: viewModel.pendingCorrespondenceReference == nil ? "\(viewModel.project.correspondences.count)" : "Continue",
+                            summary: viewModel.pendingCorrespondenceReference == nil ? "\(otherCorrespondences.count)" : "Continue",
                             needsReview: viewModel.pendingCorrespondenceReference != nil
                         )
                     }
                 }
             }
-
-            if viewModel.project.annotations.isEmpty {
-                Section {
-                    Label("Use the pin or rectangle tool to add annotations.", systemImage: "mappin.slash")
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
         .formStyle(.grouped)
+        .accessibilityIdentifier("change-inspector")
+        .onChange(of: viewModel.pendingRelationFromID, initial: true) { _, fromID in
+            if fromID != nil { isRelationsExpanded = true }
+        }
+        .onChange(of: viewModel.pendingCorrespondenceReference != nil, initial: true) { _, isPending in
+            if isPending { isCorrespondencesExpanded = true }
+        }
+        .onChange(of: candidateDiffGroups.map(\.id)) { oldIDs, newIDs in
+            if newIDs.contains(where: { !oldIDs.contains($0) }) { isResultsExpanded = true }
+        }
     }
 
     // MARK: - Shared helpers used by body + Annotations extension
+
+    private var selectedRedaction: Redaction? {
+        viewModel.project.redactions.first { $0.id == viewModel.selectedRedactionID }
+    }
+
+    // 選択対象は先頭で編集する。下の一覧では重複した入力ビューを作らない。
+    private var otherRedactions: [Redaction] {
+        viewModel.project.redactions.filter { $0.id != viewModel.selectedRedactionID }
+    }
+
+    private var otherCorrespondences: [Correspondence] {
+        viewModel.project.correspondences.filter { $0.id != viewModel.selectedCorrespondenceID }
+    }
 
     private func headerTitle(for annotation: Annotation) -> String {
         let label = viewModel.project.annotationDisplayLabel(for: annotation.id)
@@ -302,25 +334,28 @@ struct InspectorView: View {
     }
 
     private func disclosureLabel(_ title: String, systemImage: String? = nil, summary: String, needsReview: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            if let systemImage = systemImage {
-                Image(systemName: systemImage)
-                    .foregroundStyle(needsReview ? Color.orange : Color.secondary)
-                    .imageScale(.medium)
-            }
-            Text(title)
-                .fontWeight(.medium)
-            Spacer()
-            if needsReview {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel("Review")
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                if let systemImage = systemImage {
+                    Image(systemName: systemImage)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .fontWeight(.medium)
+                if needsReview {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("Review required")
+                }
             }
             Text(summary)
                 .font(.caption)
-                .foregroundStyle(needsReview ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                .lineLimit(1)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .help(summary)
         }
+        .padding(.vertical, 2)
     }
 
     /// 各 extension（Annotations / VariantRects）から参照されるため internal。

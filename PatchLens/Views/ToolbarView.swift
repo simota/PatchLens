@@ -4,8 +4,6 @@ import UniformTypeIdentifiers
 
 struct ToolbarView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
-    /// マウスオーバー中のツール（ツールチップ表示用）。
-    @State private var hoveredTool: CanvasTool?
     @State private var exportErrorMessage: String?
     @State private var imageImportErrorMessage: String?
     /// R-3: 書き出し前プレビュー（instructions.md + 可読性診断）シートの表示状態。
@@ -19,69 +17,72 @@ struct ToolbarView: View {
     @State private var showVerify = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            toolButton(.select, system: "cursorarrow")
-            toolButton(.rectangle, system: "rectangle")
-            toolButton(.pan, system: "hand.draw")
-            moreToolsMenu
-            // R-4: 次に作成する Relation の kind を作成前に選ぶ。直近選択は updateRelationKind で sticky。
-            relationKindPicker
-            // 1段階目が pending 中はキャンセルボタンを表示する。
-            if viewModel.pendingCorrespondenceReference != nil {
-                Button {
-                    viewModel.cancelCorrespondence()
-                } label: {
-                    Image(systemName: "xmark.circle")
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Button(action: openImages) {
+                    Label("Open Image", systemImage: "photo.badge.plus")
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.orange)
-                .help("Cancel pending correspondence reference point")
-                .accessibilityLabel("Cancel pending correspondence reference point")
-                .accessibilityIdentifier("cancel-correspondence-reference-button")
-            }
-            Spacer()
-            zoomControls
-            if viewModel.project.mode == .beforeAfter {
-                Button(viewModel.isDetectingDiffs ? "Detecting..." : "Detect Diffs") {
-                    detectDiffs()
-                }
-                .disabled(viewModel.isDetectingDiffs || !canDetectDiffs)
+                .accessibilityIdentifier("open-image-button")
 
-                Button("Accept All") {
-                    viewModel.acceptAllDiffGroups()
+                if viewModel.project.mode != .single || viewModel.conformancePassAvailable {
+                    projectActions
                 }
-                .disabled(!hasCandidateDiffs)
-            }
-            // variants モード: パネル追加ボタン。
-            if viewModel.project.mode == .variants {
-                Button("Add Panel") {
-                    addVariantPanel()
+                Spacer(minLength: 8)
+                Button { showPreview = true } label: {
+                    Label("Preview", systemImage: "eye")
                 }
+                .accessibilityLabel("Open Visual Preflight")
+                .accessibilityIdentifier("preview-button")
+                Button(action: exportPackage) {
+                    Label(isExporting ? "Exporting..." : "Export", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isExporting || !viewModel.exportReadiness.canExport)
+                .help(viewModel.exportReadiness.blockingReason ?? "Export PNG, Markdown, and JSON")
+                .accessibilityHint(viewModel.exportReadiness.blockingReason ?? "Exports all included annotations")
+                .accessibilityIdentifier("export-button")
             }
-            Button("Open Image") {
-                openImages()
+            .buttonStyle(.bordered)
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    toolButton(.select, system: "cursorarrow")
+                    toolButton(.rectangle, system: "rectangle")
+                    toolButton(.pan, system: "hand.draw")
+                    moreToolsMenu
+                }
+                Spacer(minLength: 8)
+                ViewThatFits(in: .horizontal) {
+                    zoomControls(showSlider: true)
+                    zoomControls(showSlider: false)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            Button("Preview") {
-                showPreview = true
-            }
-            .accessibilityLabel("Open Visual Preflight")
-            Button(isExporting ? "Exporting..." : "Export") {
-                exportPackage()
-            }
-            .disabled(isExporting || !viewModel.exportReadiness.canExport)
-            .help(viewModel.exportReadiness.blockingReason ?? "Export PNG, Markdown, and JSON")
-            .accessibilityHint(viewModel.exportReadiness.blockingReason ?? "Exports all included annotations")
-            .accessibilityIdentifier("export-button")
-            // Conformance Pass: フラグ ON かつ対応モードのときのみ Verify ボタンを出す
-            //（variants は未対応。docs/spec/16）。
-            if viewModel.conformancePassAvailable {
-                Button("Verify") {
-                    showVerify = true
+
+            if viewModel.canvasState.tool == .relation || viewModel.pendingCorrespondenceReference != nil {
+                HStack(spacing: 8) {
+                    relationKindPicker
+                    if viewModel.pendingCorrespondenceReference != nil {
+                        Label("Draw on the target image to finish the link.", systemImage: "arrow.left.arrow.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button { viewModel.cancelCorrespondence() } label: {
+                            Label("Cancel", systemImage: "xmark.circle")
+                        }
+                        .help("Cancel pending correspondence reference point")
+                        .accessibilityLabel("Cancel pending correspondence reference point")
+                        .accessibilityIdentifier("cancel-correspondence-reference-button")
+                    }
+                    Spacer(minLength: 0)
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
+        .padding(12)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .accessibilityIdentifier("editor-toolbar")
         .sheet(isPresented: $showPreview) {
             // R-3: 現在の viewModel.project を、貼る前に確認できる形でプレビューする。
             ExportPreviewView(isPresented: $showPreview)
@@ -101,6 +102,31 @@ struct ToolbarView: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    /// モード固有の操作は同じ場所から開けるようにし、狭い列でも主要操作を押し出さない。
+    private var projectActions: some View {
+        Menu {
+            if viewModel.project.mode == .beforeAfter {
+                Button(viewModel.isDetectingDiffs ? "Detecting..." : "Detect Diffs", action: detectDiffs)
+                    .disabled(viewModel.isDetectingDiffs || !canDetectDiffs)
+                Button("Accept All") { viewModel.acceptAllDiffGroups() }
+                    .disabled(!hasCandidateDiffs)
+            }
+            if viewModel.project.mode == .variants {
+                Button("Add Panel", action: addVariantPanel)
+            }
+            if viewModel.conformancePassAvailable {
+                Button("Verify") { showVerify = true }
+            }
+        } label: {
+            Label("Actions", systemImage: "ellipsis.circle")
+        }
+        .fixedSize()
+        .labelStyle(.iconOnly)
+        .accessibilityLabel("Comparison and verification actions")
+        .help("Image comparison and verification actions")
+        .accessibilityIdentifier("project-actions-menu")
     }
 
     private var canDetectDiffs: Bool {
@@ -140,10 +166,16 @@ struct ToolbarView: View {
                 menuToolButton(tool)
             }
         } label: {
-            Label("More Tools", systemImage: "ellipsis.circle")
+            Label(secondaryTools.contains(viewModel.canvasState.tool) ? viewModel.canvasState.tool.displayName : "More Tools",
+                  systemImage: secondaryTools.contains(viewModel.canvasState.tool) ? systemImage(for: viewModel.canvasState.tool) : "ellipsis.circle")
+                .lineLimit(1)
+                .frame(maxWidth: 130)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+        .accessibilityLabel("More Tools")
+        .accessibilityValue("Selected tool: \(viewModel.canvasState.tool.displayName)")
+        .help("More annotation tools · Selected: \(viewModel.canvasState.tool.displayName)")
         .accessibilityIdentifier("more-tools-menu")
     }
 
@@ -156,7 +188,7 @@ struct ToolbarView: View {
         let button = Button {
             viewModel.selectTool(tool)
         } label: {
-            Label(tool.displayName, systemImage: systemImage(for: tool))
+            Label(tool.displayName, systemImage: viewModel.canvasState.tool == tool ? "checkmark" : systemImage(for: tool))
         }
         .disabled(!tool.isAvailable(in: viewModel.editorMode))
 
@@ -188,23 +220,28 @@ struct ToolbarView: View {
     /// キャンバスの表示倍率（zoom）を操作する右端のコンパクトなコントロール群。
     /// −/＋ ボタン・スライダー・現在倍率(%)・Fit を 1 行にまとめる。注釈座標には影響しない（表示のみ）。
     @ViewBuilder
-    private var zoomControls: some View {
+    private func zoomControls(showSlider: Bool) -> some View {
         HStack(spacing: 4) {
             Button {
                 viewModel.zoomCanvas(by: 1.0 / CanvasState.zoomStep)
             } label: {
                 Image(systemName: "minus.magnifyingglass")
+                    .frame(width: 28, height: 28)
             }
             .buttonStyle(.borderless)
             .help("Zoom Out (⌘−)")
             .accessibilityLabel("Zoom Out (⌘−)")
             .accessibilityIdentifier("zoom-out-button")
 
-            Slider(value: zoomBinding, in: Double(CanvasState.minZoom)...Double(CanvasState.maxZoom))
-                .controlSize(.small)
-                .frame(width: 90)
-                .help("Zoom level")
-                .accessibilityIdentifier("zoom-slider")
+            if showSlider {
+                Slider(value: zoomBinding, in: Double(CanvasState.minZoom)...Double(CanvasState.maxZoom))
+                    .controlSize(.small)
+                    .frame(width: 80)
+                    .help("Zoom level")
+                    .accessibilityLabel("Canvas zoom")
+                    .accessibilityValue("\(zoomPercent) percent")
+                    .accessibilityIdentifier("zoom-slider")
+            }
 
             // 現在倍率の表示。クリックで等倍/中央へリセット（Fit）。
             Button {
@@ -216,18 +253,22 @@ struct ToolbarView: View {
             }
             .buttonStyle(.borderless)
             .help("Reset to Fit (⌘0)")
+            .accessibilityLabel("Reset canvas to fit")
+            .accessibilityValue("\(zoomPercent) percent")
             .accessibilityIdentifier("zoom-reset-button")
 
             Button {
                 viewModel.zoomCanvas(by: CanvasState.zoomStep)
             } label: {
                 Image(systemName: "plus.magnifyingglass")
+                    .frame(width: 28, height: 28)
             }
             .buttonStyle(.borderless)
             .help("Zoom In (⌘=)")
             .accessibilityLabel("Zoom In (⌘=)")
             .accessibilityIdentifier("zoom-in-button")
         }
+        .fixedSize()
     }
 
     /// Slider 用の Double バインディング。get は現在 zoom、set は clamp 付き setZoom。
@@ -267,7 +308,7 @@ struct ToolbarView: View {
             Image(systemName: system)
                 .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                 // glyph の透明部分でもホバー判定が効くよう、矩形のヒット領域を確保する。
-                .frame(width: 22, height: 22)
+                .frame(width: 26, height: 26)
                 .contentShape(Rectangle())
                 .padding(3)
                 .background(
@@ -286,32 +327,8 @@ struct ToolbarView: View {
         .disabled(!isAvailable)
         .accessibilityLabel(tooltip)
         .accessibilityIdentifier("tool-\(tool.accessibilityIdentifierSuffix)")
-        // ツールチップの実装は1つに絞る（ネイティブ .help() は削除し、下のホバー
-        // オーバーレイのみを使う。表示の即時性があり、表記もここ1箇所からしか出ない）。
-        .onHover { hovering in
-            if hovering { hoveredTool = tool }
-            else if hoveredTool == tool { hoveredTool = nil }
-        }
-        .overlay(alignment: .bottom) {
-            if hoveredTool == tool {
-                Text(tooltip)
-                    .font(.system(size: 11, weight: .medium))
-                    .fixedSize()
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(Color(nsColor: .controlBackgroundColor))
-                            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-                    )
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.secondary.opacity(0.3)))
-                    .offset(y: 30)
-                    .fixedSize()
-                    .allowsHitTesting(false)
-                    .zIndex(100)
-                    .transition(.opacity)
-            }
-        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .help(tooltip)
 
         // UX-1: 単一キー・無修飾ショートカット。macOS の標準挙動では、フォーカスが
         // NSTextField/NSTextView にあるとき、その入力は key equivalent の探索より先に

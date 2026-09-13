@@ -16,9 +16,9 @@ struct CorrespondenceLayerView: View {
     }
 
     /// reference エンドポイント色（オレンジ）。
-    private static let referenceColor = Color(cgColor: BadgeStyle.color(0xF97316))
+    private static let referenceColor = BadgeStyle.color(0xF97316)
     /// target エンドポイント色（紫）。
-    private static let targetColor    = Color(cgColor: BadgeStyle.color(0x8B5CF6))
+    private static let targetColor    = BadgeStyle.color(0x8B5CF6)
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -59,12 +59,13 @@ struct CorrespondenceLayerView: View {
     @ViewBuilder
     private func endpointRect(
         rect: RectValue,
-        color: Color,
+        color backgroundColor: CGColor,
         label: String,
         dashed: Bool,
         isSelected: Bool
     ) -> some View {
         let viewRect = mapper.imageToView(rect)
+        let color = Color(cgColor: backgroundColor)
         let lineWidth: CGFloat = isSelected ? 3 : 2
         let fillOpacity: Double = isSelected ? 0.15 : 0.08
         let strokeStyle: StrokeStyle = dashed
@@ -88,13 +89,17 @@ struct CorrespondenceLayerView: View {
         // 小さな ID チップを対象矩形の外側に配置する。
         Text(label)
             .font(.system(size: 10, weight: .bold, design: .monospaced))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: backgroundColor)))
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .frame(width: badgeSize.width, height: badgeSize.height)
             .background(
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(color.opacity(isSelected ? 1.0 : 0.75))
+                    .fill(color)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .strokeBorder(.white, lineWidth: isSelected ? 2 : 1)
+                    )
             )
             .position(x: badgeRect.midX, y: badgeRect.midY)
     }

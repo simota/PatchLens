@@ -597,7 +597,7 @@ extension SheetRenderer {
         context.restoreGState()
     }
 
-    /// 既存 drawBadge の 0.7× 縮小版（spec/18 §ID バッジ: 小さめ・控えめ）。背景透明度を上げ本文を主役にする。
+    /// 既存 drawBadge の 0.7× 縮小版（spec/18 §ID バッジ: 小さめ・控えめ）。サイズを抑えて本文を主役にし、ID の背景は不透明にして可読性を保つ。
     /// `bounds` はバッジを収めるパネル/カード矩形。beforeAfter の AFTER パネルや variants の
     /// 2 枚目以降ではパネル左端を基準にはみ出し判定しないと、隣のパネルにバッジが描かれてしまう。
     fileprivate func drawHumanReadableSmallBadge(
@@ -638,9 +638,8 @@ extension SheetRenderer {
 
         context.saveGState()
         context.addPath(path)
-        // 背景透明度を上げる（spec/18: 背景の透明度を上げ、本文を主役にする）。
-        context.setFillColor(BadgeStyle.fillColor(for: annotation).copy(alpha: 0.78)
-                             ?? BadgeStyle.fillColor(for: annotation))
+        // 画像の色に左右されず ID を読めるよう、バッジの塗りは不透明にする。
+        context.setFillColor(BadgeStyle.fillColor(for: annotation))
         context.fillPath()
         context.restoreGState()
 
@@ -654,7 +653,7 @@ extension SheetRenderer {
         drawText(id,
                  at: CGPoint(x: badgeRect.minX + (w - textSize.width) / 2,
                              y: badgeRect.minY + (h - textSize.height) / 2),
-                 font: font, hex: 0xFFFFFF)
+                 font: font, hex: BadgeStyle.textHex(on: BadgeStyle.fillColor(for: annotation)))
     }
 
     /// 注釈本文の吹き出し（spec/18 §注釈描画の差分: 細い実線引き出し、最大 2 行折返し、超過は …）。

@@ -1,113 +1,171 @@
 import SwiftUI
 
-/// 著作中にキャンバス右上へ重ねる LLM Readability 診断の HUD（docs/spec/09・F1）。
-/// 書き出し時にしか分からなかった診断を、注釈を編集するたびリアルタイムに見せて手戻りを防ぐ。
-/// 既存の `ReadabilityDiagnostics`（ExportPreview と同一）を再利用し、ロジックは増やさない。
+/// キャンバスのステータスバーから開く LLM Readability 診断。
+/// 詳細を popover に分離し、注釈中の画像やキャンバス座標を押し広げない。
 struct ReadabilityHUDView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     @State private var expanded = false
 
     var body: some View {
-        // 注釈対象（画像）が無いうちは出さない。空キャンバスに「Readable」を出すノイズを避ける。
         if !viewModel.project.images.isEmpty {
             let diagnostics = viewModel.liveDiagnostics
-            VStack(alignment: .trailing, spacing: 6) {
-                pill(diagnostics)
-                if expanded, !diagnostics.isEmpty {
-                    list(diagnostics)
+            Group {
+                if diagnostics.isEmpty {
+                    Label("Readable", systemImage: "checkmark.seal.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.green)
+                        .help("No readability issues in the current project")
+                } else {
+                    Button {
+                        expanded.toggle()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: summaryImage(diagnostics))
+                                .foregroundStyle(summaryColor(diagnostics))
+                            Text("Readability · \(diagnostics.count)")
+                                .font(.caption.weight(.medium).monospacedDigit())
+                            Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().stroke(.quaternary, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Readability diagnostics")
+                    .accessibilityValue(diagnosticSummary(diagnostics))
+                    .accessibilityHint("Show diagnostic details")
+                    .accessibilityIdentifier("readability-diagnostics-button")
+                    .help(diagnosticSummary(diagnostics))
+                    .popover(isPresented: $expanded, arrowEdge: .bottom) {
+                        details(diagnostics)
+                    }
                 }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            // パネル・ピル自身だけがタップを受け、残りはキャンバスへ透過する。
-            .allowsHitTesting(true)
+            .fixedSize()
+            .onChange(of: diagnostics.isEmpty) { _, isEmpty in
+                if isEmpty { expanded = false }
+            }
         }
     }
 
-    // MARK: - Pill（折りたたみ時の常設サマリー）
+    private func details(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Readability Diagnostics")
+                        .font(.headline)
+                    Text(diagnosticSummary(diagnostics))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button { expanded = false } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close readability diagnostics")
+                .help("Close readability diagnostics")
+            }
+            .padding(14)
+            Divider()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(diagnostics.enumerated()), id: \.offset) { _, diagnostic in
+                        if let id = diagnostic.annotationID,
+                           viewModel.project.annotations.contains(where: { $0.id == id }) {
+                            Button {
+                                viewModel.selectedAnnotationID = id
+                                expanded = false
+                            } label: {
+                                row(diagnostic, selectable: true)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Select this annotation on the canvas")
+                        } else {
+                            row(diagnostic, selectable: false)
+                        }
+                    }
+                }
+                .padding(10)
+            }
+            .frame(maxHeight: 320)
+        }
+        .frame(width: 360)
+    }
 
-    @ViewBuilder
-    private func pill(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> some View {
+    private func row(_ diagnostic: ReadabilityDiagnostics.Diagnostic, selectable: Bool) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: diagnosticImage(diagnostic.severity))
+                .foregroundStyle(diagnosticColor(diagnostic.severity))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(diagnostic.message)
+                    .font(.callout)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(diagnostic.severity.rawValue.capitalized) · " +
+                     (diagnostic.annotationID.map { "\($0) · \(diagnostic.code)" } ?? diagnostic.code))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if selectable {
+                Image(systemName: "arrow.up.left")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func diagnosticSummary(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> String {
         let errors = diagnostics.filter { $0.severity == .error }.count
         let warnings = diagnostics.filter { $0.severity == .warning }.count
         let infos = diagnostics.filter { $0.severity == .info }.count
+        var parts: [String] = []
+        if errors > 0 { parts.append("\(errors) \(errors == 1 ? "error" : "errors")") }
+        if warnings > 0 { parts.append("\(warnings) \(warnings == 1 ? "warning" : "warnings")") }
+        if infos > 0 { parts.append("\(infos) \(infos == 1 ? "note" : "notes")") }
+        return parts.joined(separator: ", ")
+    }
 
-        Button {
-            expanded.toggle()
-        } label: {
-            HStack(spacing: 8) {
-                if diagnostics.isEmpty {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                    Text("Readable").font(.callout.weight(.medium))
-                } else {
-                    if errors > 0 { countBadge(errors, system: "exclamationmark.octagon.fill", color: .red) }
-                    if warnings > 0 { countBadge(warnings, system: "exclamationmark.triangle.fill", color: .orange) }
-                    if infos > 0 { countBadge(infos, system: "info.circle", color: .secondary) }
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().stroke(.quaternary, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .help(diagnostics.isEmpty
-              ? "No readability issues — ready to export"
-              : "Readability issues found while authoring. Click to expand.")
-        // 問題ゼロのときは展開状態を畳んでおく（ピルだけ残す）。
-        .onChange(of: diagnostics.isEmpty) { _, isEmpty in
-            if isEmpty { expanded = false }
+    private func summaryImage(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> String {
+        diagnosticImage(highestSeverity(diagnostics))
+    }
+
+    private func summaryColor(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> Color {
+        diagnosticColor(highestSeverity(diagnostics))
+    }
+
+    private func highestSeverity(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> ReadabilityDiagnostics.Severity {
+        if diagnostics.contains(where: { $0.severity == .error }) { return .error }
+        if diagnostics.contains(where: { $0.severity == .warning }) { return .warning }
+        return .info
+    }
+
+    private func diagnosticImage(_ severity: ReadabilityDiagnostics.Severity) -> String {
+        switch severity {
+        case .error: return "exclamationmark.octagon.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .info: return "info.circle"
         }
     }
 
-    private func countBadge(_ count: Int, system: String, color: Color) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: system).foregroundStyle(color)
-            Text("\(count)").font(.callout.weight(.semibold).monospacedDigit())
-        }
-    }
-
-    // MARK: - List（展開時の詳細）
-
-    private func list(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(diagnostics.enumerated()), id: \.offset) { _, diagnostic in
-                    row(diagnostic)
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(width: 320)
-        .frame(maxHeight: 280)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary, lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
-    }
-
-    @ViewBuilder
-    private func row(_ diagnostic: ReadabilityDiagnostics.Diagnostic) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            switch diagnostic.severity {
-            case .error:
-                Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
-            case .warning:
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            case .info:
-                Image(systemName: "info.circle").foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(diagnostic.message)
-                    .font(.caption)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(diagnostic.annotationID.map { "\($0) · \(diagnostic.code)" } ?? diagnostic.code)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+    private func diagnosticColor(_ severity: ReadabilityDiagnostics.Severity) -> Color {
+        switch severity {
+        case .error: return .red
+        case .warning: return .orange
+        case .info: return .secondary
         }
     }
 }

@@ -7,21 +7,22 @@ extension InspectorView {
     @ViewBuilder
     func redactionRows(for redaction: Redaction) -> some View {
         HStack {
-            // マスク色（ほぼ黒）を文字前景に使うとダークモードで判読不能になるため、
-            // キャンバスのバッジと同じ「塗り背景＋白文字」のチップにする。
-            Text(redaction.id)
-                .font(.system(.subheadline, design: .monospaced))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color(cgColor: BadgeStyle.color(0x1E293B)))
-                )
             let r = currentRedaction(for: redaction.id) ?? redaction
-            Text("x=\(Int(r.rect.x)), y=\(Int(r.rect.y))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Button {
+                viewModel.selectedRedactionID = redaction.id
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(redaction.id, systemImage: "eye.slash")
+                        .font(.system(.subheadline, design: .monospaced))
+                    Text("x=\(Int(r.rect.x)), y=\(Int(r.rect.y))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select mask \(redaction.id)")
+            .accessibilityAddTraits(viewModel.selectedRedactionID == redaction.id ? .isSelected : [])
             Spacer()
             Button(role: .destructive) {
                 viewModel.removeRedaction(id: redaction.id)
@@ -32,8 +33,6 @@ extension InspectorView {
             .help("Delete \(redaction.id)")
             .accessibilityLabel("Delete \(redaction.id)")
         }
-        .contentShape(Rectangle())
-        .onTapGesture { viewModel.selectedRedactionID = redaction.id }
         let radius = redactionRadiusBinding(for: redaction)
         Stepper(
             "Blur radius: \(Int(radius.wrappedValue)) px",

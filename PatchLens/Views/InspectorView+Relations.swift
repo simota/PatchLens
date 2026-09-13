@@ -6,14 +6,8 @@ extension InspectorView {
     @ViewBuilder
     func relationRows(for relation: Relation) -> some View {
         HStack {
-            Text(relation.id)
+            Label(relation.id, systemImage: "link")
                 .font(.system(.subheadline, design: .monospaced))
-                .foregroundStyle(Color(cgColor: BadgeStyle.color(0x0EA5E9)))
-            Picker("Kind", selection: relationKindBinding(for: relation)) {
-                ForEach(RelationKind.allCases, id: \.self) { kind in
-                    Text(kind.rawValue).tag(kind)
-                }
-            }
             Spacer()
             Button(role: .destructive) {
                 viewModel.deleteRelation(id: relation.id)
@@ -23,6 +17,11 @@ extension InspectorView {
             .buttonStyle(.borderless)
             .help("Delete \(relation.id)")
             .accessibilityLabel("Delete \(relation.id)")
+        }
+        Picker("Kind", selection: relationKindBinding(for: relation)) {
+            ForEach(RelationKind.allCases, id: \.self) { kind in
+                Text(kind.rawValue).tag(kind)
+            }
         }
         let current = currentRelation(for: relation.id) ?? relation
         if current.kind == .align {
@@ -37,6 +36,7 @@ extension InspectorView {
         Text(current.humanInstruction(labels: viewModel.project.annotationDisplayLabels))
             .font(.caption)
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func relationKindBinding(for relation: Relation) -> Binding<RelationKind> {

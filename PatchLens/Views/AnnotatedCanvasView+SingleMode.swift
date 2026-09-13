@@ -22,7 +22,13 @@ extension AnnotatedCanvasView {
         }()
 
         ZStack(alignment: .topLeading) {
-            Color(nsColor: .windowBackgroundColor)
+            Color(nsColor: .underPageBackgroundColor)
+            if image == nil {
+                CanvasEmptyState(
+                    title: "Start with a screenshot",
+                    message: "Drop an image here or choose Open Image. Then mark an area to describe a change."
+                )
+            }
             ImageLayerView(image: image, mapper: mapper, imageSize: imageSize)
             DiffLayerView(mapper: mapper)
             AnnotationLayerView(mapper: mapper)

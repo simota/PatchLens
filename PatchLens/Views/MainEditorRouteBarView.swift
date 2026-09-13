@@ -26,6 +26,20 @@ struct MainEditorRouteBarView: View {
     }
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            fullRoute
+            compactRoute
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Editor route")
+        .accessibilityIdentifier("editor-route")
+    }
+
+    private var fullRoute: some View {
         HStack(spacing: 6) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                 routeStep(step, number: index + 1)
@@ -39,11 +53,20 @@ struct MainEditorRouteBarView: View {
             Spacer(minLength: 12)
             readinessSummary
         }
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Editor route")
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var compactRoute: some View {
+        HStack(spacing: 8) {
+            if let index = steps.firstIndex(where: { $0.id == currentStepID }) {
+                routeStep(steps[index], number: index + 1)
+                Text("\(index + 1) of \(steps.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            readinessSummary
+        }
     }
 
     private func routeStep(_ step: RouteStep, number: Int) -> some View {
@@ -56,6 +79,7 @@ struct MainEditorRouteBarView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
+        .fixedSize()
         .background(isCurrent ? Color.accentColor.opacity(0.10) : Color.clear, in: Capsule())
         .accessibilityLabel("Step \(number), \(step.label), \(step.isComplete ? "complete" : isCurrent ? "current" : "not complete")")
     }
@@ -64,12 +88,13 @@ struct MainEditorRouteBarView: View {
         let readiness = viewModel.exportReadiness
         return HStack(spacing: 8) {
             Label("\(readiness.includedCount)", systemImage: "checkmark.circle.fill")
-            Label("\(readiness.needsWorkCount)", systemImage: "circle.dashed")
-            Label("\(readiness.excludedCount + readiness.invalidExclusionCount)", systemImage: "minus.circle.fill")
+            Label("\(readiness.needsWorkCount + readiness.invalidExclusionCount)", systemImage: "circle.dashed")
+            Label("\(readiness.excludedCount)", systemImage: "minus.circle.fill")
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
         .help("Included · Needs work · Excluded")
-        .accessibilityLabel("\(readiness.includedCount) included, \(readiness.needsWorkCount) need work, \(readiness.excludedCount + readiness.invalidExclusionCount) excluded")
+        .fixedSize()
+        .accessibilityLabel("\(readiness.includedCount) included, \(readiness.needsWorkCount + readiness.invalidExclusionCount) need work, \(readiness.excludedCount) excluded")
     }
 }

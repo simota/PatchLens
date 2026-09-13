@@ -15,6 +15,12 @@ struct AssetSidebarView: View {
             if viewModel.editorMode == .variants {
                 // variants モード: variantAssets を panels として表示する。
                 Section {
+                    if viewModel.variantAssets.isEmpty {
+                        Text("Add screenshots for each version, then select a panel to annotate it.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(viewModel.variantAssets) { asset in
                         variantPanelRow(asset)
                             .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
@@ -24,7 +30,9 @@ struct AssetSidebarView: View {
                         addVariantPanel()
                     } label: {
                         Label("Add panel", systemImage: "plus.square.on.square")
-                            .font(.system(size: 11))
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 4)
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(Color.accentColor)
@@ -53,9 +61,11 @@ struct AssetSidebarView: View {
                 }
             }
         }
+        .listStyle(.sidebar)
         .frame(minWidth: 200)
+        .accessibilityIdentifier("asset-sidebar")
         .alert(
-            "Drop Image Failed",
+            "Image Import Failed",
             isPresented: Binding(
                 get: { dropErrorMessage != nil },
                 set: { if !$0 { dropErrorMessage = nil } }
@@ -74,18 +84,27 @@ struct AssetSidebarView: View {
         let key = asset.variant?.key ?? asset.id
         let label = asset.variant?.label ?? key
         let isActive = viewModel.activeVariantKey == key
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(label.uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(isActive ? Color.accentColor : Color(cgColor: BadgeStyle.color(0x64748B)))
-                    )
-                Spacer()
+                Button {
+                    viewModel.activeVariantKey = key
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isActive ? "checkmark.circle.fill" : "square.on.square")
+                            .foregroundStyle(isActive ? Color.accentColor : .secondary)
+                        Text(label)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select \(label) panel")
+                .accessibilityAddTraits(isActive ? .isSelected : [])
+                .accessibilityIdentifier("variant-panel-\(key)")
+                .help(label)
                 if viewModel.image(forVariantKey: key) != nil {
                     Button {
                         replaceVariantPanel(key: key)
@@ -106,17 +125,24 @@ struct AssetSidebarView: View {
                 .accessibilityLabel("Delete \(label) panel and its annotations")
             }
             if let cgImage = viewModel.image(forVariantKey: key) {
-                Image(decorative: cgImage, scale: 1, orientation: .up)
-                    .resizable()
-                    .interpolation(.medium)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .frame(maxHeight: 120)
-                    .background(Color(nsColor: .controlBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.25)))
+                Button {
+                    viewModel.activeVariantKey = key
+                } label: {
+                    Image(decorative: cgImage, scale: 1, orientation: .up)
+                        .resizable()
+                        .interpolation(.medium)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .frame(maxHeight: 120)
+                        .background(Color(nsColor: .controlBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(isActive ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: isActive ? 2 : 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select \(label) image, \(asset.width) by \(asset.height) pixels")
+                .accessibilityAddTraits(isActive ? .isSelected : [])
                 Text("\(asset.width) × \(asset.height) px")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             } else {
                 Button {
@@ -128,17 +154,26 @@ struct AssetSidebarView: View {
                         .frame(height: 60)
                         .overlay(
                             Label("Add image", systemImage: "plus.circle")
-                                .font(.system(size: 11))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add image to \(label) panel")
             }
         }
         .padding(.vertical, 2)
-        .contentShape(Rectangle())
-        .onTapGesture { viewModel.activeVariantKey = key }
         .contextMenu {
+            Button {
+                viewModel.activeVariantKey = key
+            } label: {
+                Label("Select \(label) Panel", systemImage: "checkmark.circle")
+            }
+            Button {
+                replaceVariantPanel(key: key)
+            } label: {
+                Label("Replace Image", systemImage: "arrow.triangle.2.circlepath")
+            }
             Button(role: .destructive) {
                 viewModel.deleteVariant(key: key)
             } label: {
@@ -236,7 +271,7 @@ struct AssetSidebarView: View {
             HStack(spacing: 6) {
                 Text(label(for: role))
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: color(for: role))))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Color(cgColor: color(for: role))))
@@ -265,7 +300,7 @@ struct AssetSidebarView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.25)))
 
                 Text("\(asset.width) × \(asset.height) px")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             } else {
                 Button {
@@ -274,17 +309,20 @@ struct AssetSidebarView: View {
                     RoundedRectangle(cornerRadius: 6)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                         .foregroundStyle(.secondary.opacity(0.5))
-                        .frame(height: 84)
+                        .frame(height: 100)
                         .overlay(
                             VStack(spacing: 4) {
                                 Image(systemName: "plus.circle")
                                 Text("Add \(label(for: role).capitalized) image")
-                                    .font(.system(size: 11))
+                                    .font(.caption.weight(.medium))
+                                Text("Choose a file or drop it here")
+                                    .font(.caption)
                             }
                             .foregroundStyle(.secondary)
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add \(label(for: role).lowercased()) image")
             }
         }
         .padding(.vertical, 2)

@@ -10,9 +10,12 @@ extension AnnotatedCanvasView {
         if assets.isEmpty {
             // パネル未設定: ドロップ誘導プレースホルダを表示する。
             ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                Label("Drop images here to add variant panels", systemImage: "square.on.square.dashed")
-                    .foregroundStyle(.secondary)
+                Color(nsColor: .underPageBackgroundColor)
+                CanvasEmptyState(
+                    title: "Compare your variants",
+                    message: "Drop images here or choose Add Panel. Each panel keeps its own annotations and coordinates.",
+                    systemImage: "square.on.square.dashed"
+                )
             }
             .contentShape(Rectangle())
             .focusable()
@@ -23,14 +26,21 @@ extension AnnotatedCanvasView {
             let count = max(1, assets.count)
             let gutter: CGFloat = 1
             // パネル数に応じて幅を均等分割する。パネルが多い場合は横スクロール可能にする。
-            let panelWidth = max(160, (proxy.size.width - gutter * CGFloat(count - 1)) / CGFloat(count))
-            let panelSize = CGSize(width: panelWidth, height: proxy.size.height)
+            let panelWidth = max(220, (proxy.size.width - gutter * CGFloat(count - 1)) / CGFloat(count))
+            let panelSize = CGSize(width: panelWidth, height: max(1, proxy.size.height - CanvasPanelHeader.height))
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: gutter) {
                     ForEach(assets) { asset in
                         if let key = asset.variant?.key {
-                            variantPanel(asset: asset, variantKey: key, containerSize: panelSize)
+                            VStack(spacing: 0) {
+                                variantPanelHeader(
+                                    label: asset.variant?.label ?? key,
+                                    isActive: viewModel.activeVariantKey == key
+                                )
+                                variantPanel(asset: asset, variantKey: key, containerSize: panelSize)
+                            }
+                            .frame(width: panelWidth)
                         }
                     }
                 }
@@ -60,7 +70,13 @@ extension AnnotatedCanvasView {
         let variantRef = ImageRef(kind: .variant, value: variantKey)
 
         ZStack(alignment: .topLeading) {
-            Color(nsColor: .windowBackgroundColor)
+            Color(nsColor: .underPageBackgroundColor)
+            if cgImage == nil {
+                CanvasEmptyState(
+                    title: "Add a panel image",
+                    message: "Choose Add image in the matching panel in Images."
+                )
+            }
             ImageLayerView(image: cgImage, mapper: mapper, imageSize: imageSize)
             AnnotationLayerView(mapper: mapper, rectRole: rectRole)
             // ZoomInset マーカー: この variant の cropRect のみ描く（座標系はパネルごとに独立）。
@@ -74,8 +90,6 @@ extension AnnotatedCanvasView {
             if isActive, let start = dragStart, let current = dragCurrent, dragTargetID == nil {
                 DragPreviewLayer(tool: viewModel.canvasState.tool, start: start, current: current)
             }
-            // パネルヘッダ（variant ラベルで色ではなく文字で区別: docs/spec/16）。
-            variantPanelHeader(label: asset.variant?.label ?? variantKey, isActive: isActive)
             // アクティブパネルの強調枠。
             if isActive {
                 Rectangle()
@@ -93,26 +107,9 @@ extension AnnotatedCanvasView {
         .highPriorityGesture(variantPanelGesture(variantKey: variantKey, mapper: mapper, hasImage: cgImage != nil))
     }
 
-    /// パネルの上端に variant ラベルを表示する（色でなく文字で区別: docs/spec/16）。
-    @ViewBuilder
+    /// パネル名と Active の文字を併記し、色に依存せず操作対象を識別する。
     private func variantPanelHeader(label: String, isActive: Bool) -> some View {
-        VStack {
-            HStack {
-                Text(label.uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(isActive ? Color.accentColor : Color(cgColor: BadgeStyle.color(0x64748B)))
-                    )
-                    .padding(6)
-                Spacer()
-            }
-            Spacer()
-        }
-        .allowsHitTesting(false)
+        CanvasPanelHeader(title: label, systemImage: "square.on.square", isActive: isActive)
     }
 
     /// variants パネルのジェスチャ。

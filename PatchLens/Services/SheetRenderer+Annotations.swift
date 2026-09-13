@@ -278,6 +278,6 @@ extension SheetRenderer {
         drawText(id,
                  at: CGPoint(x: badgeRect.minX + (w - textSize.width) / 2,
                              y: badgeRect.minY + (h - textSize.height) / 2),
-                 font: font, hex: 0xFFFFFF)
+                 font: font, hex: BadgeStyle.textHex(on: BadgeStyle.fillColor(for: annotation)))
     }
 }
