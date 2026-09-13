@@ -243,6 +243,74 @@ final class ConformanceGuardrailTests: XCTestCase {
 
     // MARK: - 2b. Scale guardrail: in-cap scale is now gradable (§1.5), never false .violated
 
+    func testInvalidRegistrationValues_AreUnclearWithoutIntegerConversionTraps() async throws {
+        let image = makeImage(width: 32, height: 32) { _, _ in self.blue }
+        let ann = annotation(id: "A1", rect: (0, 0, 32, 32), doNotChange: false)
+        let invalidAlignments = [
+            aligned(confidence: 1, scale: 0),
+            aligned(confidence: 1, scale: .nan),
+            aligned(confidence: 1, scale: .infinity),
+            aligned(confidence: 1, scale: Double.leastNonzeroMagnitude),
+            aligned(confidence: 1, offsetX: .nan),
+            aligned(confidence: 1, offsetY: .infinity),
+            aligned(confidence: 1, offsetX: CGFloat.greatestFiniteMagnitude),
+            aligned(confidence: 1, offsetY: -CGFloat.greatestFiniteMagnitude, scale: 2)
+        ]
+
+        for alignment in invalidAlignments {
+            let verdicts = try await ConformanceEngine().grade(
+                annotations: [ann], baseline: image, verify: image, alignment: alignment
+            )
+            XCTAssertEqual(verdicts.first?.verdict, .unclear, "invalid alignment: \(alignment)")
+            XCTAssertEqual(verdicts.first?.changedPixelRatio, 0)
+        }
+    }
+
+    func testInvalidRegionValues_AreUnclearWithoutIntegerConversionTraps() async throws {
+        let image = makeImage(width: 32, height: 32) { _, _ in self.blue }
+        let invalidRects = [
+            RectValue(x: .nan, y: 0, width: 32, height: 32),
+            RectValue(x: 0, y: .infinity, width: 32, height: 32),
+            RectValue(x: CGFloat.greatestFiniteMagnitude, y: 0, width: 32, height: 32),
+            RectValue(x: -CGFloat.greatestFiniteMagnitude, y: 0, width: 32, height: 32),
+            RectValue(x: 0, y: 0, width: .infinity, height: 32),
+            RectValue(x: 1, y: 0, width: -1, height: 32)
+        ]
+
+        for rect in invalidRects {
+            var ann = annotation(id: "A1", rect: (0, 0, 32, 32), doNotChange: false)
+            ann.targetRect = rect
+            let verdicts = try await ConformanceEngine().grade(
+                annotations: [ann], baseline: image, verify: image, alignment: aligned(confidence: 1)
+            )
+            XCTAssertEqual(verdicts.first?.verdict, .unclear, "invalid rect: \(rect)")
+        }
+    }
+
+    func testRegionMostlyOutsideBaseline_IsUnclearEvenWhenVisibleSliverMatches() async throws {
+        let image = makeImage(width: 32, height: 32) { _, _ in self.blue }
+        let change = annotation(id: "A1", rect: (30, 0, 100, 32), doNotChange: false)
+        let constraint = annotation(id: "A2", rect: (-98, 0, 100, 32), doNotChange: true)
+        let verdicts = try await ConformanceEngine().grade(
+            annotations: [change, constraint], baseline: image, verify: image,
+            alignment: aligned(confidence: 1)
+        )
+        XCTAssertEqual(verdicts.map(\.verdict), [.unclear, .unclear])
+    }
+
+    func testOverlapFractionIncludesClippingAtBothImageBoundaries() async throws {
+        let image = makeImage(width: 64, height: 64) { _, _ in self.blue }
+        let change = annotation(id: "A1", rect: (-40, 0, 100, 32), doNotChange: false)
+        for scale in [1.0, 2.0] {
+            let verdicts = try await ConformanceEngine().grade(
+                annotations: [change], baseline: image, verify: image,
+                alignment: aligned(confidence: 1, offsetX: 20, scale: scale)
+            )
+            XCTAssertEqual(verdicts.first?.verdict, .unclear,
+                           "combined clipping leaves less than half of the requested region at scale \(scale)")
+        }
+    }
+
     /// §1.5 scale-aware resampling 後の契約。推定器が高 confidence で cap 内 scale（1.05）を返すと、
     /// エンジンは verify クロップを baseline 寸法へ resample して採点する。同一内容 fixture では
     /// doNotChange 領域は `.satisfied`（旧契約の無条件 `.unclear` ではない）。

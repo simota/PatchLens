@@ -27,6 +27,18 @@ enum ConformancePassRunner {
         try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
     }
 
+    /// 非同期採点の開始後に入力や手動判定が変わっていないか。
+    /// 同じドキュメント内の画像差し替え・注釈編集も、旧座標系の判定を無効にする。
+    static func canApplyResult(from snapshot: ProjectDocument, to current: ProjectDocument) -> Bool {
+        guard snapshot.mode == current.mode,
+              let role = baselineRole(for: snapshot.mode) else { return false }
+        return snapshot.images.first(where: { $0.role == role }) == current.images.first(where: { $0.role == role })
+            && snapshot.verifyImageRef == current.verifyImageRef
+            && snapshot.annotations == current.annotations
+            && snapshot.verdicts == current.verdicts
+            && snapshot.round == current.round
+    }
+
     /// 確定済み注釈（`status == .confirmed`）だけを対象に `ConformanceEngine` で採点する
     /// （docs/spec/15「採点対象」）。GUI / CLI 共通の採点コア。
     static func grade(
@@ -37,7 +49,7 @@ enum ConformancePassRunner {
     ) async throws -> [ConformanceVerdict] {
         let graded = project.annotations.filter { $0.status == .confirmed }
         return try await ConformanceEngine().grade(
-            annotations: graded, baseline: baseline, verify: verify, alignment: alignment
+            annotations: graded, baseline: baseline, verify: verify, alignment: alignment, mode: project.mode
         )
     }
 

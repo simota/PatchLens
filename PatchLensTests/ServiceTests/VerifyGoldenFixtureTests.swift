@@ -117,8 +117,8 @@ final class VerifyGoldenFixtureTests: XCTestCase {
             case .singleAllSatisfied: return .pass
             case .singleOneViolated: return .violated
             case .singleUnclearLowConfidence: return .inconclusive
-            case .beforeAfterMixed: return .pass
-            case .beforeAfterRemoveAnnotation: return .violated
+            case .beforeAfterMixed: return .violated
+            case .beforeAfterRemoveAnnotation: return .pass
             }
         }
     }
@@ -254,7 +254,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         return BuiltFixture(project: project, screenshot: screenshot)
     }
 
-    // MARK: - Fixture 4: beforeAfter mode, mixed annotation kinds, all satisfied → exit 0
+    // MARK: - Fixture 4: beforeAfter mode, two target mismatches and one satisfied constraint → exit 1
 
     private func buildBeforeAfterMixed(scratch: URL) throws -> BuiltFixture {
         let afterImage = renderImage(width: Self.canvasWidth, height: Self.canvasHeight, blocks: Self.landmarks)
@@ -272,7 +272,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         let a1 = Annotation(
             id: "A1", type: .style, mode: .beforeAfter,
             targetRect: nil, beforeRect: Self.rect(Self.slotA), afterRect: Self.rect(Self.slotA), callout: nil,
-            instruction: "Recolor the primary call-to-action block to brand blue.",
+            instruction: "Match the primary call-to-action block to the after image.",
             before: nil, after: nil, priority: .high, classification: "changed",
             doNotChange: false, tags: ["style"], status: .confirmed)
         let a2 = Annotation(
@@ -285,7 +285,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         let a3 = Annotation(
             id: "A3", type: .add, mode: .beforeAfter,
             targetRect: nil, beforeRect: nil, afterRect: Self.rect(Self.slotC), callout: nil,
-            instruction: "Add the new quick-actions card that appears in the after image.",
+            instruction: "Match the quick-actions region to the after image.",
             before: nil, after: nil, priority: .medium, classification: "added",
             doNotChange: false, tags: ["add", "card"], status: .confirmed)
 
@@ -294,7 +294,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         project.images = [before, after]
         project.annotations = [a1, a2, a3]
 
-        // slotA / slotC は baseline(after) から変更、slotB は不変のまま。
+        // slotA / slotC は期待 after と不一致（violated）、slotB は一致（satisfied）。
         let screenshot = renderImage(
             width: Self.canvasWidth, height: Self.canvasHeight,
             blocks: Self.landmarks + [
@@ -305,15 +305,17 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         return BuiltFixture(project: project, screenshot: screenshot)
     }
 
-    // MARK: - Fixture 5: beforeAfter mode, canonical remove annotation (beforeRect only) → exit 1
+    // MARK: - Fixture 5: beforeAfter mode, canonical remove annotation (beforeRect only) → exit 0
 
     /// `type=remove` の正準形（`afterRect`/`targetRect` が nil, `beforeRect` のみ）。
     /// `ConformanceEngine.region(for:)` の beforeRect フォールバックを経由する。screenshot は
-    /// baseline(after) と同一のまま（＝要素が実際には除去されていない）にして、change 系注釈が
-    /// 未変更のとき正しく violated になることを固定する（HeadlessVerifyCLITests の対になる回帰）。
+    /// baseline(after) と一致（＝要素が除去された期待状態）させ、satisfied を固定する。
     private func buildBeforeAfterRemoveAnnotation(scratch: URL) throws -> BuiltFixture {
         let afterImage = renderImage(width: Self.canvasWidth, height: Self.canvasHeight, blocks: Self.landmarks)
-        let beforeImage = renderImage(width: Self.canvasWidth, height: Self.canvasHeight, blocks: Self.landmarks)
+        let beforeImage = renderImage(
+            width: Self.canvasWidth, height: Self.canvasHeight,
+            blocks: Self.landmarks + [(rect: Self.slotA, color: Self.brandBlue)]
+        )
         let afterURL = scratch.appendingPathComponent("after.png")
         let beforeURL = scratch.appendingPathComponent("before.png")
         try writePNG(afterImage, to: afterURL)
@@ -336,7 +338,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
         project.images = [before, after]
         project.annotations = [a1]
 
-        // screenshot は baseline(after) と同一 = slotA の内容は変わっていない = 除去が未実施 = violated。
+        // screenshot は期待 after と同一。除去後の空いた領域が一致するため satisfied。
         let screenshot = renderImage(width: Self.canvasWidth, height: Self.canvasHeight, blocks: Self.landmarks)
         return BuiltFixture(project: project, screenshot: screenshot)
     }

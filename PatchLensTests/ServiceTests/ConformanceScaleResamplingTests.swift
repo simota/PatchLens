@@ -116,6 +116,30 @@ final class ConformanceScaleResamplingTests: XCTestCase {
 
     // MARK: - DIAGNOSTIC — isolate content-misalignment vs resample-aliasing under scale
 
+    func testSubPercentScaleDifference_DoesNotAccumulateFalseViolationsAtImageEdge() async throws {
+        let paint: (Int, Int) -> (UInt8, UInt8, UInt8) = { x, _ in
+            (x / 16) % 2 == 0 ? self.white : self.black
+        }
+        let baseline = makeImage(logicalWidth: 1600, logicalHeight: 400, scale: 1, paint: paint)
+        let verify = makeFaithfulVerify(
+            baselineLogicalWidth: 1600, baselineLogicalHeight: 400,
+            scale: 1.005, offsetX: 0, offsetY: 0, baselinePaint: paint
+        )
+        let constraint = annotation(id: "A1", rect: (1000, 100, 500, 200), doNotChange: true)
+        let corrected = try await ConformanceEngine().grade(
+            annotations: [constraint], baseline: baseline, verify: verify,
+            alignment: aligned(confidence: 1, scale: 1.005)
+        )
+        let uncorrected = try await ConformanceEngine().grade(
+            annotations: [constraint], baseline: baseline, verify: verify,
+            alignment: aligned(confidence: 1, scale: 1)
+        )
+        XCTAssertNotEqual(corrected.first?.verdict, .violated,
+                          "a sub-percent density difference must still be registered")
+        XCTAssertEqual(uncorrected.first?.verdict, .violated,
+                       "the fixture must expose the accumulated drift when scale is ignored")
+    }
+
     /// 診断: 一様色（全面 blue）の faithful 2× upscale。内容に空間構造がないので、
     /// たとえ crop 原点/範囲が scale 補正されず content がずれても、どこを切っても blue=一致。
     /// これが .satisfied なら「resample 自体は偽差分を作らない」。

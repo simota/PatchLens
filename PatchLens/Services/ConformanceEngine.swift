@@ -16,9 +16,9 @@ struct ConformanceEngine {
     /// 判定の比率しきい値。`DiffEngine`/`DiffOptions` の colorThreshold を流用して
     /// changedPixelRatio を出し、その比率を以下の帯で解釈する。
     struct Thresholds {
-        /// これ以下は「変化なし」とみなす（doNotChange の満足／change の違反側）。
+        /// これ以下は「baseline との差分なし」とみなす。
         var lowerRatio: Double = 0.02
-        /// これ以上は「変化あり」とみなす（change の満足／doNotChange の違反側）。
+        /// これ以上は「baseline との差分あり」とみなす。
         var upperRatio: Double = 0.10
         static let `default` = Thresholds()
     }
@@ -41,18 +41,21 @@ struct ConformanceEngine {
 
     /// 全注釈を採点する。`change` 注釈と `doNotChange` 注釈の両方を対象にする。
     /// rect を持たない注釈はスキップする（採点できない）。
+    /// `mode` は baseline を解決したプロジェクトのモード。単独利用では注釈のモードに従う。
     func grade(
         annotations: [Annotation],
         baseline: CGImage,
         verify: CGImage,
-        alignment: AlignmentResult
+        alignment: AlignmentResult,
+        mode: ProjectMode? = nil
     ) async throws -> [ConformanceVerdict] {
         var verdicts: [ConformanceVerdict] = []
         for annotation in annotations {
             guard let region = region(for: annotation) else { continue }
             let verdict = try await gradeOne(
                 annotation: annotation, region: region,
-                baseline: baseline, verify: verify, alignment: alignment
+                baseline: baseline, verify: verify, alignment: alignment,
+                mode: mode ?? annotation.mode
             )
             verdicts.append(verdict)
         }
@@ -66,7 +69,8 @@ struct ConformanceEngine {
         region: RectValue,
         baseline: CGImage,
         verify: CGImage,
-        alignment: AlignmentResult
+        alignment: AlignmentResult,
+        mode: ProjectMode
     ) async throws -> ConformanceVerdict {
         // ratios が nil = 領域を採点できない（重なり不足・切り出し不能）。
         // この場合は変化量を観測できていないので、決して violated を出してはならない。
@@ -75,7 +79,9 @@ struct ConformanceEngine {
         )
 
         let verdict = decideVerdict(
-            doNotChange: annotation.doNotChange,
+            // beforeAfter の baseline は期待 after。そこからの差分は未達成を示す。
+            // single の baseline は修正前 source なので、change 注釈では変化を要求する。
+            expectsBaselineMatch: mode == .beforeAfter || annotation.doNotChange,
             ratios: ratios,
             confidence: alignment.confidence,
             scale: alignment.scale
@@ -98,12 +104,6 @@ struct ConformanceEngine {
     /// この非対称により、どちら向きの偽 `.violated` も出さない（never-false-violated）。
     typealias ChangeRatios = (raw: Double, filtered: Double)
 
-    /// resample するか等寸 fast-path を使うかの分岐に使う scale 近傍幅。
-    /// scale がこの範囲内（±0.01 of 1.0）なら従来の等寸クロップ採点を使い、
-    /// 同一倍率入力の挙動をバイト単位で不変に保つ（resample を一切挟まない）。
-    /// **verdict のゲートには使わない**（§1.5: ゲートは maxScaleRatio キャップ）。
-    private static let scaleEpsilon: Double = 0.01
-
     /// スケール差の上限キャップ（§1.5）。`1/maxScaleRatio < s < maxScaleRatio` の外は
     /// 補間が信頼できないため採点を放棄して `.unclear` に倒す。標準 Retina（s=2.0）は内側。
     static let maxScaleRatio: Double = 2.5
@@ -111,7 +111,7 @@ struct ConformanceEngine {
     /// verdict 規則 + ガードレール。
     /// confidence 不足・スケール差キャップ超過・曖昧帯・採点不能（ratios==nil）では必ず `.unclear`
     /// （偽陽性 `.violated` を出さない）。
-    private func decideVerdict(doNotChange: Bool, ratios: ChangeRatios?, confidence: Double, scale: Double) -> Verdict {
+    private func decideVerdict(expectsBaselineMatch: Bool, ratios: ChangeRatios?, confidence: Double, scale: Double) -> Verdict {
         // ガードレール 1: アライメント信頼度不足は無条件に unclear。FIRST のまま。
         guard confidence >= AlignmentEstimator.minimumConfidence else { return .unclear }
 
@@ -142,8 +142,8 @@ struct ConformanceEngine {
             return .unclear
         }
 
-        if doNotChange {
-            // doNotChange: 変化なし=満足、変化あり=違反。
+        if expectsBaselineMatch {
+            // 期待 after との一致、または single の doNotChange: 差分なし=満足。
             return changed ? .violated : .satisfied
         } else {
             // change: 変化あり=満足、変化なし=違反。
@@ -163,15 +163,30 @@ struct ConformanceEngine {
         verify: CGImage,
         alignment: AlignmentResult
     ) async throws -> ChangeRatios? {
-        // baseline 側のクロップ矩形（画像境界にクランプ）。
-        let baseRect = integerRect(region, within: baseline)
-        guard baseRect.width > 0, baseRect.height > 0 else { return nil }
+        // 不正な登録値は、後段の verdict ガードより前に除外する。NaN / infinity や
+        // 極端な scale・offset を Int に変換すると、unclear を返す前にプロセスが停止する。
+        let scale = alignment.scale
+        let offsetX = Double(alignment.offset.x)
+        let offsetY = Double(alignment.offset.y)
+        guard scale.isFinite,
+              (1.0 / Self.maxScaleRatio) < scale, scale < Self.maxScaleRatio,
+              offsetX.isFinite, offsetY.isFinite,
+              offsetX >= -Double(verify.width) / scale,
+              offsetX <= Double(baseline.width),
+              offsetY >= -Double(verify.height) / scale,
+              offsetY <= Double(baseline.height) else { return nil }
 
-        // s≈1.0（許容 ±scaleEpsilon の内側）は従来の等寸 fast path に倒す
-        // （同一倍率入力の挙動をバイト単位で不変に保つため）。resample を一切挟まない。
-        if abs(alignment.scale - 1.0) <= Self.scaleEpsilon {
+        // baseline 側のクロップ矩形（画像境界にクランプ）。
+        guard let baseRect = integerRect(region, within: baseline) else { return nil }
+        // 重なり率の分母は画像外を含む元の要求領域。残った細片だけで判定しない。
+        let requestedArea = max(Double(baseRect.width * baseRect.height), Double(region.width) * Double(region.height))
+
+        // 等倍率だけは resample を省略する。1% 未満の差でも画像端では数十 px の
+        // ずれになり得るため、非単位 scale を一律の epsilon で無視してはならない。
+        if alignment.scale == 1.0 {
             return try await sameScaleChangedPixelRatio(
-                baseRect: baseRect, baseline: baseline, verify: verify, alignment: alignment
+                baseRect: baseRect, requestedArea: requestedArea,
+                baseline: baseline, verify: verify, alignment: alignment
             )
         }
 
@@ -183,19 +198,19 @@ struct ConformanceEngine {
         // に一般化される（§15 step1 の同倍率規約 baseline(p)↔verify(p−offset) を scale で拡張）。
         // よって baseline 領域 w を verify 側へ写すと領域は scale·w（verify ピクセル）になる。
         return try await scaledChangedPixelRatio(
-            baseRect: baseRect, baseline: baseline, verify: verify, alignment: alignment
+            baseRect: baseRect, requestedArea: requestedArea,
+            baseline: baseline, verify: verify, alignment: alignment
         )
     }
 
-    /// 等寸（s≈1.0）採点。歴史的挙動をバイト単位で保つ fast path（resample なし）。
+    /// 等寸（s=1.0）採点。歴史的挙動をバイト単位で保つ fast path（resample なし）。
     private func sameScaleChangedPixelRatio(
         baseRect: (minX: Int, minY: Int, width: Int, height: Int),
+        requestedArea: Double,
         baseline: CGImage,
         verify: CGImage,
         alignment: AlignmentResult
     ) async throws -> ChangeRatios? {
-        let requestedArea = baseRect.width * baseRect.height
-
         // verify 側は registration 規約 baseline(p) ≡ verify(p − offset) に従い、
         // 同じ baseline 矩形を −offset だけずらした位置から、baseRect と同寸で切り出す。
         let verifyOriginX = baseRect.minX - Int(alignment.offset.x.rounded())
@@ -215,7 +230,7 @@ struct ConformanceEngine {
         // （offset が領域を大きく押し出した残りの細片で「未変化」と誤判定しないため。）
         let overlapArea = Int(baseCropRect.width) * Int(baseCropRect.height)
         guard requestedArea > 0,
-              Double(overlapArea) / Double(requestedArea) >= Self.minimumOverlapFraction else {
+              Double(overlapArea) / requestedArea >= Self.minimumOverlapFraction else {
             return nil
         }
 
@@ -244,6 +259,7 @@ struct ConformanceEngine {
     /// 残余不確実性（要求 verify 領域が画像外・overlap 不足・resample 失敗・面積 0）はすべて nil（→ .unclear）。
     private func scaledChangedPixelRatio(
         baseRect: (minX: Int, minY: Int, width: Int, height: Int),
+        requestedArea: Double,
         baseline: CGImage,
         verify: CGImage,
         alignment: AlignmentResult
@@ -251,8 +267,7 @@ struct ConformanceEngine {
         let scale = alignment.scale
         let offX = Double(alignment.offset.x)
         let offY = Double(alignment.offset.y)
-        let requestedBaseArea = baseRect.width * baseRect.height
-        guard requestedBaseArea > 0 else { return nil }
+        guard requestedArea > 0 else { return nil }
 
         // 1. baseline crop を確定（baseRect は既に baseline 境界へクランプ済みの整数矩形）。
         //    必要 verify 領域 = [scale·(bMinX − offX), scale·(bMaxX − offX)] × (y も同様) が
@@ -278,7 +293,7 @@ struct ConformanceEngine {
         guard bW > 0, bH > 0 else { return nil }
 
         // overlap（baseline 空間）が要求領域の一定割合を満たすこと。下回れば採点不能 → nil。
-        guard Double(bW * bH) / Double(requestedBaseArea) >= Self.minimumOverlapFraction else {
+        guard Double(bW * bH) / requestedArea >= Self.minimumOverlapFraction else {
             return nil
         }
 
@@ -351,12 +366,20 @@ struct ConformanceEngine {
     }
 
     /// RectValue を整数 CGRect 化し、画像境界にクランプする。
-    private func integerRect(_ rect: RectValue, within image: CGImage) -> (minX: Int, minY: Int, width: Int, height: Int) {
-        let minX = max(0, Int(rect.x.rounded(.down)))
-        let minY = max(0, Int(rect.y.rounded(.down)))
-        let maxX = min(image.width, Int((rect.x + rect.width).rounded(.up)))
-        let maxY = min(image.height, Int((rect.y + rect.height).rounded(.up)))
-        return (minX, minY, max(0, maxX - minX), max(0, maxY - minY))
+    private func integerRect(_ rect: RectValue, within image: CGImage) -> (minX: Int, minY: Int, width: Int, height: Int)? {
+        guard rect.x.isFinite, rect.y.isFinite,
+              rect.width.isFinite, rect.height.isFinite,
+              rect.width > 0, rect.height > 0,
+              (rect.x + rect.width).isFinite,
+              (rect.y + rect.height).isFinite else { return nil }
+
+        // Int 化の前に画像境界へ制限する。有限の JSON 数値でも Int.max を超え得る。
+        let minX = Int(min(CGFloat(image.width), max(0, rect.x.rounded(.down))))
+        let minY = Int(min(CGFloat(image.height), max(0, rect.y.rounded(.down))))
+        let maxX = Int(min(CGFloat(image.width), max(0, (rect.x + rect.width).rounded(.up))))
+        let maxY = Int(min(CGFloat(image.height), max(0, (rect.y + rect.height).rounded(.up))))
+        guard maxX > minX, maxY > minY else { return nil }
+        return (minX, minY, maxX - minX, maxY - minY)
     }
 
     /// baseRect と verifyRect を verify 画像の境界に対して共通の重なりへ揃える。

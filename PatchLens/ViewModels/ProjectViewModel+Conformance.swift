@@ -12,7 +12,7 @@ extension ProjectViewModel {
     /// 誤った採点結果を書き込んでしまう）。UI 表示と実行の両方をこれでゲートする。
     var conformancePassAvailable: Bool { featureFlags.conformancePass && project.mode != .variants }
 
-    /// 採点の baseline 画像（修正後の期待像）。single=source、beforeAfter=after。
+    /// 採点の baseline 画像。single=修正前 source、beforeAfter=期待 after。
     /// ロール選択は CLI と共有（`ConformancePassRunner.baselineRole`）。
     private var conformanceBaselineImage: CGImage? {
         guard let role = ConformancePassRunner.baselineRole(for: project.mode) else { return nil }
@@ -23,18 +23,16 @@ extension ProjectViewModel {
     /// フラグ OFF のときは何もしない（既存挙動を変えない）。
     func importVerifyImage(at url: URL) async throws {
         guard conformancePassAvailable else { return }
-        // 検証画像の取り込みも Undo 対象外。
-        try await withImageImportSuppressed {
-            let generation = documentGeneration
-            let result = try await imageImportService.loadImage(at: url)
-            // 読み込み中に New / Open でドキュメントが差し替わっていたら適用しない。
-            guard generation == documentGeneration else { return }
-            var asset = result.asset
-            // role は採点で使わないが ImageAsset 互換のため baseline と同じ意味づけにする。
-            asset.role = project.mode == .beforeAfter ? .after : .source
-            project.verifyImageRef = asset
-            verifyImageCache = result.image
+        let generation = documentGeneration
+        let result = try await imageImportService.loadImage(at: url)
+        guard generation == documentGeneration, conformancePassAvailable else { return }
+        var asset = result.asset
+        asset.role = project.mode == .beforeAfter ? .after : .source
+        applyImageImport { document in
+            document.verifyImageRef = asset
+            document.verdicts = []
         }
+        verifyImageCache = result.image
     }
 
     /// Conformance Pass を実行する: AlignmentEstimator → ConformanceEngine。
@@ -52,9 +50,10 @@ extension ProjectViewModel {
             throw PatchLensError.diffFailed
         }
 
-        // 採点中のドキュメント差し替え・verify 差し替え・注釈削除を検出するための基準。
+        // 登録と採点は同じ入力スナップショットを使う。await 中の編集を混ぜない。
         let generation = documentGeneration
-        let verifyRefAtStart = project.verifyImageRef
+        let imageRevision = imageImportGeneration
+        let projectAtStart = project
 
         // NCC 全探索は重い同期計算なので main actor から降ろす（UI フリーズ防止）。
         // 推定そのものは CLI と共有する ConformancePassRunner.estimateAlignment を呼ぶ
@@ -72,15 +71,13 @@ extension ProjectViewModel {
 
         // 採点コア（確定済み注釈の絞り込み + ConformanceEngine）も CLI と共有する。
         let verdicts = try await ConformancePassRunner.grade(
-            project: project, baseline: baseline, verify: verify, alignment: alignment
+            project: projectAtStart, baseline: baseline, verify: verify, alignment: alignment
         )
-        // 採点中にドキュメントや verify 画像が差し替わっていたら、旧画像での判定を書き戻さない。
-        guard generation == documentGeneration,
-              project.verifyImageRef == verifyRefAtStart else { return }
-        // 採点中に削除された注釈の verdict はダングリングとして残さない
-        // （canStartFollowUpRound が幽霊 violated を根拠に true になるのを防ぐ）。
-        let existingIDs = Set(project.annotations.map(\.id))
-        project.verdicts = verdicts.filter { existingIDs.contains($0.annotationID) }
+        // baseline 差し替え・同じ ID の注釈編集・手動判定も旧結果を無効にする。
+        guard conformancePassAvailable, generation == documentGeneration,
+              imageRevision == imageImportGeneration,
+              ConformancePassRunner.canApplyResult(from: projectAtStart, to: project) else { return }
+        project.verdicts = verdicts
     }
 
     /// ユーザーによる verdict 手動上書き（source=.human）。既存があれば置換、無ければ追加する。
@@ -121,7 +118,7 @@ extension ProjectViewModel {
     /// 次ラウンド依頼を開始できるか。flag ON + 検証像あり + 未解決(violated/unclear)が1件以上。
     /// single / beforeAfter の両モードに対応。すべて満たすときだけ Verify UI に「次ラウンドを生成」を出す。
     var canStartFollowUpRound: Bool {
-        featureFlags.conformancePass
+        conformancePassAvailable
             && project.verifyImageRef != nil
             && project.verdicts.contains { $0.verdict == .violated || $0.verdict == .unclear }
     }
@@ -150,7 +147,7 @@ extension ProjectViewModel {
     /// （runConformancePass と同方針の UI フリーズ防止）。推定中にドキュメントや verify が
     /// 差し替わった場合は適用しない（stale 結果の書き戻し防止）。
     func startFollowUpRound() {
-        guard featureFlags.conformancePass else { return }
+        guard conformancePassAvailable else { return }
         guard !project.verdicts.isEmpty, let verifyAsset = project.verifyImageRef else { return }
 
         let promotedImage = verifyImage()
@@ -167,6 +164,9 @@ extension ProjectViewModel {
 
         // NCC 全探索は重い同期計算なので main actor から降ろす（UI フリーズ防止）。
         let generation = documentGeneration
+        let imageRevision = imageImportGeneration
+        let baselineAssetAtStart = project.images.first { $0.role == .source }
+        let roundAtStart = project.round
         Task {
             // 推定失敗は「アライメント不能」として nil 扱い（rect 据え置きフォールバック）。
             let alignment = try? await Task.detached(priority: .userInitiated) {
@@ -177,6 +177,10 @@ extension ProjectViewModel {
             // 適用本体は main actor 上で同期実行されるため、二重起動してもこのガードを
             // 先に通過した 1 回だけが適用される（適用が verifyImageRef を nil にする）。
             guard generation == self.documentGeneration,
+                  imageRevision == self.imageImportGeneration,
+                  self.conformancePassAvailable, self.project.mode == .single,
+                  self.project.round == roundAtStart,
+                  self.project.images.first(where: { $0.role == .source }) == baselineAssetAtStart,
                   self.project.verifyImageRef == verifyAsset else { return }
             self.applyFollowUpRound(verifyAsset: verifyAsset, promotedImage: verify, alignment: alignment)
         }

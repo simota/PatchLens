@@ -8,6 +8,7 @@ extension ProjectViewModel {
         }
 
         let generation = documentGeneration
+        let imageRevision = imageImportGeneration
         // documentGeneration は New / Open しか検出できない。同一ドキュメント内で
         // before/after 画像が差し替わった場合も、旧画像の座標系で出た diffGroups を
         // 新画像へ書き込んではならないため、開始時点のアセット識別を捕捉して照合する。
@@ -22,6 +23,7 @@ extension ProjectViewModel {
         // または before/after 画像が再取り込みで差し替わっていたら、
         // 旧画像由来の結果を書き込まない。
         guard generation == documentGeneration,
+              imageRevision == imageImportGeneration,
               project.images.first(where: { $0.role == .before }) == beforeAssetAtStart,
               project.images.first(where: { $0.role == .after }) == afterAssetAtStart else { return }
         project.diffGroups = Self.carryOverDiffStatuses(from: project.diffGroups, to: groups)

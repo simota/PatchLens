@@ -43,7 +43,9 @@ enum HeadlessVerifyCLI {
             let arg = args[index]
             switch arg {
             case "--project":
-                guard index + 1 < args.count else {
+                guard index + 1 < args.count,
+                      !args[index + 1].isEmpty,
+                      !args[index + 1].hasPrefix("--") else {
                     return .failure(.invalidArguments("--project requires a value"))
                 }
                 guard projectPath == nil else {
@@ -52,7 +54,9 @@ enum HeadlessVerifyCLI {
                 projectPath = args[index + 1]
                 index += 2
             case "--screenshot":
-                guard index + 1 < args.count else {
+                guard index + 1 < args.count,
+                      !args[index + 1].isEmpty,
+                      !args[index + 1].hasPrefix("--") else {
                     return .failure(.invalidArguments("--screenshot requires a value"))
                 }
                 guard screenshotPath == nil else {

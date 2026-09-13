@@ -9,9 +9,9 @@
   },
   "contractVersion" : "1.0",
   "summary" : {
-    "satisfied" : 3,
+    "satisfied" : 1,
     "unclear" : 0,
-    "violated" : 0
+    "violated" : 2
   },
   "unclearRate" : 0,
   "verdicts" : [
@@ -19,7 +19,7 @@
       "annotationID" : "A1",
       "changedPixelRatio" : 1,
       "source" : "auto",
-      "verdict" : "satisfied"
+      "verdict" : "violated"
     },
     {
       "annotationID" : "A2",
@@ -31,7 +31,7 @@
       "annotationID" : "A3",
       "changedPixelRatio" : 1,
       "source" : "auto",
-      "verdict" : "satisfied"
+      "verdict" : "violated"
     }
   ]
 }

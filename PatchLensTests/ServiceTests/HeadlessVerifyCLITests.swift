@@ -12,6 +12,21 @@ import UniformTypeIdentifiers
 /// 配線が正しいことに焦点を当てる。
 final class HeadlessVerifyCLITests: XCTestCase {
 
+    func testParseArguments_EmptyOrFlagValuesAreRejected() {
+        let malformedArguments = [
+            ["--project", "", "--screenshot", "/a/s.png"],
+            ["--project", "/a/p.patchlens", "--screenshot", ""],
+            ["--project", "--screenshot", "--screenshot", "/a/s.png"],
+            ["--project", "/a/p.patchlens", "--screenshot", "--bogus"]
+        ]
+        for arguments in malformedArguments {
+            guard case .failure(.invalidArguments) = HeadlessVerifyCLI.parseArguments(arguments) else {
+                XCTFail("expected invalid arguments: \(arguments)")
+                continue
+            }
+        }
+    }
+
     // MARK: - Argument parsing (pure)
 
     func testParseArguments_Valid_ProjectThenScreenshot() {
@@ -218,16 +233,21 @@ final class HeadlessVerifyCLITests: XCTestCase {
 
     // MARK: - beforeAfter mode end-to-end (baseline=after, docs/spec/15)
 
-    /// beforeAfter モードでは baseline=after 画像を使う。`makeFixture` は
-    /// `ConformancePassRunner.baselineRole` に従って role=.after の画像を用意するので、
-    /// single モードと同じ採点契約（change が変化→satisfied）が成立することを確認する。
-    func testRun_BeforeAfterMode_ChangeAnnotationActuallyChanged_IsSatisfied() async throws {
+    /// beforeAfter は期待 after からの差分を未達成と判定する。
+    func testRun_BeforeAfterMode_DifferenceFromExpectedAfter_IsViolated() async throws {
         let (options, _) = try makeFixture(mode: .beforeAfter, doNotChange: false, screenshotChanged: true)
 
         let result = try await HeadlessVerifyCLI.run(options: options)
 
         XCTAssertEqual(result.verdicts.count, 1)
-        XCTAssertEqual(result.verdicts[0].verdict, .satisfied)
+        XCTAssertEqual(result.verdicts[0].verdict, .violated)
+        XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .violated)
+    }
+
+    func testRun_BeforeAfterMode_MatchesExpectedAfter_IsSatisfied() async throws {
+        let (options, _) = try makeFixture(mode: .beforeAfter, doNotChange: false, screenshotChanged: false)
+        let result = try await HeadlessVerifyCLI.run(options: options)
+        XCTAssertEqual(result.verdicts.first?.verdict, .satisfied)
         XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .pass)
     }
 
@@ -250,7 +270,7 @@ final class HeadlessVerifyCLITests: XCTestCase {
     /// どこにも痕跡が残らない）。CLI 境界（実 PNG → ProjectStore → 契約 JSON）を通しで確認する。
     func testRun_BeforeAfterMode_RemoveAnnotationOnlyBeforeRect_IsGraded_NotSilentlyDropped() async throws {
         let (options, _) = try makeFixture(
-            mode: .beforeAfter, doNotChange: false, screenshotChanged: true, useBeforeRectOnly: true
+            mode: .beforeAfter, doNotChange: false, screenshotChanged: false, useBeforeRectOnly: true
         )
 
         let result = try await HeadlessVerifyCLI.run(options: options)
@@ -259,9 +279,18 @@ final class HeadlessVerifyCLITests: XCTestCase {
                        "a remove-type annotation with only beforeRect must appear in verdicts, not vanish silently")
         XCTAssertEqual(result.verdicts[0].annotationID, "A1")
         XCTAssertEqual(result.verdicts[0].verdict, .satisfied,
-                       "beforeRect fallback must resolve to the correct region and detect the genuine change there")
+                       "beforeRect fallback must compare the removed element's old location with the expected after image")
         XCTAssertEqual(result.unclearRate, 0)
         XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .pass)
+    }
+
+    func testRun_BeforeAfterMode_RemoveStillDiffersFromExpectedAfter_IsViolated() async throws {
+        let (options, _) = try makeFixture(
+            mode: .beforeAfter, doNotChange: false, screenshotChanged: true, useBeforeRectOnly: true
+        )
+        let result = try await HeadlessVerifyCLI.run(options: options)
+        XCTAssertEqual(result.verdicts.first?.verdict, .violated)
+        XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .violated)
     }
 
     // MARK: - round ≥ 2 / roundHistory: headless verify grades from current annotations regardless of round state
