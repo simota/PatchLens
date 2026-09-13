@@ -166,7 +166,8 @@ extension InspectorView {
         let current = currentAnnotation(for: annotation.id) ?? annotation
         let hasDelta = current.numericDelta != nil
 
-        IMEStableTextField("Numeric delta property (e.g. padding)", text: numericDeltaPropertyBinding(for: annotation))
+        IMEStableTextField("Numeric property", text: numericDeltaPropertyBinding(for: annotation))
+            .help("Enter the property to compare, such as padding, width, or font size.")
 
         if hasDelta {
             TextField("Before", value: numericDeltaBeforeBinding(for: annotation), format: .number)

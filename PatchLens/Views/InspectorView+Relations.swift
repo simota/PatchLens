@@ -32,7 +32,8 @@ extension InspectorView {
             }
         }
         // R-2: 任意の目標値（px 値 / デザイントークン名）。
-        IMEStableTextField("Value (e.g. 24px / space.400)", text: relationValueBinding(for: relation))
+        IMEStableTextField("Target value", text: relationValueBinding(for: relation))
+            .help("A measurement or design token, such as 24px or space.400.")
         Text(current.humanInstruction(labels: viewModel.project.annotationDisplayLabels))
             .font(.caption)
             .foregroundStyle(.secondary)

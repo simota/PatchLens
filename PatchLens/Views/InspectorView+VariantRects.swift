@@ -38,12 +38,17 @@ extension InspectorView {
                         .accessibilityLabel("Remove \(variantLabel) rect from \(annotationLabel)")
                     }
                     // 版別指示文オーバーライド（任意。共通 instruction と異なる場合のみ入力）。
+                    Text("Override instruction (optional)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     IMEStableTextField(
-                        "Override instruction for \(variantLabel) (optional)",
+                        "Override instruction",
                         text: variantInstructionBinding(annotationID: annotation.id, variantKey: vr.variantKey),
                         axis: .vertical,
                         lineLimit: 1...3
                     )
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Override instruction for \(variantLabel), optional")
                 }
                 .padding(.vertical, 4)

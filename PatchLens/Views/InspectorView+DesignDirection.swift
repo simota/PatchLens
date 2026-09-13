@@ -118,11 +118,26 @@ extension InspectorView {
             }
         }
 
-        IMEStableTextField("Excludes (annotation labels, comma-separated)", text: directiveExcludesBinding(for: directive))
+        IMEStableTextField("Excludes", text: directiveExcludesBinding(for: directive))
+            .help("Annotation labels separated by commas, such as A1, A2.")
             // 削除・並べ替えで表示番号が変わった場合は、古い番号の入力バッファも破棄する。
             .id(viewModel.project.annotations.map(\.id))
-        IMEStableTextField("Do not (one per line)", text: directiveDoNotBinding(for: directive), axis: .vertical, lineLimit: 1...4)
-        IMEStableTextField("Acceptance criteria (one per line)", text: directiveAcceptanceBinding(for: directive), axis: .vertical, lineLimit: 1...4)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Do not change")
+                .font(.subheadline.weight(.medium))
+            IMEStableTextField("One constraint per line", text: directiveDoNotBinding(for: directive), axis: .vertical, lineLimit: 1...4)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Do not change, one constraint per line")
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Acceptance criteria")
+                .font(.subheadline.weight(.medium))
+            IMEStableTextField("One criterion per line", text: directiveAcceptanceBinding(for: directive), axis: .vertical, lineLimit: 1...4)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Acceptance criteria, one per line")
+        }
         IMEStableTextField("Note", text: directiveNoteBinding(for: directive))
 
         // 曖昧さ診断（docs/spec/14）: 参照スタイルも token intents も無いと出力で弾かれる。
