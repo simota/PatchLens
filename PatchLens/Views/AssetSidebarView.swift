@@ -156,10 +156,13 @@ struct AssetSidebarView: View {
         panel.allowedContentTypes = [.image]
         panel.prompt = "Add Panel"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let generation = viewModel.documentGeneration
         Task {
+            guard generation == viewModel.documentGeneration else { return }
             do {
                 try await viewModel.importImageAsNewVariant(at: url)
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 dropErrorMessage = error.localizedDescription
             }
         }
@@ -174,12 +177,15 @@ struct AssetSidebarView: View {
         panel.allowedContentTypes = [.image]
         panel.prompt = "Replace"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let generation = viewModel.documentGeneration
         Task {
+            guard generation == viewModel.documentGeneration else { return }
             do {
                 // 既存パネルを差し替える: 同じ key/label を維持して画像だけ入れ替える
                 // （importImageAsNewVariant は新パネル追加用なのでここでは使わない）。
                 try await viewModel.replaceVariantImage(key: key, url: url)
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 dropErrorMessage = error.localizedDescription
             }
         }
@@ -195,9 +201,11 @@ struct AssetSidebarView: View {
     /// スロットに落とされた画像をそのスロットの役割で取り込む（役割が明示されるため確実）。
     /// 複数枚ドロップされても先頭 1 枚のみをそのスロットへ割り当てる。
     private func handleDrop(_ providers: [NSItemProvider], for role: ImageAsset.Role) {
+        let generation = viewModel.documentGeneration
         Task {
             do {
                 let urls = try await ImageDropLoader.imageURLs(from: providers)
+                guard generation == viewModel.documentGeneration else { return }
                 guard let url = urls.first else {
                     // 画像以外のファイルが落とされたときは沈黙させず明示する。
                     dropErrorMessage = "The dropped file is not an image."
@@ -205,6 +213,7 @@ struct AssetSidebarView: View {
                 }
                 try await viewModel.loadImage(at: url, as: role)
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 dropErrorMessage = error.localizedDescription
             }
         }
@@ -309,10 +318,13 @@ struct AssetSidebarView: View {
         panel.prompt = "Choose"
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let generation = viewModel.documentGeneration
         Task {
+            guard generation == viewModel.documentGeneration else { return }
             do {
                 try await viewModel.loadImage(at: url, as: role)
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 dropErrorMessage = error.localizedDescription
             }
         }

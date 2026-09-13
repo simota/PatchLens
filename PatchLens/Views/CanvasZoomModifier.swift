@@ -74,7 +74,9 @@ final class ScrollWheelCatcher: NSView {
                 guard let self, let window = self.window, event.window === window else { return event }
                 let local = self.convert(event.locationInWindow, from: nil)
                 // カーソルがこのキャンバス（パネル）上にあるイベントだけズームに消費する。
-                guard self.bounds.contains(local) else { return event }
+                // 横スクロールでクリップされたパネルや非表示の祖先内では消費しない。
+                // bounds だけでは画面外へはみ出したパネルがサイドバー上のスクロールも奪う。
+                guard !self.isHiddenOrHasHiddenAncestor, self.visibleRect.contains(local) else { return event }
                 let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY
                 guard delta != 0 else { return event }
                 // 上スクロールで拡大。1 イベントの倍率は穏やかな指数で、急変は ±1.5 にクランプ。

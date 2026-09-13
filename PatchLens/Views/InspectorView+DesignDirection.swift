@@ -105,7 +105,9 @@ extension InspectorView {
             }
         }
 
-        IMEStableTextField("Excludes (annotation ids, comma-separated)", text: directiveExcludesBinding(for: directive))
+        IMEStableTextField("Excludes (annotation labels, comma-separated)", text: directiveExcludesBinding(for: directive))
+            // 削除・並べ替えで表示番号が変わった場合は、古い番号の入力バッファも破棄する。
+            .id(viewModel.project.annotations.map(\.id))
         IMEStableTextField("Do not (one per line)", text: directiveDoNotBinding(for: directive), axis: .vertical, lineLimit: 1...4)
         IMEStableTextField("Acceptance criteria (one per line)", text: directiveAcceptanceBinding(for: directive), axis: .vertical, lineLimit: 1...4)
         IMEStableTextField("Note", text: directiveNoteBinding(for: directive))
@@ -163,11 +165,13 @@ extension InspectorView {
 
     private func directiveExcludesBinding(for directive: ProjectDirective) -> Binding<String> {
         Binding {
-            (currentDirective(for: directive.id)?.excludes ?? []).joined(separator: ", ")
+            (currentDirective(for: directive.id)?.excludes ?? [])
+                .map { viewModel.project.annotationDisplayLabel(for: $0) }
+                .joined(separator: ", ")
         } set: { value in
-            let list = value.split(whereSeparator: { $0 == "," || $0 == "\n" })
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
+            guard let list = DirectiveExclusionLabels.annotationIDs(from: value, in: viewModel.project) else {
+                return
+            }
             viewModel.updateDirectiveExcludes(list, for: directive.id)
         }
     }
@@ -200,5 +204,22 @@ extension InspectorView {
 
     private func currentDirective(for id: String) -> ProjectDirective? {
         viewModel.project.directives.first { $0.id == id }
+    }
+}
+
+enum DirectiveExclusionLabels {
+    /// キャンバスと同じ表示番号を永続的な内部 ID へ戻す。入力途中や不明な番号を
+    /// 内部 ID として保存すると別注釈に偶然一致し得るため、全件を解決できるまで更新しない。
+    static func annotationIDs(from value: String, in project: ProjectDocument) -> [Annotation.ID]? {
+        let labels = value.split(whereSeparator: { $0 == "," || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let idsByLabel = Dictionary(uniqueKeysWithValues: project.annotationDisplayLabels.map { ($0.value, $0.key) })
+        var ids: [Annotation.ID] = []
+        for label in labels {
+            guard let id = idsByLabel[label] else { return nil }
+            if !ids.contains(id) { ids.append(id) }
+        }
+        return ids
     }
 }

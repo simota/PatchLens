@@ -31,9 +31,11 @@ struct CanvasEditorView: View {
     }
 
     private func importDroppedImageFiles(from providers: [NSItemProvider]) {
+        let generation = viewModel.documentGeneration
         Task {
             do {
                 let urls = try await ImageDropLoader.imageURLs(from: providers)
+                guard generation == viewModel.documentGeneration else { return }
                 guard !urls.isEmpty else {
                     // 画像以外のファイルが落とされたときは沈黙させず明示する。
                     imageDropErrorMessage = "The dropped file is not an image."
@@ -45,6 +47,7 @@ struct CanvasEditorView: View {
                     // variants モードではドロップ枚数によらず各画像を新しいパネルとして取り込む
                     // （docs/spec/16）。枚数で beforeAfter へ自動変換すると、Undo 不能なモード破壊になる。
                     for url in urls {
+                        guard generation == viewModel.documentGeneration else { return }
                         try await viewModel.importImageAsNewVariant(at: url)
                     }
                 case .single where urls.count == 1:
@@ -55,14 +58,17 @@ struct CanvasEditorView: View {
                     try await importBeforeAfterImages(urls)
                 }
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 imageDropErrorMessage = error.localizedDescription
             }
         }
     }
 
     private func importBeforeAfterImages(_ urls: [URL]) async throws {
+        let generation = viewModel.documentGeneration
         if urls.count >= 2 {
             try await viewModel.importImages(at: [urls[0]], as: .before)
+            guard generation == viewModel.documentGeneration else { return }
             try await viewModel.importImages(at: [urls[1]], as: .after)
         } else if let url = urls.first {
             // 1 枚のみ: 空いている before/after スロットへ割り当てる。

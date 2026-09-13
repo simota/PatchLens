@@ -2,6 +2,64 @@ import SwiftUI
 
 // MARK: - Canvas gesture (single + beforeAfter shared) + delete command
 extension AnnotatedCanvasView {
+    /// 選択済みの注釈を掴んだときは複数選択を保ち、Shift だけをトグル操作として扱う。
+    /// 通常の選択 API で毎回単一選択へ戻すと、ドラッグ前にグループが失われる。
+    func beginAnnotationGrab(_ id: Annotation.ID, multiSelect: Bool) {
+        if multiSelect || !viewModel.selectedAnnotationIDs.contains(id) {
+            viewModel.selectAnnotation(id, multiSelect: multiSelect)
+        } else {
+            viewModel.selectedAnnotationID = id
+        }
+        viewModel.selectedRedactionID = nil
+    }
+
+    /// 選択は開始時に確定済み。ここで掴んだ ID を再代入すると Shift による解除を取り消してしまう。
+    func finishAnnotationGrab(isTap: Bool) {
+        if isTap {
+            viewModel.selectTool(.select)
+        }
+    }
+
+    /// スナップ前の移動先を累積ドラッグから復元し、現在の矩形との差分だけを適用する。
+    /// 吸着済み矩形にイベント差分を加えると、閾値未満の小さな移動では吸着から抜けられない。
+    func moveGrabbedAnnotation(
+        _ id: Annotation.ID,
+        from original: RectValue,
+        viewTranslation: CGSize,
+        mapper: CoordinateMapper,
+        rectRole: AnnotationRectRole
+    ) {
+        guard viewModel.selectedAnnotationIDs.contains(id),
+              let annotation = viewModel.project.annotations.first(where: { $0.id == id }),
+              let current = viewModel.rect(of: annotation, for: rectRole) else { return }
+        let total = mapper.scaleDragDelta(viewTranslation)
+        let delta = CGSize(
+            width: (original.x + total.width - current.x) / mapper.imageScale * mapper.zoom,
+            height: (original.y + total.height - current.y) / mapper.imageScale * mapper.zoom
+        )
+        // 移動していないタップで近傍の注釈へ吸着させない。
+        guard delta.width != 0 || delta.height != 0 else { return }
+        viewModel.moveAnnotation(id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole)
+    }
+
+    func updateMarqueeSelection(
+        in viewRect: CGRect,
+        mapper: CoordinateMapper,
+        rectRole: AnnotationRectRole,
+        initialSelectionIDs: Set<Annotation.ID>,
+        multiSelect: Bool
+    ) {
+        if multiSelect {
+            // 前のフレームで一度覆った対象を蓄積せず、縮めた範囲から外れた対象を解除する。
+            viewModel.selectedAnnotationIDs = initialSelectionIDs
+        }
+        guard viewRect.width > 0, viewRect.height > 0 else {
+            viewModel.selectedAnnotationID = multiSelect ? initialSelectionIDs.first : nil
+            return
+        }
+        viewModel.selectAnnotations(inViewRect: viewRect, mapper: mapper, rectRole: rectRole, multiSelect: multiSelect)
+    }
+
     /// `imageRef`: このパネル/モードに対応する ImageRef（correspondence の2段階作成で使う）。
     /// `rectRole`: このパネルが描画している矩形の役割（single=.target / beforeAfter=.before/.after）。
     /// ヒットテスト・移動・作成はすべてこの役割の rect に対して行う（パネルごとの座標系独立）。
@@ -11,6 +69,7 @@ extension AnnotatedCanvasView {
                 if dragStart == nil {
                     dragStart = value.startLocation
                     dragRectRole = rectRole
+                    dragInitialSelectionIDs = viewModel.selectedAnnotationIDs
                     // 移動（select）ツール以外でも、開始点が既存オブジェクト上なら掴んで移動対象にする。
                     if viewModel.toolAllowsObjectGrab(viewModel.canvasState.tool) {
                         dragTargetID = viewModel.annotationID(
@@ -20,8 +79,10 @@ extension AnnotatedCanvasView {
                         )
                         if let id = dragTargetID {
                             let isShiftPressed = NSEvent.modifierFlags.contains(.shift)
-                            viewModel.selectAnnotation(id, multiSelect: isShiftPressed)
-                            viewModel.selectedRedactionID = nil
+                            beginAnnotationGrab(id, multiSelect: isShiftPressed)
+                            dragStartAnnotationRect = viewModel.project.annotations
+                                .first(where: { $0.id == id })
+                                .flatMap { viewModel.rect(of: $0, for: rectRole) }
                         } else if rectRole == .target, let rid = viewModel.redactionID(
                             atViewPoint: value.startLocation,
                             mapper: mapper
@@ -51,10 +112,16 @@ extension AnnotatedCanvasView {
                     let width = abs(value.location.x - start.x)
                     let height = abs(value.location.y - start.y)
                     let rect = CGRect(x: minX, y: minY, width: width, height: height)
-                    if width > 4 || height > 4 {
+                    if width > 4 || height > 4 || viewModel.marqueeRect != nil {
                         viewModel.marqueeRect = rect
                         let isShiftPressed = NSEvent.modifierFlags.contains(.shift)
-                        viewModel.selectAnnotations(inViewRect: rect, mapper: mapper, rectRole: rectRole, multiSelect: isShiftPressed)
+                        updateMarqueeSelection(
+                            in: rect,
+                            mapper: mapper,
+                            rectRole: rectRole,
+                            initialSelectionIDs: dragInitialSelectionIDs,
+                            multiSelect: isShiftPressed
+                        )
                     }
                 }
 
@@ -73,14 +140,11 @@ extension AnnotatedCanvasView {
                 }
 
                 // 掴んだオブジェクトのドラッグ移動（ツール非依存）。
-                if dragTargetID != nil, let last = lastDragLocation {
-                    let delta = CGSize(
-                        width: value.location.x - last.x,
-                        height: value.location.y - last.y
-                    )
-                    viewModel.moveAnnotation(
-                        id: dragTargetID!,
-                        viewTranslation: delta,
+                if let id = dragTargetID, let original = dragStartAnnotationRect {
+                    moveGrabbedAnnotation(
+                        id,
+                        from: original,
+                        viewTranslation: value.translation,
                         mapper: mapper,
                         rectRole: rectRole
                     )
@@ -112,6 +176,8 @@ extension AnnotatedCanvasView {
                 defer {
                     dragStart = nil
                     dragTargetID = nil
+                    dragStartAnnotationRect = nil
+                    dragInitialSelectionIDs = []
                     dragRedactionID = nil
                     lastDragLocation = nil
                     dragCurrent = nil
@@ -126,13 +192,10 @@ extension AnnotatedCanvasView {
                 // 既存オブジェクトを掴んでいた場合（ツール非依存）: 新規作成はせず、選択／移動で完了。
                 // ドラッグ分は onChanged で移動済み。タップだけなら、作成系ツールから選択（移動）
                 // ツールへ自動切替して以降の操作を容易にする（空白から始めれば従来どおり作成）。
-                if let grabbedID = dragTargetID {
+                if dragTargetID != nil {
                     let isTap = value.translation.width * value.translation.width
                         + value.translation.height * value.translation.height < 9.0
-                    if isTap, viewModel.canvasState.tool != .select {
-                        viewModel.canvasState.tool = .select
-                    }
-                    viewModel.selectedAnnotationID = grabbedID
+                    finishAnnotationGrab(isTap: isTap)
                     return
                 }
 

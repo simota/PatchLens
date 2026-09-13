@@ -34,6 +34,10 @@ struct InspectorView: View {
             if let annotation = viewModel.selectedAnnotation {
                 Section {
                     rows(for: annotation)
+                        // 選択先が変わったら IME のローカル入力状態も切り替える。
+                        // フォーカス中の編集ビューを再利用すると旧注釈の文言が残り、
+                        // 次の入力で別注釈の instruction を上書きしてしまう。
+                        .id(annotation.id)
                 } header: {
                     HStack(spacing: 6) {
                         Image(systemName: annotationIconName(for: annotation))

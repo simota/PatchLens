@@ -46,6 +46,13 @@ extension AnnotatedCanvasView {
             CorrespondenceLayerView(mapper: mapper, imageRefFilter: ref)
             // 選択枠: このパネルの役割 rect を強調する（single と同じ操作感）。
             SelectionLayerView(mapper: mapper, rectRole: rectRole, imageSize: imageSize)
+            // 選択矩形とスナップ線は、このジェスチャが発生したパネルの座標で描く。
+            if dragRectRole == rectRole {
+                SnapGuideLayerView(guides: viewModel.activeSnapGuides)
+                if let marquee = viewModel.marqueeRect {
+                    MarqueeSelectionOverlayView(rect: marquee)
+                }
+            }
             // ドラッグ中の作成プレビュー。ドラッグが発生したパネル（dragRectRole 一致）かつ、
             // このパネルで実際に作成できるツールに限って出す
             // （arrow/text/freehand 等は target 専用のため、プレビューだけ出ると誤解を招く）。

@@ -12,7 +12,8 @@ import SwiftUI
 ///
 /// 対策: 入力中はローカルの `@State` を真値として扱い、フォーカスを保持している間は
 /// 上流からの上書きを無視する。これにより IME バッファが守られる。上流への書き戻しは
-/// 1 文字ごとに行うため、外部観測タイミングは TextField を直接使ったときと同等。
+/// 入力 Binding の setter 内で同期的に行い、Save が次の描画を待たずに実行されても
+/// 最新の入力を参照できるようにする。
 /// フォーカスを失った瞬間に上流（必要なら正規化済み）へ同期し、Undo / ファイルを開く
 /// などフォーカス外で起きた変更も次に編集を始める前に取り込む。
 struct IMEStableTextField: View {
@@ -40,9 +41,6 @@ struct IMEStableTextField: View {
             // Form 内の TextField は macOS では内容が trailing 寄せになるため、常に左寄せに固定する。
             .multilineTextAlignment(.leading)
             .focused($focused)
-            .onChange(of: local) { _, newLocal in
-                if text != newLocal { text = newLocal }
-            }
             .onChange(of: text) { _, newUpstream in
                 // フォーカス中は IME バッファ保護のため上流からの取り込みを無視する。
                 if !focused, local != newUpstream { local = newUpstream }
@@ -58,16 +56,20 @@ struct IMEStableTextField: View {
         switch axis {
         case .vertical:
             if let lineLimit {
-                TextField(title, text: $local, axis: .vertical)
+                TextField(title, text: editingText, axis: .vertical)
                     .lineLimit(lineLimit)
             } else {
-                TextField(title, text: $local, axis: .vertical)
+                TextField(title, text: editingText, axis: .vertical)
             }
         case .horizontal:
-            TextField(title, text: $local)
+            TextField(title, text: editingText)
         @unknown default:
-            TextField(title, text: $local)
+            TextField(title, text: editingText)
         }
+    }
+
+    private var editingText: Binding<String> {
+        IMEStableTextBinding.make(local: $local, upstream: $text)
     }
 }
 
@@ -87,11 +89,8 @@ struct IMEStableTextEditor: View {
     }
 
     var body: some View {
-        TextEditor(text: $local)
+        TextEditor(text: IMEStableTextBinding.make(local: $local, upstream: $text))
             .focused($focused)
-            .onChange(of: local) { _, newLocal in
-                if text != newLocal { text = newLocal }
-            }
             .onChange(of: text) { _, newUpstream in
                 if !focused, local != newUpstream { local = newUpstream }
             }
@@ -110,5 +109,21 @@ struct IMEStableTextEditor: View {
                     onFocusConsumed()
                 }
             }
+    }
+}
+
+/// ユーザー入力だけを同期的に上流へ伝える。上流同期やフォーカス解除による local の更新は
+/// この Binding を通さないため、外部更新を古い Binding へ書き戻すフィードバックも起こさない。
+enum IMEStableTextBinding {
+    static func make(local: Binding<String>, upstream: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { local.wrappedValue },
+            set: { value in
+                local.wrappedValue = value
+                if upstream.wrappedValue != value {
+                    upstream.wrappedValue = value
+                }
+            }
+        )
     }
 }

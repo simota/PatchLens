@@ -98,6 +98,8 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
     private var fallbackViewModel: ProjectViewModel?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // 変換中の文字や数値入力を先に確定し、dirty 判定から漏らさない。
+        guard sender.keyWindow?.makeFirstResponder(nil) != false else { return .terminateCancel }
         // ⌘N/Open と同様、⌘Q 1 回で未保存の注釈作業が復元不能に失われるのを防ぐ。
         guard ProjectViewModel.shared.hasUnsavedChanges else { return .terminateNow }
         let alert = NSAlert()

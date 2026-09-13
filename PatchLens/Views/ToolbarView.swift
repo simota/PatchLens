@@ -350,10 +350,13 @@ struct ToolbarView: View {
         panel.allowedContentTypes = [.image]
         panel.prompt = "Add Panel"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let generation = viewModel.documentGeneration
         Task {
+            guard generation == viewModel.documentGeneration else { return }
             do {
                 try await viewModel.importImageAsNewVariant(at: url)
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 imageImportErrorMessage = error.localizedDescription
             }
         }
@@ -372,13 +375,16 @@ struct ToolbarView: View {
         guard panel.runModal() == .OK else { return }
 
         let urls = panel.urls
+        let generation = viewModel.documentGeneration
         Task {
+            guard generation == viewModel.documentGeneration else { return }
             do {
                 switch viewModel.project.mode {
                 case .variants:
                     // variants モードでは選択枚数によらず各画像を新しいパネルとして取り込む。
                     // 枚数で beforeAfter へ自動変換すると Undo 不能なモード破壊になる。
                     for url in urls {
+                        guard generation == viewModel.documentGeneration else { return }
                         try await viewModel.importImageAsNewVariant(at: url)
                     }
                 case .single where urls.count == 1:
@@ -389,14 +395,17 @@ struct ToolbarView: View {
                     try await importBeforeAfterImages(urls)
                 }
             } catch {
+                guard generation == viewModel.documentGeneration else { return }
                 imageImportErrorMessage = error.localizedDescription
             }
         }
     }
 
     private func importBeforeAfterImages(_ urls: [URL]) async throws {
+        let generation = viewModel.documentGeneration
         if urls.count >= 2 {
             try await viewModel.importImages(at: [urls[0]], as: .before)
+            guard generation == viewModel.documentGeneration else { return }
             try await viewModel.importImages(at: [urls[1]], as: .after)
         } else if let url = urls.first {
             // 1 枚のみ: 空いている before/after スロットへ割り当てる。
@@ -405,6 +414,7 @@ struct ToolbarView: View {
     }
 
     private func exportPackage() {
+        NSApp.keyWindow?.makeFirstResponder(nil)
         guard !isExporting, viewModel.exportReadiness.canExport else { return }
         if UITestSupport.isEnabled, let directory = UITestSupport.exportDirectory {
             isExporting = true

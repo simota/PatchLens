@@ -137,7 +137,7 @@ extension AnnotatedCanvasView {
                             mapper: mapper
                         )
                         if let id = dragTargetID {
-                            viewModel.selectedAnnotationID = id
+                            beginAnnotationGrab(id, multiSelect: NSEvent.modifierFlags.contains(.shift))
                         }
                     }
                     lastDragLocation = value.startLocation
@@ -145,7 +145,7 @@ extension AnnotatedCanvasView {
                 dragCurrent = value.location
 
                 // 掴んだ variantRect のドラッグ移動。
-                if let id = dragTargetID, let last = lastDragLocation {
+                if let id = dragTargetID, viewModel.selectedAnnotationIDs.contains(id), let last = lastDragLocation {
                     let delta = CGSize(
                         width: value.location.x - last.x,
                         height: value.location.y - last.y
@@ -178,11 +178,10 @@ extension AnnotatedCanvasView {
                 guard hasImage else { return }
 
                 // 掴み操作（移動）は onChanged で完了済み。
-                if let grabbedID = dragTargetID {
+                if dragTargetID != nil {
                     let isTap = value.translation.width * value.translation.width
                         + value.translation.height * value.translation.height < 9.0
-                    if isTap { viewModel.canvasState.tool = .select }
-                    viewModel.selectedAnnotationID = grabbedID
+                    finishAnnotationGrab(isTap: isTap)
                     return
                 }
 

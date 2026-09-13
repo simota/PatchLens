@@ -17,6 +17,10 @@ struct AnnotatedCanvasView: View {
     @FocusState var isCanvasFocused: Bool
     @State var dragStart: CGPoint?
     @State var dragTargetID: Annotation.ID?
+    /// 吸着後の位置にイベント差分を足し続けず、ドラッグ開始位置から移動先を求める。
+    @State var dragStartAnnotationRect: RectValue?
+    /// Shift 範囲選択は、開始時の選択と現在の範囲だけを合成する。
+    @State var dragInitialSelectionIDs: Set<Annotation.ID> = []
     /// 掴んだマスク（Redaction）の ID。注釈グラブと排他で使う。
     @State var dragRedactionID: String?
     @State var lastDragLocation: CGPoint?

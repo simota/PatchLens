@@ -264,6 +264,7 @@ struct ExportPreviewView: View {
     @MainActor
     private func renderPreview() async {
         guard !viewModel.project.images.isEmpty else {
+            isRendering = false
             previewImage = nil
             previewError = "Open an image to render the final output."
             return
@@ -279,6 +280,8 @@ struct ExportPreviewView: View {
             guard !Task.isCancelled else { return }
             previewImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
         } catch {
+            // 旧 project の描画失敗で、後続リクエストの画像や実行中状態を上書きしない。
+            guard !Task.isCancelled else { return }
             previewImage = nil
             previewError = error.localizedDescription
         }

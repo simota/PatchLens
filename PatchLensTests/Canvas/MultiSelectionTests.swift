@@ -36,4 +36,133 @@ final class MultiSelectionTests: XCTestCase {
 
         XCTAssertEqual(vm.selectedAnnotationIDs, [a1.id])
     }
+
+    func testGrabbingSelectedAnnotationPreservesGroupForMovement() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
+        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        vm.selectAnnotation(a1.id, multiSelect: true)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+
+        canvas.beginAnnotationGrab(a2.id, multiSelect: false)
+        vm.moveAnnotation(id: a2.id, viewTranslation: CGSize(width: 20, height: 30), mapper: mapper)
+        canvas.finishAnnotationGrab(isTap: false)
+
+        XCTAssertEqual(vm.selectedAnnotationIDs, [a1.id, a2.id])
+        XCTAssertEqual(vm.selectedAnnotationID, a2.id)
+        let movedFirst = try XCTUnwrap(vm.project.annotations.first { $0.id == a1.id }?.targetRect)
+        let movedSecond = try XCTUnwrap(vm.project.annotations.first { $0.id == a2.id }?.targetRect)
+        XCTAssertEqual(movedFirst, RectValue(x: 30, y: 40, width: 50, height: 50))
+        XCTAssertEqual(movedSecond, RectValue(x: 220, y: 230, width: 50, height: 50))
+    }
+
+    func testShiftClickDeselectsWithoutRestoringGrabbedAnnotation() {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
+        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        vm.selectAnnotation(a1.id, multiSelect: true)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+
+        canvas.beginAnnotationGrab(a1.id, multiSelect: true)
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertEqual(vm.selectedAnnotationIDs, [a2.id])
+        XCTAssertEqual(vm.selectedAnnotationID, a2.id)
+
+        canvas.beginAnnotationGrab(a2.id, multiSelect: true)
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertTrue(vm.selectedAnnotationIDs.isEmpty)
+        XCTAssertNil(vm.selectedAnnotationID)
+    }
+
+    func testGrabbingUnselectedAnnotationReplacesPreviousSelection() {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
+        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        vm.selectTool(.rectangle)
+
+        canvas.beginAnnotationGrab(a1.id, multiSelect: false)
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertEqual(vm.selectedAnnotationIDs, [a1.id])
+        XCTAssertEqual(vm.selectedAnnotationID, a1.id)
+        XCTAssertFalse(vm.selectedAnnotationIDs.contains(a2.id))
+        XCTAssertEqual(vm.canvasState.tool, .select)
+    }
+
+    func testShiftMarqueeShrinkingKeepsOnlyInitialAndCurrentSelections() {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
+        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        let initial = vm.addRectangleAnnotation(viewRect: CGRect(x: 400, y: 400, width: 50, height: 50), mapper: mapper)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        let initialSelection: Set<Annotation.ID> = [initial.id]
+
+        canvas.updateMarqueeSelection(
+            in: CGRect(x: 0, y: 0, width: 300, height: 300),
+            mapper: mapper, rectRole: .target,
+            initialSelectionIDs: initialSelection, multiSelect: true
+        )
+        XCTAssertEqual(vm.selectedAnnotationIDs, [a1.id, a2.id, initial.id])
+
+        canvas.updateMarqueeSelection(
+            in: CGRect(x: 0, y: 0, width: 70, height: 70),
+            mapper: mapper, rectRole: .target,
+            initialSelectionIDs: initialSelection, multiSelect: true
+        )
+        XCTAssertEqual(vm.selectedAnnotationIDs, [a1.id, initial.id])
+
+        canvas.updateMarqueeSelection(
+            in: .zero,
+            mapper: mapper, rectRole: .target,
+            initialSelectionIDs: initialSelection, multiSelect: true
+        )
+        XCTAssertEqual(vm.selectedAnnotationIDs, initialSelection)
+        XCTAssertEqual(vm.selectedAnnotationID, initial.id)
+    }
+
+    func testSlowCumulativeDragCanLeaveSnapAlignment() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let dragged = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 20, width: 50, height: 50), mapper: mapper)
+        _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
+        let original = try XCTUnwrap(dragged.targetRect)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(dragged.id, multiSelect: false)
+
+        // 各イベントは 1pt だけ進む。累積位置がスナップ閾値を超えれば吸着から抜けられる。
+        for distance in 1...10 {
+            canvas.moveGrabbedAnnotation(
+                dragged.id, from: original,
+                viewTranslation: CGSize(width: CGFloat(distance), height: 0),
+                mapper: mapper, rectRole: .target
+            )
+        }
+
+        let moved = try XCTUnwrap(vm.project.annotations.first { $0.id == dragged.id }?.targetRect)
+        XCTAssertEqual(moved.x, 110, accuracy: 0.001)
+        XCTAssertEqual(moved.y, original.y, accuracy: 0.001)
+    }
+
+    func testClickDoesNotSnapOrMoveAnnotation() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let tapped = vm.addRectangleAnnotation(viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), mapper: mapper)
+        _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
+        let original = try XCTUnwrap(tapped.targetRect)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(tapped.id, multiSelect: false)
+
+        canvas.moveGrabbedAnnotation(tapped.id, from: original, viewTranslation: .zero, mapper: mapper, rectRole: .target)
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertEqual(vm.project.annotations.first { $0.id == tapped.id }?.targetRect, original)
+        XCTAssertTrue(vm.activeSnapGuides.isEmpty)
+    }
 }

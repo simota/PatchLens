@@ -143,6 +143,7 @@ struct PatchLensFileCommands: Commands {
     /// 保存。既に開いた／保存済みのファイルがあればそこへ上書き保存（パネルを出さない）。
     /// 未保存なら保存先を尋ねる（Save As 相当）。
     private func saveProject() {
+        endTextEditing()
         guard let url = viewModel.currentFileURL else {
             saveProjectAs()
             return
@@ -156,6 +157,7 @@ struct PatchLensFileCommands: Commands {
 
     /// 保存先を毎回尋ねる（新規保存・別名保存）。
     private func saveProjectAs() {
+        endTextEditing()
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         // パッケージタイプを指定するとパネルが拡張子を管理し、保存物を不透明パッケージとして扱う。
