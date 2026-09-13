@@ -201,6 +201,9 @@ final class ProjectViewModel: ObservableObject {
     /// 長い await を挟む非同期処理（差分検出・採点・画像取り込み）は開始時の世代を捕捉し、
     /// 完了時に一致しなければ結果を捨てる（別ドキュメントへの書き戻し汚染を防ぐ）。
     private(set) var documentGeneration = 0
+    /// 同じパス・寸法の画像を再取り込みしても、画素内容は変わり得る。
+    /// 非同期処理が古い CGImage の結果を適用しないための、非永続の入力世代。
+    private(set) var imageImportGeneration = 0
 
     /// 直近に保存／読み込みした時点のドキュメント。未保存変更の検出（⌘N・Open 前の確認）に使う。
     var persistedSnapshot: ProjectDocument
@@ -305,7 +308,16 @@ final class ProjectViewModel: ObservableObject {
         // 指し続け得る。放置すると relationTap が存在しない from を持つ Relation を生成するなど、
         // ダングリング参照がデータへ昇格してしまう。実在チェックして補正する。
         let annotationIDs = Set(next.annotations.map(\.id))
-        if let id = selectedAnnotationID, !annotationIDs.contains(id) { selectedAnnotationID = nil }
+        selectedAnnotationIDs.formIntersection(annotationIDs)
+        if let id = selectedAnnotationID, !annotationIDs.contains(id) {
+            selectedAnnotationID = next.annotations.first { selectedAnnotationIDs.contains($0.id) }?.id
+        }
+        if let id = requestedInstructionFocusID, !annotationIDs.contains(id) { requestedInstructionFocusID = nil }
+        switch next.mode {
+        case .single: setEditorMode(.single)
+        case .beforeAfter: setEditorMode(.beforeAfter)
+        case .variants: setEditorMode(.variants)
+        }
         if let id = pendingRelationFromID, !annotationIDs.contains(id) { pendingRelationFromID = nil }
         if let id = selectedRedactionID, !next.redactions.contains(where: { $0.id == id }) {
             selectedRedactionID = nil
@@ -325,25 +337,27 @@ final class ProjectViewModel: ObservableObject {
     }
 
     /// Undo フラグを履歴状態から再計算する。各 extension の newProject/openProject/
-    /// withImageImportSuppressed からも呼ぶため internal。
+    /// applyImageImport からも呼ぶため internal。
     func refreshUndoFlags() {
         canUndo = history.canUndo
         canRedo = history.canRedo
     }
 
-    /// 画像取り込みなど Undo 対象外の操作を履歴に残さず実行するスコープ。
-    /// 非同期処理を跨いでも suppress を維持し、終了時に baseline を現在 project へ同期する。
-    /// 画像系 extension（Images/Variants/Conformance）から呼ぶため internal。
-    func withImageImportSuppressed<T>(_ body: () async throws -> T) async rethrows -> T {
-        // debounce 待ちの編集があれば先に確定する。suppress 中に debounce が発火すると
-        // baseline へ折り込まれ、直前編集の undo エントリが失われるため。
+    /// 読み込み済み画像の変更を現在状態と全履歴に反映する。読み込みの await はこの外で行い、
+    /// 待機中の通常編集を履歴から取りこぼさない。注釈の Undo/Redo が画像取り込みまで
+    /// 巻き戻さないよう、画像の更新だけを各スナップショットへ同じ規則で適用する。
+    func applyImageImport(_ update: (inout ProjectDocument) -> Void) {
+        imageImportGeneration &+= 1
         commitUndoCheckpoint()
-        history.beginSuppress()
-        defer {
-            history.endSuppress(folding: project)
-            refreshUndoFlags()
+        var next = project
+        update(&next)
+        history.remapAll { state in
+            var mapped = state
+            update(&mapped)
+            return mapped
         }
-        return try await body()
+        project = next
+        refreshUndoFlags()
     }
 
     /// ドキュメント世代を進める。`+ProjectIO` の newProject/openProject から呼ぶ。

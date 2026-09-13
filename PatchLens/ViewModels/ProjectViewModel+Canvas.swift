@@ -64,6 +64,10 @@ extension ProjectViewModel {
     /// 画像を取り込むと、arrow は before/after パネルでは何も作成できないため放置すると
     /// 操作不能なツールが選択されたままになる。
     func setEditorMode(_ mode: EditorMode) {
+        if editorMode != mode {
+            pendingRelationFromID = nil
+            pendingCorrespondenceReference = nil
+        }
         editorMode = mode
         if !canvasState.tool.isAvailable(in: mode) {
             selectTool(.select)

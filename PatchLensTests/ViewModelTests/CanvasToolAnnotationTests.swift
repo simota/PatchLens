@@ -284,7 +284,7 @@ final class CanvasToolAnnotationTests: XCTestCase {
     }
 
     /// F2: bbox は間引き前の生点列から算出され、折り返しストロークでも実際の描画領域を覆う。
-    /// (0,0)→(100,0)→(10,0) は中間点が直線上で D–P が collapse するが、bbox 幅は 100 のままであるべき。
+    /// (0,0)→(100,0)→(10,0) の折り返しでも、bbox 幅は生点列の 100 のままであるべき。
     @MainActor
     func testAddFreehandAnnotation_BBoxFromRawPointsCoversBacktrack() throws {
         let vm = ProjectViewModel()

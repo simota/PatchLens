@@ -8,29 +8,33 @@ extension ProjectViewModel {
     }
 
     func loadImage(at url: URL, as role: ImageAsset.Role) async throws {
-        // 画像取り込みは Undo 対象外（importImages / importImageIntoNextBeforeAfterSlot / loadImage(at:)
-        // はすべてここを経由するため、choke point でまとめて suppress する）。
-        try await withImageImportSuppressed {
-            let generation = documentGeneration
-            let result = try await imageImportService.loadImage(at: url)
-            // 読み込み中に New / Open でドキュメントが差し替わっていたら適用しない。
-            guard generation == documentGeneration else { return }
-            var asset = result.asset
-            asset.role = role
-            // Each role is single-instance; replace any prior asset to keep project.images and imageCache in sync.
-            project.images.removeAll { $0.role == role }
-            project.images.append(asset)
-            imageCache[role.rawValue] = result.image
-
-            if role == .before || role == .after {
-                project.mode = .beforeAfter
-                setEditorMode(.beforeAfter)
+        let generation = documentGeneration
+        let result = try await imageImportService.loadImage(at: url)
+        guard generation == documentGeneration else { return }
+        var asset = result.asset
+        asset.role = role
+        applyImageImport { document in
+            // baseline または比較モードの変更後に、旧画像の評価を表示・復活させない。
+            if (role == .source && document.mode == .single) || role == .after
+                || (role == .before && document.mode != .beforeAfter) {
+                document.verdicts = []
             }
+            document.images.removeAll { $0.role == role }
+            document.images.append(asset)
+            if role == .before || role == .after {
+                document.mode = .beforeAfter
+            }
+        }
+        imageCache[role.rawValue] = result.image
+        if role == .before || role == .after {
+            setEditorMode(.beforeAfter)
         }
     }
 
     func importImages(at urls: [URL], as role: ImageAsset.Role) async throws {
+        let generation = documentGeneration
         for url in urls {
+            guard generation == documentGeneration else { return }
             try await loadImage(at: url, as: role)
         }
     }

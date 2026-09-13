@@ -12,11 +12,23 @@ struct ProjectStore {
 
     // MARK: - Save
 
+    struct SaveResult {
+        var project: ProjectDocument
+        /// 保存前の画像パス → 保存先での絶対パス。履歴の同一 ID が別画像を指す場合も区別する。
+        var absolutePathsBySourcePath: [String: String]
+    }
+
     /// 保存し、パスをパッケージ相対へ書き換えた複製（ディスク上の project.json と同内容）を返す。
     /// 呼び出し側はこれを `resolveAbsolutePaths` でセッション用に解決し、in-memory の参照を
     /// 保存先パッケージへ付け替えられる（元ソースが消えた後の再保存でも画像を失わないため）。
     @discardableResult
     func save(_ project: ProjectDocument, to url: URL) throws -> ProjectDocument {
+        try save(project, to: url, preserving: []).project
+    }
+
+    /// Undo/Redo だけが参照する画像も保持する。JSON のモデルは変えず、履歴が消えた後の
+    /// 保存で通常の orphan pruning により不要画像を削除する。
+    func save(_ project: ProjectDocument, to url: URL, preserving historyImages: [ImageAsset]) throws -> SaveResult {
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         let imagesDir = url.appendingPathComponent("images", isDirectory: true)
         try fileManager.createDirectory(at: imagesDir, withIntermediateDirectories: true)
@@ -30,16 +42,31 @@ struct ProjectStore {
         // 書き出す JSON はこのアプリ世代のキーを含むため、schemaVersion を現行へ正規化する
         //（旧 "1.0.0" ファイルの再保存が新キー入りのまま旧版を名乗るのを防ぐ）。
         packaged.schemaVersion = ProjectDocument.currentSchemaVersion
-        // パッケージ内画像の現ファイル名を先に予約する。外部ソースの新規コピーが、
-        // まだ処理していないパッケージ内画像と同名になると removeItem で実体を先に
-        // 消してしまう（そのアセットの画像データが失われる）ため、名前空間を先取りする。
-        var usedNames = reservedPackageNames(in: project, packageURL: url, imagesDir: imagesDir)
-        packaged.images = try project.images.map {
-            try copyIntoPackage($0, packageURL: url, imagesDir: imagesDir, usedNames: &usedNames)
+        // 旧 project.json が参照する画像も JSON の書き込み成功までは保持する。
+        // 今回の project から外れた画像でも、同名の外部ソースで上書きすると、
+        // 後続のコピー・encode・write 失敗時に旧パッケージを壊してしまう。
+        let existingEntries = try fileManager.contentsOfDirectory(
+            at: imagesDir, includingPropertiesForKeys: nil)
+        var usedNames = Set(existingEntries.map(\.lastPathComponent))
+        usedNames.formUnion(reservedPackageNames(in: project, additionalImages: historyImages,
+                                                packageURL: url, imagesDir: imagesDir))
+        var packagedPathsBySourcePath: [String: String] = [:]
+        func packageAsset(_ asset: ImageAsset) throws -> ImageAsset {
+            // 現在状態と複数の履歴エントリが同じ画像を共有してもコピーは一度だけ。
+            if let path = packagedPathsBySourcePath[asset.path] {
+                var copy = asset
+                copy.path = path
+                return copy
+            }
+            let copy = try copyIntoPackage(asset, packageURL: url, imagesDir: imagesDir, usedNames: &usedNames)
+            packagedPathsBySourcePath[asset.path] = copy.path
+            return copy
         }
+        packaged.images = try project.images.map { try packageAsset($0) }
         if let verify = project.verifyImageRef {
-            packaged.verifyImageRef = try copyIntoPackage(verify, packageURL: url, imagesDir: imagesDir, usedNames: &usedNames)
+            packaged.verifyImageRef = try packageAsset(verify)
         }
+        let packagedHistoryImages = try historyImages.map { try packageAsset($0) }
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -53,8 +80,12 @@ struct ProjectStore {
         try data.write(to: url.appendingPathComponent("project.json"), options: .atomic)
         // 破壊的な prune は project.json の書き込み成功後に行う。先に消すと、書き込み失敗時に
         // 旧 project.json が削除済みファイルを参照する壊れたパッケージが残る。
-        try pruneOrphanImages(in: imagesDir, keeping: usedNames)
-        return packaged
+        let retainedNames = reservedPackageNames(in: packaged, additionalImages: packagedHistoryImages,
+                                                packageURL: url, imagesDir: imagesDir)
+        try pruneOrphanImages(in: imagesDir, keeping: retainedNames)
+        return SaveResult(project: packaged, absolutePathsBySourcePath: packagedPathsBySourcePath.mapValues {
+            resolvedURL($0, packageURL: url).path
+        })
     }
 
     /// `save` が返したパッケージ相対パスの複製を、セッションで使う絶対パスへ解決し直す。
@@ -104,13 +135,10 @@ struct ProjectStore {
         }
 
         let baseName = fileName(for: asset, sourceURL: sourceURL)
-        let destName = uniqueName(baseName, used: &usedNames)
+        let destName = uniqueName(baseName, in: imagesDir, used: &usedNames)
         let destURL = imagesDir.appendingPathComponent(destName)
 
         if sourceURL.standardizedFileURL != destURL.standardizedFileURL {
-            if fileManager.fileExists(atPath: destURL.path) {
-                try fileManager.removeItem(at: destURL)
-            }
             try fileManager.copyItem(at: sourceURL, to: destURL)
         }
 
@@ -123,8 +151,11 @@ struct ProjectStore {
     /// `keeping` はこの保存で書き込んだ有効なファイル名の集合。サブディレクトリは対象外。
     private func pruneOrphanImages(in imagesDir: URL, keeping: Set<String>) throws {
         let entries = try fileManager.contentsOfDirectory(
-            at: imagesDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
         for entry in entries where !keeping.contains(entry.lastPathComponent) {
+            guard (try? entry.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+                continue
+            }
             try? fileManager.removeItem(at: entry)
         }
     }
@@ -133,10 +164,11 @@ struct ProjectStore {
     /// ファイル名集合。新規コピーの名前割り当てに先立ち予約し、同名上書きによる実体消失を防ぐ。
     private func reservedPackageNames(
         in project: ProjectDocument,
+        additionalImages: [ImageAsset] = [],
         packageURL: URL,
         imagesDir: URL
     ) -> Set<String> {
-        var assets = project.images
+        var assets = project.images + additionalImages
         if let verify = project.verifyImageRef { assets.append(verify) }
         var names = Set<String>()
         for asset in assets {
@@ -191,8 +223,12 @@ struct ProjectStore {
     }
 
     /// パッケージ内で衝突しないファイル名を返す（foo.png → foo-1.png → foo-2.png …）。
-    private func uniqueName(_ base: String, used: inout Set<String>) -> String {
-        if !used.contains(base) {
+    private func uniqueName(_ base: String, in imagesDir: URL, used: inout Set<String>) -> String {
+        // macOS の大文字小文字を区別しないボリュームでも既存ファイルを避ける。
+        func isAvailable(_ name: String) -> Bool {
+            !used.contains(name) && !fileManager.fileExists(atPath: imagesDir.appendingPathComponent(name).path)
+        }
+        if isAvailable(base) {
             used.insert(base)
             return base
         }
@@ -204,7 +240,7 @@ struct ProjectStore {
         repeat {
             candidate = ext.isEmpty ? "\(stem)-\(i)" : "\(stem)-\(i).\(ext)"
             i += 1
-        } while used.contains(candidate)
+        } while !isAvailable(candidate)
         used.insert(candidate)
         return candidate
     }

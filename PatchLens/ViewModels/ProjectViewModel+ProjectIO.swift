@@ -26,7 +26,13 @@ extension ProjectViewModel {
     }
 
     func saveProject(to url: URL) throws {
-        let packaged = try projectStore.save(project, to: url)
+        // 未確定編集も含め、Undo/Redo が参照する画像を先に集める。削除済みパネル等の画像は
+        // 現在の project.images に無くても、保存後の Undo に必要なためコピー・保持する。
+        commitUndoCheckpoint()
+        let historyImages = history.states.flatMap { state -> [ImageAsset] in
+            state.images + (state.verifyImageRef.map { [$0] } ?? [])
+        }
+        let saved = try projectStore.save(project, to: url, preserving: historyImages)
         // 保存先を現在ファイルとして記録し、以後 ⌘S で上書きできるようにする。
         setCurrentFile(url, startAccessing: true)
         // in-memory の画像参照を保存先パッケージへ付け替える。元ソース（ドロップ元や旧パッケージ）
@@ -34,27 +40,24 @@ extension ProjectViewModel {
         // → prune によりパッケージ内の唯一のコピーまで失われる（Save As → ⌘S で再現）。
         // パス付け替えはドキュメント編集ではないので Undo 履歴には残さない。
         // debounce 待ちの編集を先に確定してから fold する（編集の undo エントリを巻き込まない）。
-        commitUndoCheckpoint()
         history.beginSuppress()
-        project = projectStore.resolveAbsolutePaths(packaged, packageURL: url)
+        project = projectStore.resolveAbsolutePaths(saved.project, packageURL: url)
         history.endSuppress(folding: project)
         // 保存前に積まれた undo/redo エントリは旧ソースパス（ドロップ元や旧パッケージ）を
         // 保持している。そのまま undo で復元されると、旧ソースが消えた後の再保存で
         // 「ソース欠落 → パッケージ内コピーが prune で削除」という不可逆なデータ損失になる。
         // 履歴エントリの画像参照も保存先パッケージのパスへ付け替えて封じる。
-        let pathByID = Dictionary(project.images.map { ($0.id, $0.path) },
-                                  uniquingKeysWith: { first, _ in first })
-        let verifyRef = project.verifyImageRef
         history.remapAll { state in
             var remapped = state
             remapped.images = state.images.map { asset in
-                guard let path = pathByID[asset.id] else { return asset }
+                guard let path = saved.absolutePathsBySourcePath[asset.path] else { return asset }
                 var copy = asset
                 copy.path = path
                 return copy
             }
-            if var verify = remapped.verifyImageRef, let current = verifyRef, verify.id == current.id {
-                verify.path = current.path
+            if var verify = remapped.verifyImageRef,
+               let path = saved.absolutePathsBySourcePath[verify.path] {
+                verify.path = path
                 remapped.verifyImageRef = verify
             }
             return remapped
@@ -110,12 +113,26 @@ extension ProjectViewModel {
     /// 作り、出力一式をそこへまとめる。タイムスタンプ付きなので再エクスポートは非破壊（毎回別フォルダ）。
     func export(to directory: URL) async throws -> ExportResult {
         let folderName = ExportRenderer.exportFolderName(for: project)
-        let exportDir = directory.appendingPathComponent(folderName, isDirectory: true)
+        let exportDir = try createExportDirectory(in: directory, folderName: folderName)
         // featureFlags を渡し、フラグ ON かつ verdict ありのとき conformance.md も出力する。
         return try await ExportRenderer(featureFlags: featureFlags).exportPackage(
             project: project,
             config: project.exportConfig,
             to: exportDir
         )
+    }
+
+    /// 同じ分に同名プロジェクトを再出力しても、過去の成果物を上書きしない。
+    /// await より前に作成して予約し、同一アプリ内の並行 Export にも別名を割り当てる。
+    func createExportDirectory(in directory: URL, folderName: String) throws -> URL {
+        let fileManager = FileManager.default
+        var candidate = directory.appendingPathComponent(folderName, isDirectory: true)
+        var suffix = 2
+        while fileManager.fileExists(atPath: candidate.path) {
+            candidate = directory.appendingPathComponent("\(folderName)_\(suffix)", isDirectory: true)
+            suffix += 1
+        }
+        try fileManager.createDirectory(at: candidate, withIntermediateDirectories: false)
+        return candidate
     }
 }

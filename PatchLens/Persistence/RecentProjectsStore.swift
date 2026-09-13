@@ -17,7 +17,11 @@ struct RecentProjectsStore {
 
     private let key = "recentProjectBookmarks"
     private let maxCount = 10
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 
     func entries() -> [Entry] {
         guard let data = defaults.data(forKey: key),
@@ -29,14 +33,19 @@ struct RecentProjectsStore {
 
     /// 開く／保存に成功した URL を先頭へ記録する。呼び出し時点で URL への
     /// security-scoped アクセスを保持していること（bookmark 生成に必要）。
-    func add(_ url: URL) {
+    func add(_ url: URL, replacing previousEntry: Entry? = nil) {
         guard let bookmark = try? url.bookmarkData(
             options: .withSecurityScope,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         ) else { return }
         let entry = Entry(name: url.lastPathComponent, path: url.path, bookmark: bookmark)
-        var list = entries().filter { $0.path != entry.path }
+        add(entry, replacing: previousEntry)
+    }
+
+    /// bookmark の生成成功後だけエントリを置換する。移動・改名で path が変わっても旧行を残さない。
+    func add(_ entry: Entry, replacing previousEntry: Entry? = nil) {
+        var list = entries().filter { $0.path != entry.path && $0.path != previousEntry?.path }
         list.insert(entry, at: 0)
         persist(Array(list.prefix(maxCount)))
     }
@@ -57,7 +66,7 @@ struct RecentProjectsStore {
         // ここで一時的にアクセスを開始してから作り直す。
         if isStale {
             let didStart = url.startAccessingSecurityScopedResource()
-            add(url)
+            add(url, replacing: entry)
             if didStart { url.stopAccessingSecurityScopedResource() }
         }
         return url

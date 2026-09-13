@@ -27,6 +27,8 @@ final class UndoHistory<State: Equatable> {
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
+    /// 保存時の画像保持など、現在の履歴全体が参照するリソースを列挙するためのスナップショット。
+    var states: [State] { [baseline] + undoStack + redoStack }
 
     /// 落ち着いた状態を取り込む。baseline と異なれば変更前 baseline を undo へ積み redo を捨てる。
     /// - Returns: 履歴が変化した（エントリを積んだ）か。

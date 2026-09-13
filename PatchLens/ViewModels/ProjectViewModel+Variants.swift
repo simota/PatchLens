@@ -12,29 +12,29 @@ extension ProjectViewModel {
     /// variant キー/ラベルは未使用の番号で自動採番し、mode を `.variants` に切り替える。
     /// 複数の `.source` 画像が共存するため、キャッシュは role でなく asset.id をキーにする。
     func importImageAsNewVariant(at url: URL) async throws {
-        // 画像取り込みは Undo 対象外。
-        try await withImageImportSuppressed {
-            let generation = documentGeneration
-            let result = try await imageImportService.loadImage(at: url)
-            // 読み込み中に New / Open でドキュメントが差し替わっていたら適用しない。
-            guard generation == documentGeneration else { return }
-            var asset = result.asset
-            asset.role = .source
-            let n = (variantAssets.count) + 1
-            // 既存キーと衝突しない番号まで進める。
-            var index = n
-            let existingKeys = Set(variantAssets.compactMap { $0.variant?.key })
-            while existingKeys.contains("v\(index)") { index += 1 }
-            asset.id = "v\(index)"
-            asset.variant = VariantRef(key: "v\(index)", label: "Variant \(index)")
-            project.images.append(asset)
-            imageCache[asset.id] = result.image
-            project.mode = .variants
-            setEditorMode(.variants)
-            // 最初のパネルをアクティブにする。
-            if activeVariantKey == nil {
-                activeVariantKey = asset.variant?.key
-            }
+        let generation = documentGeneration
+        let result = try await imageImportService.loadImage(at: url)
+        guard generation == documentGeneration else { return }
+        var asset = result.asset
+        asset.role = .source
+        var index = variantAssets.count + 1
+        // 削除を Undo したとき旧パネルへ戻せるよう、履歴内のキーも再利用しない。
+        let existingKeys = Set(history.states.flatMap { $0.images.compactMap { $0.variant?.key } })
+            .union(variantAssets.compactMap { $0.variant?.key })
+        while existingKeys.contains("v\(index)") { index += 1 }
+        asset.id = "v\(index)"
+        asset.variant = VariantRef(key: "v\(index)", label: "Variant \(index)")
+        applyImageImport { document in
+            // 過去の履歴で同じキーのパネルが削除前の状態にある場合にも重複させない。
+            document.images.removeAll { $0.variant?.key == asset.variant?.key }
+            document.images.append(asset)
+            document.mode = .variants
+            document.verdicts = []
+        }
+        imageCache[asset.id] = result.image
+        setEditorMode(.variants)
+        if activeVariantKey == nil {
+            activeVariantKey = asset.variant?.key
         }
     }
 
@@ -98,19 +98,22 @@ extension ProjectViewModel {
     /// 既存 variant パネルの画像だけを差し替える（key / label / 注釈の variantRects リンクは維持）。
     /// 「Replace」操作用。importImageAsNewVariant は新規パネル追加なので差し替えには使えない。
     func replaceVariantImage(key: String, url: URL) async throws {
-        try await withImageImportSuppressed {
-            let generation = documentGeneration
-            let result = try await imageImportService.loadImage(at: url)
-            guard generation == documentGeneration,
-                  let index = project.images.firstIndex(where: { $0.variant?.key == key }) else { return }
-            var asset = result.asset
-            asset.role = .source
-            // variants のキャッシュキー規約（asset.id == variantKey）と既存の variant 情報を維持する。
-            asset.id = key
-            asset.variant = project.images[index].variant
-            project.images[index] = asset
-            imageCache[key] = result.image
+        let generation = documentGeneration
+        let result = try await imageImportService.loadImage(at: url)
+        guard generation == documentGeneration,
+              let existing = project.images.first(where: { $0.variant?.key == key }) else { return }
+        var asset = result.asset
+        asset.role = .source
+        asset.id = key
+        applyImageImport { document in
+            guard let index = document.images.firstIndex(where: { $0.variant?.key == key }) else { return }
+            // ラベルは Undo 対象なので、各時点のパネル情報を維持して画像だけを差し替える。
+            var replacement = asset
+            replacement.variant = document.images[index].variant
+            document.images[index] = replacement
         }
+        imageCache[existing.id] = nil
+        imageCache[key] = result.image
     }
 
     /// 既存の選択注釈に新しいパネルの variantRect を追加・更新する（同一注釈を複数パネルにリンク）。
@@ -169,6 +172,7 @@ extension ProjectViewModel {
         // 確定しないと status=.candidate のままエクスポート（confirmed のみ描画）から脱落する。
         if !trimmed.isEmpty {
             project.annotations[index].status = .confirmed
+            project.annotations[index].exclusionReason = nil
         }
     }
 

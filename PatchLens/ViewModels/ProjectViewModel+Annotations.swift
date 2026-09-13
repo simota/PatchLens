@@ -37,9 +37,11 @@ extension ProjectViewModel {
                 project.diffGroups[index].status = .candidate
             }
         }
+        selectedAnnotationIDs.remove(id)
         if selectedAnnotationID == id {
-            selectedAnnotationID = nil
+            selectedAnnotationID = project.annotations.first { selectedAnnotationIDs.contains($0.id) }?.id
         }
+        if requestedInstructionFocusID == id { requestedInstructionFocusID = nil }
         if pendingRelationFromID == id {
             pendingRelationFromID = nil
         }
@@ -293,9 +295,11 @@ extension ProjectViewModel {
         let dy = b.y - a.y
         let lengthSquared = dx * dx + dy * dy
         guard lengthSquared > 0 else { return hypot(p.x - a.x, p.y - a.y) }
-        // 線分ではなく無限直線への垂線距離（端点偏差も含めて評価するため）。
-        let area = abs(dx * (a.y - p.y) - (a.x - p.x) * dy)
-        return area / sqrt(lengthSquared)
+        // 端点の外側まで折り返す軌跡も保持するため、無限直線ではなく線分への距離を使う。
+        // 例えば (0,0) → (100,0) → (1,0) の中間点は直線上でも線分から 99px 離れる。
+        let projection = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared
+        let t = min(1, max(0, projection))
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 
     /// クリック点に小さなテキストラベル注釈（`instruction` がラベル文字列）を落とす。
@@ -440,7 +444,7 @@ extension ProjectViewModel {
         minimumSize: CGFloat,
         bounds: CGRect
     ) -> RectValue {
-        let anchor: CGPoint
+        var anchor: CGPoint
         let prefersRight: Bool
         let prefersBottom: Bool
         switch handle {
@@ -457,6 +461,10 @@ extension ProjectViewModel {
             anchor = CGPoint(x: original.x, y: original.y)
             prefersRight = true; prefersBottom = true
         }
+
+        // 注釈は画像外へ移動でき、画像差し替えで境界外にもなる。固定角も画像内へ収める。
+        anchor.x = min(max(anchor.x, bounds.minX), bounds.maxX)
+        anchor.y = min(max(anchor.y, bounds.minY), bounds.maxY)
 
         func endpoint(_ raw: CGFloat, anchor: CGFloat, minBound: CGFloat, maxBound: CGFloat, prefersPositive: Bool) -> CGFloat {
             let clamped = min(max(raw, minBound), maxBound)

@@ -101,4 +101,87 @@ final class UndoAcrossSaveTests: XCTestCase {
         try vm.saveProject(to: pkg)
         XCTAssertTrue(FileManager.default.fileExists(atPath: packagedImage.path))
     }
+
+    @MainActor
+    func testDeletedVariantImageSurvivesSaveAndUndo() throws {
+        let root = try tempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("variant.png")
+        try makePNG(at: source)
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [ImageAsset(id: "v1", role: .source, path: source.path,
+                                     width: 32, height: 24, scale: 1, alignmentOffset: nil,
+                                     variant: VariantRef(key: "v1", label: "Web"))]
+        let vm = ProjectViewModel(project: project)
+        let packageURL = root.appendingPathComponent("project.patchlens", isDirectory: true)
+        try vm.saveProject(to: packageURL)
+        let savedPath = try XCTUnwrap(vm.project.images.first).path
+        try FileManager.default.removeItem(at: source)
+
+        vm.deleteVariant(key: "v1")
+        vm.commitUndoCheckpoint()
+        try vm.saveProject(to: packageURL)
+        XCTAssertTrue(vm.project.images.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: savedPath))
+
+        vm.undo()
+        XCTAssertEqual(vm.project.images.first?.path, savedPath)
+        XCTAssertNotNil(vm.image(forVariantKey: "v1"))
+    }
+
+    @MainActor
+    func testSaveAsCopiesImagesReferencedOnlyByUndoHistory() throws {
+        let root = try tempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("variant.png")
+        try makePNG(at: source)
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [ImageAsset(id: "v1", role: .source, path: source.path,
+                                     width: 32, height: 24, scale: 1, alignmentOffset: nil,
+                                     variant: VariantRef(key: "v1", label: "Web"))]
+        let vm = ProjectViewModel(project: project)
+        let originalPackage = root.appendingPathComponent("original.patchlens", isDirectory: true)
+        let newPackage = root.appendingPathComponent("copy.patchlens", isDirectory: true)
+        try vm.saveProject(to: originalPackage)
+        try FileManager.default.removeItem(at: source)
+        vm.deleteVariant(key: "v1")
+        vm.commitUndoCheckpoint()
+
+        try vm.saveProject(to: newPackage)
+        try FileManager.default.removeItem(at: originalPackage)
+        XCTAssertTrue(try ProjectStore().load(from: newPackage).images.isEmpty,
+                      "履歴だけが参照する画像を保存済みドキュメントのパネルへ追加しない")
+
+        vm.undo()
+        let restoredPath = try XCTUnwrap(vm.project.images.first).path
+        XCTAssertTrue(restoredPath.hasPrefix(newPackage.path + "/"))
+        XCTAssertNotNil(vm.image(forVariantKey: "v1"))
+        try vm.saveProject(to: newPackage)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: restoredPath))
+    }
+
+    @MainActor
+    func testImagesHeldOnlyByDiscardedUndoHistoryArePruned() throws {
+        let root = try tempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("variant.png")
+        try makePNG(at: source)
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [ImageAsset(id: "v1", role: .source, path: source.path,
+                                     width: 32, height: 24, scale: 1, alignmentOffset: nil,
+                                     variant: VariantRef(key: "v1", label: "Web"))]
+        let vm = ProjectViewModel(project: project)
+        let packageURL = root.appendingPathComponent("project.patchlens", isDirectory: true)
+        try vm.saveProject(to: packageURL)
+        let savedPath = try XCTUnwrap(vm.project.images.first).path
+        vm.deleteVariant(key: "v1")
+        vm.commitUndoCheckpoint()
+        try vm.saveProject(to: packageURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: savedPath))
+
+        vm.history.reset(to: vm.project)
+        try vm.saveProject(to: packageURL)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: savedPath))
+    }
 }

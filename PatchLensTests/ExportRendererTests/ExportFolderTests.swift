@@ -52,6 +52,26 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertTrue(name.hasPrefix("Untitled_"), "空タイトルは Untitled にフォールバック: \(name)")
     }
 
+    @MainActor
+    func testExportDirectoryReservationAvoidsExistingFilesAndFolders() throws {
+        let parent = try tempDir()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let existingFile = parent.appendingPathComponent("Repeated")
+        let contents = Data("existing export".utf8)
+        try contents.write(to: existingFile)
+        let vm = ProjectViewModel()
+
+        let first = try vm.createExportDirectory(in: parent, folderName: "Repeated")
+        let second = try vm.createExportDirectory(in: parent, folderName: "Repeated")
+
+        XCTAssertEqual(first.lastPathComponent, "Repeated_2")
+        XCTAssertEqual(second.lastPathComponent, "Repeated_3")
+        XCTAssertEqual(try Data(contentsOf: existingFile), contents)
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path, isDirectory: &isDirectory))
+        XCTAssertTrue(isDirectory.boolValue)
+    }
+
     // MARK: - Folder packaging
 
     /// ViewModel.export は選んだ親の直下に専用フォルダを作り、その中へ一式（README含む）を書く。
@@ -120,8 +140,7 @@ final class ExportFolderTests: XCTestCase {
         ]
 
         let first = try await vm.export(to: parent)
-        // フォルダ名は分（HHmm）粒度なので、別名を保証するためタイトルを変えて2回目。
-        vm.project.title = "Iter2"
+        // 同名・同じ分でも以前の成果物を上書きしないこと。
         let second = try await vm.export(to: parent)
 
         XCTAssertNotEqual(first.folderURL.path, second.folderURL.path, "再エクスポートは別フォルダ")
