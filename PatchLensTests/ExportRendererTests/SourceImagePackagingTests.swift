@@ -112,6 +112,30 @@ final class SourceImagePackagingTests: XCTestCase {
                        "the exported package must remain readable after the original is removed")
     }
 
+    func testExistingOutputSymlinkIsReplacedWithoutChangingItsTarget() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sourceURL = directory.appendingPathComponent("original.png")
+        try writeImage(to: sourceURL, width: 40)
+        let original = try Data(contentsOf: sourceURL)
+        let outputDirectory = directory.appendingPathComponent("export")
+        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+        let outputImage = outputDirectory.appendingPathComponent("annotated.png")
+        try FileManager.default.createSymbolicLink(at: outputImage, withDestinationURL: sourceURL)
+        var project = ProjectDocument.empty()
+        project.images = [asset(at: sourceURL, width: 40)]
+
+        _ = try await ExportRenderer().exportPackage(project: project, config: config, to: outputDirectory)
+
+        XCTAssertEqual(try Data(contentsOf: sourceURL), original,
+                       "replacing a previous export must not overwrite a linked source image")
+        let values = try outputImage.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        XCTAssertEqual(values.isSymbolicLink, false)
+        XCTAssertEqual(values.isRegularFile, true)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(outputImage as CFURL, nil))
+        XCTAssertEqual(CGImageSourceGetType(source) as String?, UTType.png.identifier)
+    }
+
     func testPixelDiffKeepsRequestedWidthDespiteFloatingPointRounding() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

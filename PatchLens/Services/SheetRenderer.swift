@@ -66,8 +66,8 @@ struct SheetRenderer {
     }
 
     /// シート全体を描画して CGImage を返す。
-    /// 論理レイアウト幅は config.outputWidth pt。最終ピクセル寸法は
-    /// round(outputWidth * outputScale) × round(totalHeight * outputScale)。
+    /// 論理レイアウト幅は min(config.outputWidth, maximumOutputDimension) pt。
+    /// 最終ピクセル寸法には、シート長辺の上限で制限したデバイス倍率を適用する。
     func render(project: ProjectDocument, config: ExportConfig, screenshot: AnnotatedScreenshot) -> CGImage? {
         guard config.outputWidth > 0, config.outputScale.isFinite else { return nil }
         let logicalWidth = min(config.outputWidth, Self.maximumOutputDimension)
