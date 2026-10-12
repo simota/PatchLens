@@ -83,7 +83,7 @@ final class VariantsViewModelTests: XCTestCase {
         let mapper = identityMapper()
         let viewRect = CGRect(x: 100, y: 50, width: 200, height: 80)
 
-        let ann = vm.addVariantRectAnnotation(viewRect: viewRect, variantKey: "v1", mapper: mapper)
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(viewRect: viewRect, variantKey: "v1", mapper: mapper))
 
         XCTAssertEqual(ann.mode, .variants)
         XCTAssertNil(ann.targetRect, "variants 注釈は targetRect を持たない")
@@ -103,11 +103,11 @@ final class VariantsViewModelTests: XCTestCase {
         let mapper = identityMapper()
 
         // まず Web パネルに注釈を作成する。
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 640, y: 120, width: 420, height: 56),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
 
         // 同一注釈に App パネルの rect を追加する（ID 連携）。
         vm.addOrUpdateVariantRect(
@@ -129,11 +129,11 @@ final class VariantsViewModelTests: XCTestCase {
         let vm = try await makeWebAppProject()
         let mapper = identityMapper()
 
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 0, y: 0, width: 100, height: 50),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
         // 同じ v1 を上書き（矩形を変更）。
         vm.addOrUpdateVariantRect(
             annotationID: ann.id,
@@ -156,11 +156,11 @@ final class VariantsViewModelTests: XCTestCase {
         let webMapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         let appMapper = CoordinateMapper(viewOrigin: .zero, zoom: 2.0, imageScale: 1.0)
 
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 10, y: 20, width: 100, height: 50),
             variantKey: "v1",
             mapper: webMapper
-        )
+        ))
         vm.addOrUpdateVariantRect(
             annotationID: ann.id,
             variantKey: "v2",
@@ -212,11 +212,11 @@ final class VariantsViewModelTests: XCTestCase {
     func testSetMoveDestination_VariantsMode_ConvertsExistingVariantRectToMove() async throws {
         let vm = try await makeWebAppProject()
         let mapper = identityMapper()
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 100, y: 50, width: 200, height: 80),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
 
         vm.setMoveDestination(
             toViewPoint: CGPoint(x: 400, y: 120),
@@ -240,11 +240,11 @@ final class VariantsViewModelTests: XCTestCase {
         let vm = try await makeWebAppProject()
         let mapper = identityMapper()
 
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 0, y: 0, width: 100, height: 50),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
         vm.addOrUpdateVariantRect(
             annotationID: ann.id, variantKey: "v2",
             viewRect: CGRect(x: 0, y: 0, width: 50, height: 30),
@@ -264,11 +264,11 @@ final class VariantsViewModelTests: XCTestCase {
         let vm = try await makeWebAppProject()
         let mapper = identityMapper()
 
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 100, y: 100, width: 200, height: 100),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
 
         // v1 パネル内ヒット。
         let hit = vm.variantAnnotationID(
@@ -293,11 +293,11 @@ final class VariantsViewModelTests: XCTestCase {
     func testUpdateVariantInstruction_addAndOverride() async throws {
         let vm = try await makeWebAppProject()
         let mapper = identityMapper()
-        let ann = vm.addVariantRectAnnotation(
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
             viewRect: CGRect(x: 0, y: 0, width: 100, height: 50),
             variantKey: "v1",
             mapper: mapper
-        )
+        ))
 
         vm.updateVariantInstruction("Web-specific text", variantKey: "v1", for: ann.id)
 

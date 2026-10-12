@@ -62,6 +62,28 @@ final class BadgeLayoutTests: XCTestCase {
         XCTAssertFalse(badge.intersects(target))
     }
 
+    func testCanvasBadgeUsesRightSideWhenTopAndBottomAreClipped() {
+        let target = CGRect(x: 0, y: 0, width: 80, height: 200)
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 220)
+        let badge = BadgeLayout.canvasBadgeRect(target: target, label: "M1", bounds: bounds)
+
+        XCTAssertTrue(bounds.contains(badge), "下端まで伸びた対象でも、右側に収まる ID を選ぶ")
+        XCTAssertFalse(badge.intersects(target))
+        XCTAssertEqual(badge.minX, target.maxX + 4)
+        XCTAssertEqual(badge.midY, target.midY)
+    }
+
+    func testCanvasBadgeUsesLeftSideNearBottomRightBoundary() {
+        let target = CGRect(x: 280, y: 0, width: 20, height: 180)
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let badge = BadgeLayout.canvasBadgeRect(target: target, label: "D1234", bounds: bounds)
+
+        XCTAssertTrue(bounds.contains(badge), "右端と下端の両方を実際の panel 境界で判定する")
+        XCTAssertFalse(badge.intersects(target))
+        XCTAssertEqual(badge.maxX, target.minX - 4)
+        XCTAssertEqual(badge.midY, target.midY)
+    }
+
     func testNonIntersectingDesiredIsUnchanged() {
         var placed: [CGRect] = [CGRect(x: 0, y: 0, width: 40, height: 30)]
         let desired = CGRect(x: 200, y: 200, width: 40, height: 30)

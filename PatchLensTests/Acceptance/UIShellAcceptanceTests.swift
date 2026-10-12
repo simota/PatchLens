@@ -70,7 +70,7 @@ final class UIShellAcceptanceTests: XCTestCase {
     @MainActor
     func testRAC3_DeleteAnnotationClearsSelection() throws {
         let vm = ProjectViewModel()
-        let a = vm.addRectangleAnnotation(from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper())
+        let a = try XCTUnwrap(vm.addRectangleAnnotation(from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()))
         XCTAssertEqual(vm.selectedAnnotationID, a.id)
 
         vm.deleteAnnotation(id: a.id)

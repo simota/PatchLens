@@ -33,6 +33,11 @@ extension AnnotatedCanvasView {
             x: (containerSize.width - renderedSize.width) / 2 + viewModel.canvasState.panOffset.width,
             y: (containerSize.height - renderedSize.height) / 2 + viewModel.canvasState.panOffset.height
         )
-        return CoordinateMapper(viewOrigin: origin, zoom: effectiveZoom, imageScale: 1.0)
+        return CoordinateMapper(
+            viewOrigin: origin,
+            zoom: effectiveZoom,
+            imageScale: 1.0,
+            viewBounds: CGRect(origin: .zero, size: containerSize)
+        )
     }
 }

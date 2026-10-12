@@ -54,7 +54,7 @@ extension ProjectViewModel {
         variantKey: String,
         mapper: CoordinateMapper,
         isConstraint: Bool = false
-    ) -> Annotation {
+    ) -> Annotation? {
         addVariantRectAnnotation(
             imageRect: mapper.viewToImage(viewRect),
             variantKey: variantKey,
@@ -69,10 +69,11 @@ extension ProjectViewModel {
         imageRect: RectValue,
         variantKey: String,
         isConstraint: Bool = false
-    ) -> Annotation {
+    ) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let variantRect = VariantRect(variantKey: variantKey, rect: imageRect, callout: nil)
         let annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: isConstraint ? .constraint : .layout,
             mode: .variants,
             targetRect: nil,
@@ -125,6 +126,7 @@ extension ProjectViewModel {
         mapper: CoordinateMapper
     ) {
         guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }) else { return }
+        let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: .variant(key: variantKey))
         let imageRect = mapper.viewToImage(viewRect)
         let newEntry = VariantRect(variantKey: variantKey, rect: imageRect, callout: nil)
         var rects = project.annotations[index].variantRects ?? []
@@ -134,6 +136,7 @@ extension ProjectViewModel {
             rects.append(newEntry)
         }
         project.annotations[index].variantRects = rects
+        if updatesMoveSource { recomputeMoveDelta(at: index, source: imageRect) }
         activeVariantKey = variantKey
     }
 
@@ -147,10 +150,13 @@ extension ProjectViewModel {
         guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }),
               let rectIndex = project.annotations[index].variantRects?.firstIndex(where: { $0.variantKey == variantKey })
         else { return }
+        let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: .variant(key: variantKey))
         let delta = mapper.scaleDragDelta(viewTranslation)
         project.annotations[index].variantRects?[rectIndex].rect.x += delta.width
         project.annotations[index].variantRects?[rectIndex].rect.y += delta.height
-        recomputeMoveDelta(at: index, source: project.annotations[index].variantRects?[rectIndex].rect)
+        if updatesMoveSource {
+            recomputeMoveDelta(at: index, source: project.annotations[index].variantRects?[rectIndex].rect)
+        }
     }
 
     /// variants モードの指示文オーバーライドを更新する。空文字は削除する。

@@ -12,7 +12,7 @@ final class EditorStateRegressionTests: XCTestCase {
         defer { removeFixtures(first, replacement) }
         let vm = ProjectViewModel()
         try await vm.loadImage(at: first)
-        let annotation = vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper())
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper()))
         vm.commitUndoCheckpoint()
         try await vm.loadImage(at: replacement)
 
@@ -132,31 +132,31 @@ final class EditorStateRegressionTests: XCTestCase {
         XCTAssertEqual(vm.variantAssets.compactMap { $0.variant?.key }, [newKey])
     }
 
-    func testDeletingUnfocusedSelectionRemovesOnlyThatID() {
+    func testDeletingUnfocusedSelectionRemovesOnlyThatID() throws {
         let vm = ProjectViewModel()
-        let first = vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper())
-        let second = vm.addPinAnnotation(atViewPoint: CGPoint(x: 80, y: 80), mapper: CoordinateMapper())
+        let first = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper()))
+        let second = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 80, y: 80), mapper: CoordinateMapper()))
         vm.selectAnnotation(first.id, multiSelect: true)
         vm.deleteAnnotation(id: second.id)
         XCTAssertEqual(vm.selectedAnnotationID, first.id)
         XCTAssertEqual(vm.selectedAnnotationIDs, [first.id])
     }
 
-    func testDeletingFocusedSelectionKeepsOtherSelectedAnnotations() {
+    func testDeletingFocusedSelectionKeepsOtherSelectedAnnotations() throws {
         let vm = ProjectViewModel()
-        let first = vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper())
-        let second = vm.addPinAnnotation(atViewPoint: CGPoint(x: 80, y: 80), mapper: CoordinateMapper())
+        let first = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper()))
+        let second = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 80, y: 80), mapper: CoordinateMapper()))
         vm.selectAnnotation(first.id, multiSelect: true)
         vm.deleteAnnotation(id: first.id)
         XCTAssertEqual(vm.selectedAnnotationID, second.id)
         XCTAssertEqual(vm.selectedAnnotationIDs, [second.id])
     }
 
-    func testUndoPrunesAllSelectionIDsAndPendingInstructionFocus() {
+    func testUndoPrunesAllSelectionIDsAndPendingInstructionFocus() throws {
         let vm = ProjectViewModel()
-        let first = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 20, height: 20), mapper: CoordinateMapper())
+        let first = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 20, height: 20), mapper: CoordinateMapper()))
         vm.commitUndoCheckpoint()
-        let second = vm.addRectangleAnnotation(viewRect: CGRect(x: 80, y: 80, width: 20, height: 20), mapper: CoordinateMapper())
+        let second = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 80, y: 80, width: 20, height: 20), mapper: CoordinateMapper()))
         vm.commitUndoCheckpoint()
         vm.selectAnnotation(first.id, multiSelect: true)
         XCTAssertEqual(vm.requestedInstructionFocusID, second.id)
@@ -194,11 +194,11 @@ final class EditorStateRegressionTests: XCTestCase {
         XCTAssertNil(vm.pendingRelationFromID)
     }
 
-    func testVariantInstructionClearsObsoleteExclusionReason() {
+    func testVariantInstructionClearsObsoleteExclusionReason() throws {
         let vm = ProjectViewModel(project: .empty(mode: .variants))
-        let annotation = vm.addVariantRectAnnotation(
+        let annotation = try XCTUnwrap(vm.addVariantRectAnnotation(
             imageRect: RectValue(x: 0, y: 0, width: 20, height: 20), variantKey: "v1"
-        )
+        ))
         vm.project.annotations[0].status = .ignored
         vm.project.annotations[0].exclusionReason = "Out of scope"
         vm.updateVariantInstruction("Increase spacing", variantKey: "v1", for: annotation.id)

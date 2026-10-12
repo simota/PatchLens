@@ -12,6 +12,9 @@ struct CoordinateMapper {
     var zoom: CGFloat = 1.0
     /// 画像の Retina scale（例: 2.0）。
     var imageScale: CGFloat = 1.0
+    /// この mapper を使うパネルの表示範囲（View Coordinate）。ズーム／pan 後もパネル自体は固定。
+    /// バッジの描画とヒットテストへ同じ clip 境界を渡す。画像座標への変換には使わない。
+    var viewBounds: CGRect? = nil
 
     func imageToView(_ rect: RectValue) -> CGRect {
         CGRect(

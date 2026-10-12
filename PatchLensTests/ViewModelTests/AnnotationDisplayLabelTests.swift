@@ -58,12 +58,12 @@ final class AnnotationDisplayLabelTests: XCTestCase {
     // MARK: - 削除で表示ラベルが繰り上がる（欠番が出ない）。内部 ID は不変。
 
     @MainActor
-    func testDeleteRenumbersDisplayLabelsButKeepsInternalIDs() {
+    func testDeleteRenumbersDisplayLabelsButKeepsInternalIDs() throws {
         let vm = makeRectVM()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let a1 = vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: rect(30), mapper: mapper)
-        let a3 = vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(30), mapper: mapper))
+        let a3 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper))
         XCTAssertEqual([a1.id, a2.id, a3.id], ["A1", "A2", "A3"])
 
         // 先頭（内部 A1）を削除 → 内部 ID は A2, A3 のまま、表示ラベルは A1, A2 へ繰り上がる。
@@ -77,17 +77,17 @@ final class AnnotationDisplayLabelTests: XCTestCase {
     // MARK: - ユーザー報告の核心: 作成 → undo → 再作成 で表示ラベルが A1 に戻る
 
     @MainActor
-    func testUndoThenCreateShowsLabelA1() {
+    func testUndoThenCreateShowsLabelA1() throws {
         let vm = makeRectVM()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let first = vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper)
+        let first = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper))
         XCTAssertEqual(first.id, "A1")
         vm.commitUndoCheckpoint()
         vm.undo()
         XCTAssertTrue(vm.project.annotations.isEmpty, "undo で注釈が消える")
 
         // 再作成: 内部 ID は再利用しないため A2 だが、表示ラベルは A1 から始まる。
-        let again = vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper)
+        let again = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper))
         XCTAssertEqual(again.id, "A2", "内部 ID は単調増加で再利用しない")
         XCTAssertEqual(vm.project.annotationDisplayLabel(for: again.id), "A1",
                        "undo 後の再作成でも表示番号は A1 から始まる（A2 始まりにならない）")

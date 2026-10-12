@@ -216,29 +216,29 @@ extension AnnotatedCanvasView {
 
                 switch viewModel.canvasState.tool {
                 case .pin:
-                    viewModel.addPinAnnotation(atViewPoint: value.location, mapper: mapper, rectRole: rectRole)
+                    handleAnnotationCreation(viewModel.addPinAnnotation(atViewPoint: value.location, mapper: mapper, rectRole: rectRole))
                 case .rectangle:
                     // タップでは 0×0 の縮退矩形ができるだけなので無視する（redaction/move と同じ規則）。
                     if isCreationTap { break }
-                    viewModel.addRectangleAnnotation(
+                    handleAnnotationCreation(viewModel.addRectangleAnnotation(
                         from: dragStart ?? value.startLocation,
                         to: value.location,
                         mapper: mapper,
                         rectRole: rectRole
-                    )
+                    ))
                 case .arrow:
                     // arrow は callout（単一座標系）のみを持ち target 役割でしか描画されないため、
                     // beforeAfter パネルでは作成しない（freehand と同方針）。
                     if rectRole != .target || isCreationTap { break }
-                    viewModel.addArrowAnnotation(
+                    handleAnnotationCreation(viewModel.addArrowAnnotation(
                         from: dragStart ?? value.startLocation,
                         to: value.location,
                         mapper: mapper
-                    )
+                    ))
                 case .text:
                     // text ラベルも target 役割でのみ描画される。
                     if rectRole != .target { break }
-                    viewModel.addTextAnnotation(atViewPoint: value.location, mapper: mapper)
+                    handleAnnotationCreation(viewModel.addTextAnnotation(atViewPoint: value.location, mapper: mapper))
                 case .freehand:
                     if rectRole != .target { break }
                     // タップで既存オブジェクトに当たったら select ツールへ自動切替して選択する
@@ -252,7 +252,7 @@ extension AnnotatedCanvasView {
                     // 蓄積した軌跡から自由曲線注釈を作る。始点も含めるため value.location を末尾に補う。
                     var points = freehandPoints
                     points.append(value.location)
-                    viewModel.addFreehandAnnotation(viewPoints: points, mapper: mapper)
+                    handleAnnotationCreation(viewModel.addFreehandAnnotation(viewPoints: points, mapper: mapper))
                 case .zoomInset:
                     // タップは 0×0 の切り出し矩形になるため無視する。
                     if isCreationTap { break }
@@ -265,12 +265,12 @@ extension AnnotatedCanvasView {
                 case .constraint:
                     // タップ 1 回で面積 0 の「Do not change」確定注釈ができてしまうのを防ぐ。
                     if isCreationTap { break }
-                    viewModel.addConstraintAnnotation(
+                    handleAnnotationCreation(viewModel.addConstraintAnnotation(
                         from: dragStart ?? value.startLocation,
                         to: value.location,
                         mapper: mapper,
                         rectRole: rectRole
-                    )
+                    ))
                 case .redaction:
                     // マスクは single（target）でのみ描画・管理される。
                     if rectRole != .target { break }
@@ -315,7 +315,7 @@ extension AnnotatedCanvasView {
                             rectRole: rectRole
                         )
                     } else {
-                        viewModel.addMoveAnnotation(from: start, to: value.location, mapper: mapper, rectRole: rectRole)
+                        handleAnnotationCreation(viewModel.addMoveAnnotation(from: start, to: value.location, mapper: mapper, rectRole: rectRole))
                     }
                 case .relation:
                     let isTap = value.translation.width * value.translation.width

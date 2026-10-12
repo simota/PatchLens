@@ -23,22 +23,22 @@ final class StableAnnotationIDTests: XCTestCase {
     // MARK: - 削除後に番号を再利用しない（核心）
 
     @MainActor
-    func testDeletedNumberIsNotReused() {
+    func testDeletedNumberIsNotReused() throws {
         let vm = makeRectVM()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let a1 = vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: rect(30), mapper: mapper)
-        let a3 = vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(30), mapper: mapper))
+        let a3 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper))
         XCTAssertEqual([a1.id, a2.id, a3.id], ["A1", "A2", "A3"])
 
         // 最大番号 A3 を削除してから新規作成しても A3 は再利用されず A4 になる。
         vm.deleteAnnotation(id: a3.id)
-        let a4 = vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper)
+        let a4 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(60), mapper: mapper))
         XCTAssertEqual(a4.id, "A4", "削除済み番号 A3 を再利用してはならない")
 
         // 途中（A1）を削除しても採番は単調増加を維持する。
         vm.deleteAnnotation(id: a1.id)
-        let a5 = vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper)
+        let a5 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: rect(0), mapper: mapper))
         XCTAssertEqual(a5.id, "A5")
     }
 

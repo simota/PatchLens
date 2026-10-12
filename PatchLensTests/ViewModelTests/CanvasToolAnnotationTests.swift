@@ -68,15 +68,15 @@ final class CanvasToolAnnotationTests: XCTestCase {
     // MARK: - addConstraintAnnotation: constraint type + doNotChange + image-coord rect
 
     @MainActor
-    func testAddConstraintAnnotation_IdentityMapper() {
+    func testAddConstraintAnnotation_IdentityMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
 
-        let annotation = vm.addConstraintAnnotation(
+        let annotation = try XCTUnwrap(vm.addConstraintAnnotation(
             from: CGPoint(x: 48, y: 32),
             to: CGPoint(x: 200, y: 80),
             mapper: mapper
-        )
+        ))
 
         XCTAssertEqual(annotation.type, .constraint)
         XCTAssertTrue(annotation.doNotChange, "constraint must set doNotChange=true")
@@ -96,13 +96,13 @@ final class CanvasToolAnnotationTests: XCTestCase {
     /// identity mapper, start=(60,80) end=(160,180):
     /// imageStart=(60,80), imageEnd=(160,180), bbox x=60,y=80,w=100,h=100
     @MainActor
-    func testAddArrowAnnotation_IdentityMapper() {
+    func testAddArrowAnnotation_IdentityMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         let start = CGPoint(x: 60, y: 80)
         let end   = CGPoint(x: 160, y: 180)
 
-        let annotation = vm.addArrowAnnotation(from: start, to: end, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addArrowAnnotation(from: start, to: end, mapper: mapper))
 
         XCTAssertEqual(annotation.shape, .arrow)
         XCTAssertEqual(vm.selectedAnnotationID, annotation.id)
@@ -124,13 +124,13 @@ final class CanvasToolAnnotationTests: XCTestCase {
     /// zoom=2 mapper, start=(100,200) end=(200,300):
     /// imageStart=(50,100), imageEnd=(100,150), bbox x=50,y=100,w=50,h=50
     @MainActor
-    func testAddArrowAnnotation_ZoomMapper() {
+    func testAddArrowAnnotation_ZoomMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 2.0, imageScale: 1.0)
         let start = CGPoint(x: 100, y: 200)
         let end   = CGPoint(x: 200, y: 300)
 
-        let annotation = vm.addArrowAnnotation(from: start, to: end, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addArrowAnnotation(from: start, to: end, mapper: mapper))
 
         let callout = try! XCTUnwrap(annotation.callout)
         XCTAssertEqual(callout.arrowStart.x, 50,  accuracy: 0.001)
@@ -148,11 +148,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
     // MARK: - addArrowAnnotation: sequential IDs
 
     @MainActor
-    func testAddArrowAnnotation_SequentialIDs() {
+    func testAddArrowAnnotation_SequentialIDs() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let a1 = vm.addArrowAnnotation(from: .zero, to: CGPoint(x: 10, y: 10), mapper: mapper)
-        let a2 = vm.addArrowAnnotation(from: .zero, to: CGPoint(x: 20, y: 20), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addArrowAnnotation(from: .zero, to: CGPoint(x: 10, y: 10), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addArrowAnnotation(from: .zero, to: CGPoint(x: 20, y: 20), mapper: mapper))
         XCTAssertEqual(a1.id, "A1")
         XCTAssertEqual(a2.id, "A2")
         XCTAssertEqual(vm.project.annotations.count, 2)
@@ -162,11 +162,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// identity mapper, click=(100,200): targetRect = (100,200,4,4)
     @MainActor
-    func testAddTextAnnotation_IdentityMapper() {
+    func testAddTextAnnotation_IdentityMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
 
-        let annotation = vm.addTextAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addTextAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper))
 
         XCTAssertEqual(annotation.shape, .text)
         XCTAssertEqual(vm.selectedAnnotationID, annotation.id)
@@ -181,11 +181,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// zoom=2 mapper, click=(60,100): imageOrigin=(30,50), targetRect=(30,50,4,4)
     @MainActor
-    func testAddTextAnnotation_ZoomMapper() {
+    func testAddTextAnnotation_ZoomMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 2.0, imageScale: 1.0)
 
-        let annotation = vm.addTextAnnotation(atViewPoint: CGPoint(x: 60, y: 100), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addTextAnnotation(atViewPoint: CGPoint(x: 60, y: 100), mapper: mapper))
 
         let rect = try! XCTUnwrap(annotation.targetRect)
         XCTAssertEqual(rect.x,  30, accuracy: 0.001)
@@ -336,12 +336,12 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// rect 注釈の左上角からはみ出す ID バッジ領域のクリックでもヒットする。
     @MainActor
-    func testAnnotationID_HitsBadgeOutsideTargetRect() {
+    func testAnnotationID_HitsBadgeOutsideTargetRect() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         // targetRect (100,100,80,40)。バッジは左上角 (100,100) を中心に置かれる。
-        let rect = vm.addRectangleAnnotation(
-            from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper)
+        let rect = try XCTUnwrap(vm.addRectangleAnnotation(
+            from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper))
 
         // 矩形の外（角の左上 10pt）= バッジ領域内。
         let hitOutsideRect = vm.annotationID(atViewPoint: CGPoint(x: 90, y: 92), mapper: mapper)
@@ -354,11 +354,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// arrow 注釈は始点に置かれた ID バッジ領域のクリックでヒットする。
     @MainActor
-    func testAnnotationID_HitsArrowBadgeAtStart() {
+    func testAnnotationID_HitsArrowBadgeAtStart() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let arrow = vm.addArrowAnnotation(
-            from: CGPoint(x: 200, y: 200), to: CGPoint(x: 260, y: 205), mapper: mapper)
+        let arrow = try XCTUnwrap(vm.addArrowAnnotation(
+            from: CGPoint(x: 200, y: 200), to: CGPoint(x: 260, y: 205), mapper: mapper))
 
         // 描画（AnnotationLayerView.positionedBadge）と同じ BadgeLayout 計算でバッジ位置を求め、
         // その中心クリックでヒットすること（描画とヒットテストの一致）を検証する。
@@ -376,10 +376,10 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// text 注釈は targetRect が極小(4x4)でも、ラベル領域のクリックでヒットする。
     @MainActor
-    func testAnnotationID_HitsTextLabelRegion() {
+    func testAnnotationID_HitsTextLabelRegion() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let text = vm.addTextAnnotation(atViewPoint: CGPoint(x: 300, y: 300), mapper: mapper)
+        let text = try XCTUnwrap(vm.addTextAnnotation(atViewPoint: CGPoint(x: 300, y: 300), mapper: mapper))
 
         // ラベルは origin+(4,4) から右下へ広がる。targetRect(4x4) の外側でもヒットする。
         let hit = vm.annotationID(atViewPoint: CGPoint(x: 350, y: 312), mapper: mapper)
@@ -391,12 +391,12 @@ final class CanvasToolAnnotationTests: XCTestCase {
     /// ほぼ水平な矢印（bbox の高さが極薄）でも、線上のクリックでヒットする。
     /// 従来は bbox 依存で線中央を外すと当たらなかった（本修正の核心）。
     @MainActor
-    func testAnnotationID_HitsNearlyHorizontalArrowLine() {
+    func testAnnotationID_HitsNearlyHorizontalArrowLine() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         // start=(100,200) end=(300,202): bbox 高さ 2px（極薄）。
-        let arrow = vm.addArrowAnnotation(
-            from: CGPoint(x: 100, y: 200), to: CGPoint(x: 300, y: 202), mapper: mapper)
+        let arrow = try XCTUnwrap(vm.addArrowAnnotation(
+            from: CGPoint(x: 100, y: 200), to: CGPoint(x: 300, y: 202), mapper: mapper))
 
         // 線の中央付近 (200,201±) を、bbox を外す位置でクリック。
         let onLine = vm.annotationID(atViewPoint: CGPoint(x: 200, y: 205), mapper: mapper)
@@ -409,11 +409,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// ほぼ垂直な矢印（bbox の幅が極薄）でも、線上のクリックでヒットする。
     @MainActor
-    func testAnnotationID_HitsNearlyVerticalArrowLine() {
+    func testAnnotationID_HitsNearlyVerticalArrowLine() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let arrow = vm.addArrowAnnotation(
-            from: CGPoint(x: 200, y: 100), to: CGPoint(x: 203, y: 300), mapper: mapper)
+        let arrow = try XCTUnwrap(vm.addArrowAnnotation(
+            from: CGPoint(x: 200, y: 100), to: CGPoint(x: 203, y: 300), mapper: mapper))
 
         let onLine = vm.annotationID(atViewPoint: CGPoint(x: 205, y: 200), mapper: mapper)
         XCTAssertEqual(onLine, arrow.id, "薄い縦矢印でも線への近接でヒットする")
@@ -569,11 +569,11 @@ final class CanvasToolAnnotationTests: XCTestCase {
 
     /// 注釈タップ: select へ切替わり、その注釈が選択される。
     @MainActor
-    func testAdoptSelectToolIfObjectTapped_HitsAnnotation_SwitchesToSelectAndSelects() {
+    func testAdoptSelectToolIfObjectTapped_HitsAnnotation_SwitchesToSelectAndSelects() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let rect = vm.addRectangleAnnotation(
-            from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper)
+        let rect = try XCTUnwrap(vm.addRectangleAnnotation(
+            from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper))
         vm.selectTool(.move)
 
         let hit = vm.adoptSelectToolIfObjectTapped(

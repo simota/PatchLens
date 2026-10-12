@@ -8,7 +8,7 @@ import CoreGraphics
 final class DeleteAnnotationCleanupTests: XCTestCase {
 
     @MainActor
-    private func makeVMWithAnnotation() -> (ProjectViewModel, Annotation.ID) {
+    private func makeVMWithAnnotation() throws -> (ProjectViewModel, Annotation.ID) {
         let vm = ProjectViewModel()
         vm.newProject(mode: .single)
         vm.project.images = [
@@ -16,15 +16,15 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
                        width: 100, height: 100, scale: 1, alignmentOffset: nil)
         ]
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let ann = vm.addRectangleAnnotation(
-            viewRect: CGRect(x: 10, y: 10, width: 40, height: 20), mapper: mapper)
+        let ann = try XCTUnwrap(vm.addRectangleAnnotation(
+            viewRect: CGRect(x: 10, y: 10, width: 40, height: 20), mapper: mapper))
         return (vm, ann.id)
     }
 
     /// 注釈削除で、その注釈を指す ZoomInset と verdict が一緒に取り除かれる。
     @MainActor
-    func testDeleteRemovesDanglingZoomInsetAndVerdict() {
-        let (vm, id) = makeVMWithAnnotation()
+    func testDeleteRemovesDanglingZoomInsetAndVerdict() throws {
+        let (vm, id) = try makeVMWithAnnotation()
         vm.project.zoomInsets = [
             ZoomInset(id: "Z1", annotationId: id, title: "zoom",
                       beforeCropRect: nil, afterCropRect: nil, variantCropRects: nil,
@@ -43,8 +43,8 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
 
     /// 関係ない別注釈を指す従属データは残す（過剰削除防止）。
     @MainActor
-    func testDeleteKeepsUnrelatedDependents() {
-        let (vm, id) = makeVMWithAnnotation()
+    func testDeleteKeepsUnrelatedDependents() throws {
+        let (vm, id) = try makeVMWithAnnotation()
         vm.project.zoomInsets = [
             ZoomInset(id: "Z9", annotationId: "A999", title: "other",
                       beforeCropRect: nil, afterCropRect: nil, variantCropRects: nil,
@@ -57,8 +57,8 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
     /// 注釈削除で、Design Directive の excludes からもその ID が取り除かれる。
     /// 残すと instructions.md / annotations.json に存在しない ID が出力される。
     @MainActor
-    func testDeleteRemovesIDFromDirectiveExcludes() {
-        let (vm, id) = makeVMWithAnnotation()
+    func testDeleteRemovesIDFromDirectiveExcludes() throws {
+        let (vm, id) = try makeVMWithAnnotation()
         vm.project.directives = [
             ProjectDirective(id: "D1", type: .modernize, excludes: [id, "A999"])
         ]
@@ -72,7 +72,7 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
     /// Accept で昇格した注釈を削除すると、昇格元の .confirmed DiffGroup が候補へ戻る。
     /// 戻さないと carryOverDiffStatuses が confirmed を再検出後も引き継ぎ、候補が二度と復活しない。
     @MainActor
-    func testDeletePromotedAnnotation_RevertsConfirmedDiffGroupToCandidate() {
+    func testDeletePromotedAnnotation_RevertsConfirmedDiffGroupToCandidate() throws {
         let vm = ProjectViewModel()
         vm.project = ProjectDocument.empty(mode: .beforeAfter)
         let group = DiffGroup(
@@ -82,7 +82,7 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
             diffPixels: 100, classification: "changed", confidence: 0.9
         )
         vm.project.diffGroups = [group]
-        let promoted = vm.acceptDiffGroup(group)
+        let promoted = try XCTUnwrap(vm.acceptDiffGroup(group))
         XCTAssertEqual(vm.project.diffGroups[0].status, .confirmed, "Accept で confirmed になる")
 
         vm.deleteAnnotation(id: promoted.id)
@@ -94,8 +94,8 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
     /// UX-4: 削除すると lastDeletedAnnotationLabel に表示ラベル（"A1" 形式）がセットされる。
     /// トースト表示側（EditorView）はこのラベルを onChange で拾う。
     @MainActor
-    func testDeleteSetsLastDeletedAnnotationLabel() {
-        let (vm, id) = makeVMWithAnnotation()
+    func testDeleteSetsLastDeletedAnnotationLabel() throws {
+        let (vm, id) = try makeVMWithAnnotation()
         XCTAssertNil(vm.lastDeletedAnnotationLabel, "削除前は未設定")
 
         vm.deleteAnnotation(id: id)
@@ -106,8 +106,8 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
 
     /// 存在しない ID を渡しても（no-op 削除）トーストラベルは更新されない。
     @MainActor
-    func testDeleteUnknownID_DoesNotSetLastDeletedAnnotationLabel() {
-        let (vm, _) = makeVMWithAnnotation()
+    func testDeleteUnknownID_DoesNotSetLastDeletedAnnotationLabel() throws {
+        let (vm, _) = try makeVMWithAnnotation()
         vm.deleteAnnotation(id: "does-not-exist")
         XCTAssertNil(vm.lastDeletedAnnotationLabel, "存在しない ID の削除はトーストを出さない")
     }

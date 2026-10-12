@@ -4,17 +4,17 @@ import CoreGraphics
 
 final class DirectiveExclusionLabelsTests: XCTestCase {
     @MainActor
-    func testDisplayedLabelsResolveAfterAnnotationDeletion() {
+    func testDisplayedLabelsResolveAfterAnnotationDeletion() throws {
         let viewModel = ProjectViewModel()
-        let first = viewModel.addRectangleAnnotation(
+        let first = try XCTUnwrap(viewModel.addRectangleAnnotation(
             from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()
-        )
-        let second = viewModel.addRectangleAnnotation(
+        ))
+        let second = try XCTUnwrap(viewModel.addRectangleAnnotation(
             from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()
-        )
-        let third = viewModel.addRectangleAnnotation(
+        ))
+        let third = try XCTUnwrap(viewModel.addRectangleAnnotation(
             from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()
-        )
+        ))
         viewModel.deleteAnnotation(id: first.id)
 
         XCTAssertEqual(viewModel.project.annotationDisplayLabel(for: second.id), "A1")

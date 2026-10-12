@@ -92,7 +92,7 @@ extension AnnotatedCanvasView {
                 width: max(24, width),
                 height: max(24, height)
             )
-            viewModel.addRectangleAnnotation(viewRect: mapper.imageToView(imageRect), mapper: mapper)
+            handleAnnotationCreation(viewModel.addRectangleAnnotation(viewRect: mapper.imageToView(imageRect), mapper: mapper))
             return .handled
         }
         .onDeleteCommand(perform: deleteSelectedAnnotation)

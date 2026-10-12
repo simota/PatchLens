@@ -48,10 +48,12 @@ extension ProjectViewModel {
 
     /// 差分候補を編集可能な注釈へ昇格させる。昇格後は元の DiffGroup を候補集合から外す
     /// （status を .confirmed にする）ため、黄色の候補ハイライトと注釈が二重表示されない。
+    /// 採番容量が無い場合は nil を返し、候補の状態や選択を変更しない。
     @discardableResult
-    func acceptDiffGroup(_ group: DiffGroup) -> Annotation {
+    func acceptDiffGroup(_ group: DiffGroup) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .layout,
             mode: .beforeAfter,
             targetRect: nil,
@@ -85,7 +87,7 @@ extension ProjectViewModel {
         // 受理中に diffGroups を変更するため、候補のスナップショットを走査する。
         let candidates = project.diffGroups.filter { $0.status == .candidate }
         for group in candidates {
-            acceptDiffGroup(group)
+            guard acceptDiffGroup(group) != nil else { break }
         }
     }
 }

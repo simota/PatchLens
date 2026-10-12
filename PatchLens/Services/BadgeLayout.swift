@@ -30,18 +30,18 @@ enum BadgeLayout {
     }
 
     /// ID マーカーの描画とヒットテストが共有する、対象矩形の外側の配置。
-    /// 画像左上でもバッジ全体を非負座標に保ち、対象内容を覆わない。
-    static func canvasBadgeRect(target: CGRect, label: String) -> CGRect {
+    /// 実際のパネル範囲を使い、下側・右側の clip も避ける。範囲が不明な単体利用時のみ非負領域へ退避する。
+    static func canvasBadgeRect(target: CGRect, label: String, bounds: CGRect? = nil) -> CGRect {
         outsideBadgeRect(
             target: target,
             badgeSize: estimatedBadgeSize(for: label),
             gap: 4,
-            bounds: nonNegativeBounds
+            bounds: bounds ?? nonNegativeBounds
         )
     }
 
-    /// キャンバス描画用のバッジ配置有効領域。原点（パネル左上）より外＝負座標に置くと
-    /// `.clipped()` でバッジごと消えるため、非負領域へフォールバックさせる。
+    /// パネル範囲が不明な場合のフォールバック。実際のキャンバス描画では
+    /// `CoordinateMapper.viewBounds` を使い、右端・下端も含めて配置を制約する。
     static let nonNegativeBounds = CGRect(
         x: 0, y: 0,
         width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude

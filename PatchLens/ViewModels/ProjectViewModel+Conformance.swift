@@ -115,10 +115,11 @@ extension ProjectViewModel {
 
     // MARK: - Conformance-Driven Re-Request（収束ループ）
 
-    /// 次ラウンド依頼を開始できるか。flag ON + 検証像あり + 未解決(violated/unclear)が1件以上。
+    /// 次ラウンド依頼を開始できるか。flag ON + 検証像あり + 未解決(violated/unclear)が1件以上 + round に空きがある。
     /// single / beforeAfter の両モードに対応。すべて満たすときだけ Verify UI に「次ラウンドを生成」を出す。
     var canStartFollowUpRound: Bool {
         conformancePassAvailable
+            && project.round < Int.max
             && project.verifyImageRef != nil
             && project.verdicts.contains { $0.verdict == .violated || $0.verdict == .unclear }
     }
@@ -147,7 +148,7 @@ extension ProjectViewModel {
     /// （runConformancePass と同方針の UI フリーズ防止）。推定中にドキュメントや verify が
     /// 差し替わった場合は適用しない（stale 結果の書き戻し防止）。
     func startFollowUpRound() {
-        guard conformancePassAvailable else { return }
+        guard conformancePassAvailable, project.round < Int.max else { return }
         guard !project.verdicts.isEmpty, let verifyAsset = project.verifyImageRef else { return }
 
         let promotedImage = verifyImage()
@@ -191,7 +192,7 @@ extension ProjectViewModel {
     /// 集計は適用時点の `project.verdicts` で行う（アライメント推定待ちの間に手動 override
     /// され得るため、開始時のスナップショットではなく現在値を使う）。
     private func applyFollowUpRound(verifyAsset: ImageAsset, promotedImage: CGImage?, alignment: AlignmentResult?) {
-        guard !project.verdicts.isEmpty else { return }
+        guard !project.verdicts.isEmpty, project.round < Int.max else { return }
 
         // 1. 現ラウンドをスナップショット（解決/残差の集計付き）。
         let resolvedCount = project.verdicts.filter { $0.verdict == .satisfied }.count

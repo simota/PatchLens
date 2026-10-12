@@ -9,13 +9,13 @@ final class PinAnnotationTests: XCTestCase {
 
     /// 連続してピンを落とすと A1, A2, A3 と採番される。
     @MainActor
-    func testPinAnnotation_SequentialIDs() {
+    func testPinAnnotation_SequentialIDs() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
 
-        let a1 = vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 20), mapper: mapper)
-        let a2 = vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 60), mapper: mapper)
-        let a3 = vm.addPinAnnotation(atViewPoint: CGPoint(x: 90, y: 80), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 20), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 60), mapper: mapper))
+        let a3 = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 90, y: 80), mapper: mapper))
 
         XCTAssertEqual(a1.id, "A1")
         XCTAssertEqual(a2.id, "A2")
@@ -27,12 +27,12 @@ final class PinAnnotationTests: XCTestCase {
 
     /// identity mapper でクリック点 (100, 200)。targetRect は 32×32 でクリック点を中心とする。
     @MainActor
-    func testPinAnnotation_TargetRectCenteredOnClickPoint_IdentityMapper() {
+    func testPinAnnotation_TargetRectCenteredOnClickPoint_IdentityMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         let clickPoint = CGPoint(x: 100, y: 200)
 
-        let annotation = vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper))
 
         // size
         XCTAssertEqual(annotation.targetRect?.width ?? 0, 32, accuracy: 0.001)
@@ -48,12 +48,12 @@ final class PinAnnotationTests: XCTestCase {
     /// zoom=2 mapper でクリック点 (100, 200)。
     /// viewToImage → center=(50, 100)、targetRect: x=34, y=84, w=32, h=32。
     @MainActor
-    func testPinAnnotation_TargetRectCenteredOnClickPoint_ZoomMapper() {
+    func testPinAnnotation_TargetRectCenteredOnClickPoint_ZoomMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 2.0, imageScale: 1.0)
         let clickPoint = CGPoint(x: 100, y: 200)
 
-        let annotation = vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper))
 
         // image-coord center = (100/2, 200/2) = (50, 100)
         XCTAssertEqual(annotation.targetRect?.width ?? 0, 32, accuracy: 0.001)
@@ -67,12 +67,12 @@ final class PinAnnotationTests: XCTestCase {
     /// viewOrigin=(40, 60), zoom=1, imageScale=1 でクリック点 (100, 200)。
     /// image-coord center = (60, 140)、targetRect: x=44, y=124, w=32, h=32。
     @MainActor
-    func testPinAnnotation_TargetRectCenteredOnClickPoint_PanMapper() {
+    func testPinAnnotation_TargetRectCenteredOnClickPoint_PanMapper() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: CGPoint(x: 40, y: 60), zoom: 1.0, imageScale: 1.0)
         let clickPoint = CGPoint(x: 100, y: 200)
 
-        let annotation = vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: clickPoint, mapper: mapper))
 
         // image-coord x = (100 - 40) / 1 = 60, y = (200 - 60) / 1 = 140
         XCTAssertEqual(annotation.targetRect?.x ?? -1, 44, accuracy: 0.001)   // 60 - 16
@@ -84,12 +84,12 @@ final class PinAnnotationTests: XCTestCase {
     // MARK: - addPinAnnotation: selectedAnnotationID updates
 
     @MainActor
-    func testPinAnnotation_SetsSelectedAnnotationID() {
+    func testPinAnnotation_SetsSelectedAnnotationID() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
         XCTAssertNil(vm.selectedAnnotationID)
 
-        let annotation = vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper))
 
         XCTAssertEqual(vm.selectedAnnotationID, annotation.id)
     }
@@ -97,10 +97,10 @@ final class PinAnnotationTests: XCTestCase {
     // MARK: - updateDoNotChange: sets flag
 
     @MainActor
-    func testUpdateDoNotChange_SetsFlag() {
+    func testUpdateDoNotChange_SetsFlag() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let annotation = vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper))
         XCTAssertFalse(annotation.doNotChange)
 
         vm.updateDoNotChange(true, for: annotation.id)
@@ -113,10 +113,10 @@ final class PinAnnotationTests: XCTestCase {
     // MARK: - updateDoNotChange: syncs type to constraint when true
 
     @MainActor
-    func testUpdateDoNotChange_TruePromotesToConstraintType() {
+    func testUpdateDoNotChange_TruePromotesToConstraintType() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let annotation = vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper))
         // initial type is .layout (from pin)
         XCTAssertEqual(annotation.type, .layout)
 
@@ -129,10 +129,10 @@ final class PinAnnotationTests: XCTestCase {
     // MARK: - updateDoNotChange: reverts type from constraint when false
 
     @MainActor
-    func testUpdateDoNotChange_FalseRevertsConstraintType() {
+    func testUpdateDoNotChange_FalseRevertsConstraintType() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let annotation = vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: .zero, mapper: mapper))
         vm.updateDoNotChange(true, for: annotation.id)
 
         vm.updateDoNotChange(false, for: annotation.id)
@@ -149,7 +149,7 @@ final class PinAnnotationTests: XCTestCase {
     func testUpdateDoNotChange_CodableRoundTrip() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let annotation = vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 50), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 50), mapper: mapper))
         vm.updateInstruction("Keep navbar unchanged.", for: annotation.id)
         vm.updateDoNotChange(true, for: annotation.id)
 

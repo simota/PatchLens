@@ -62,7 +62,7 @@ struct RedactionLayerView: View {
         }
 
         // ヒットテストと共有する外側配置。左上端のマスクでも ID が欠けない。
-        let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: redaction.id)
+        let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: redaction.id, bounds: mapper.viewBounds)
         maskBadge(id: redaction.id, isSelected: isSelected)
             .position(x: badgeRect.midX, y: badgeRect.midY)
     }

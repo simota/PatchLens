@@ -76,9 +76,10 @@ extension ProjectViewModel {
     }
 
     @discardableResult
-    func addRectangleAnnotation(viewRect: CGRect, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation {
+    func addRectangleAnnotation(viewRect: CGRect, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         var annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .layout,
             mode: project.mode,
             targetRect: nil,
@@ -104,7 +105,8 @@ extension ProjectViewModel {
     /// 変更禁止領域（constraint）をドラッグで配置する。`type=.constraint`/`doNotChange=true` を
     /// 自動付与し、既定の指示文を入れて即座に有効な制約にする（docs/spec/07・製品本質「何を変えないか」）。
     @discardableResult
-    func addConstraintAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation {
+    func addConstraintAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let viewRect = CGRect(
             x: min(start.x, end.x),
             y: min(start.y, end.y),
@@ -112,7 +114,7 @@ extension ProjectViewModel {
             height: abs(end.y - start.y)
         )
         var annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .constraint,
             mode: project.mode,
             targetRect: nil,
@@ -136,7 +138,8 @@ extension ProjectViewModel {
 
     /// クリック点に小さな既定矩形（画像座標で 32x32px、点を中心）の注釈を落とし、ID バッジを付与する。
     @discardableResult
-    func addPinAnnotation(atViewPoint point: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation {
+    func addPinAnnotation(atViewPoint point: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let center = mapper.viewToImage(CGRect(origin: point, size: .zero))
         let size: CGFloat = 32
         let pinRect = RectValue(
@@ -146,7 +149,7 @@ extension ProjectViewModel {
             height: size
         )
         var annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .layout,
             mode: project.mode,
             targetRect: nil,
@@ -169,7 +172,7 @@ extension ProjectViewModel {
     }
 
     @discardableResult
-    func addRectangleAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation {
+    func addRectangleAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation? {
         let viewRect = CGRect(
             x: min(start.x, end.x),
             y: min(start.y, end.y),
@@ -182,7 +185,8 @@ extension ProjectViewModel {
     /// ビュー座標の 2 点から矢印注釈を作る。始点/終点は画像座標で callout に保持し、
     /// targetRect は両点のバウンディングボックス（footer 座標・instruction 列で利用）。
     @discardableResult
-    func addArrowAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper) -> Annotation {
+    func addArrowAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let imageStart = mapper.viewToImage(CGRect(origin: start, size: .zero))
         let imageEnd = mapper.viewToImage(CGRect(origin: end, size: .zero))
         let startPoint = PointValue(x: imageStart.x, y: imageStart.y)
@@ -194,7 +198,7 @@ extension ProjectViewModel {
             height: abs(endPoint.y - startPoint.y)
         )
         let annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .note,
             mode: project.mode,
             targetRect: bbox,
@@ -245,9 +249,10 @@ extension ProjectViewModel {
         // タップ／微小ドラッグは実質 0×0 になり不可視の孤立注釈を生むため拒否する
         // （simplifyPath は count<=2 を素通しするため count ガードだけでは防げない）。
         guard bbox.width + bbox.height > 1.0 else { return nil }
+        guard let id = nextAnnotationID() else { return nil }
 
         let annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .note,
             mode: project.mode,
             targetRect: bbox,
@@ -304,12 +309,13 @@ extension ProjectViewModel {
 
     /// クリック点に小さなテキストラベル注釈（`instruction` がラベル文字列）を落とす。
     @discardableResult
-    func addTextAnnotation(atViewPoint point: CGPoint, mapper: CoordinateMapper) -> Annotation {
+    func addTextAnnotation(atViewPoint point: CGPoint, mapper: CoordinateMapper) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let origin = mapper.viewToImage(CGRect(origin: point, size: .zero))
         let size: CGFloat = 4
         let targetRect = RectValue(x: origin.x, y: origin.y, width: size, height: size)
         let annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .note,
             mode: project.mode,
             targetRect: targetRect,
@@ -364,6 +370,9 @@ extension ProjectViewModel {
 
         for targetID in targets {
             guard let index = project.annotations.firstIndex(where: { $0.id == targetID }) else { continue }
+            // 複数パネルでは destination / delta が所属する座標系を変更前の幾何で判定する。
+            // 別パネルの矩形を動かしただけで移動先をそのパネルへ付け替えてはならない。
+            let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: rectRole)
             switch rectRole {
             case .target:
                 if project.annotations[index].targetRect != nil {
@@ -384,13 +393,17 @@ extension ProjectViewModel {
                 if project.annotations[index].beforeRect != nil {
                     project.annotations[index].beforeRect!.x += delta.width
                     project.annotations[index].beforeRect!.y += delta.height
-                    recomputeMoveDelta(at: index, source: project.annotations[index].beforeRect)
+                    if updatesMoveSource {
+                        recomputeMoveDelta(at: index, source: project.annotations[index].beforeRect)
+                    }
                 }
             case .after:
                 if project.annotations[index].afterRect != nil {
                     project.annotations[index].afterRect!.x += delta.width
                     project.annotations[index].afterRect!.y += delta.height
-                    recomputeMoveDelta(at: index, source: project.annotations[index].afterRect)
+                    if updatesMoveSource {
+                        recomputeMoveDelta(at: index, source: project.annotations[index].afterRect)
+                    }
                 }
             case .variant(let key):
                 moveVariantRect(annotationID: targetID, variantKey: key, viewTranslation: adjustedTranslation, mapper: mapper)
@@ -420,6 +433,7 @@ extension ProjectViewModel {
             minimumSize: minimumImageSize,
             bounds: imageBounds
         )
+        let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: rectRole)
 
         switch rectRole {
         case .target:
@@ -427,10 +441,10 @@ extension ProjectViewModel {
             recomputeMoveDelta(at: index)
         case .before:
             project.annotations[index].beforeRect = resized
-            recomputeMoveDelta(at: index, source: resized)
+            if updatesMoveSource { recomputeMoveDelta(at: index, source: resized) }
         case .after:
             project.annotations[index].afterRect = resized
-            recomputeMoveDelta(at: index, source: resized)
+            if updatesMoveSource { recomputeMoveDelta(at: index, source: resized) }
         case .variant:
             return
         }
@@ -658,11 +672,10 @@ extension ProjectViewModel {
         let label = "\(annotation.status.canvasGlyph) \(project.annotationDisplayLabel(for: annotation.id))"
         // クリック許容のため描画矩形を少し広げる。
         func badgeHitRect(outside target: CGRect, label: String) -> CGRect {
-            BadgeLayout.outsideBadgeRect(
+            BadgeLayout.canvasBadgeRect(
                 target: target,
-                badgeSize: BadgeLayout.estimatedBadgeSize(for: label),
-                gap: 4,
-                bounds: BadgeLayout.nonNegativeBounds
+                label: label,
+                bounds: mapper.viewBounds
             ).insetBy(dx: -4, dy: -4)
         }
 

@@ -9,10 +9,10 @@ final class MoveAnnotationTests: XCTestCase {
 
     /// zoom=1 では view delta = image delta。
     @MainActor
-    func testMoveAnnotation_IdentityMapper_DeltaPreserved() {
+    func testMoveAnnotation_IdentityMapper_DeltaPreserved() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let annotation = vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper))
         let originalX = annotation.targetRect!.x
         let originalY = annotation.targetRect!.y
 
@@ -31,10 +31,10 @@ final class MoveAnnotationTests: XCTestCase {
 
     /// zoom=2 では view delta 20pt → image delta 10px。
     @MainActor
-    func testMoveAnnotation_ZoomMapper_DeltaScaledDown() {
+    func testMoveAnnotation_ZoomMapper_DeltaScaledDown() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 2.0, imageScale: 1.0)
-        let annotation = vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 200), mapper: mapper))
         let originalX = annotation.targetRect!.x
         let originalY = annotation.targetRect!.y
 
@@ -53,14 +53,14 @@ final class MoveAnnotationTests: XCTestCase {
 
     /// viewOrigin が pan されていても delta 変換に影響しないこと。
     @MainActor
-    func testMoveAnnotation_PanOffset_DoesNotAffectDelta() {
+    func testMoveAnnotation_PanOffset_DoesNotAffectDelta() throws {
         let vm = ProjectViewModel()
         let mapperNoPan = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
         let mapperWithPan = CoordinateMapper(viewOrigin: CGPoint(x: 500, y: 500), zoom: 1.0, imageScale: 1.0)
 
         // 同じ viewTranslation でも同じ image delta になる
-        let a1 = vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 50), mapper: mapperNoPan)
-        let a2 = vm.addPinAnnotation(atViewPoint: CGPoint(x: 550, y: 550), mapper: mapperWithPan)
+        let a1 = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 50, y: 50), mapper: mapperNoPan))
+        let a2 = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 550, y: 550), mapper: mapperWithPan))
 
         let before1 = vm.project.annotations.first { $0.id == a1.id }!.targetRect!
         let before2 = vm.project.annotations.first { $0.id == a2.id }!.targetRect!
@@ -206,10 +206,10 @@ final class MoveAnnotationTests: XCTestCase {
     // MARK: - Move tool: setMoveDestination converts existing annotation
 
     @MainActor
-    func testSetMoveDestination_ConvertsAnnotationToMove() {
+    func testSetMoveDestination_ConvertsAnnotationToMove() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let pin = vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper)
+        let pin = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper))
         let source = pin.targetRect!
 
         vm.setMoveDestination(toViewPoint: CGPoint(x: 250, y: 100), for: pin.id, mapper: mapper)
@@ -225,10 +225,10 @@ final class MoveAnnotationTests: XCTestCase {
     }
 
     @MainActor
-    func testClearMoveDestination_RevertsToLayout() {
+    func testClearMoveDestination_RevertsToLayout() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let pin = vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper)
+        let pin = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper))
         vm.setMoveDestination(toViewPoint: CGPoint(x: 250, y: 100), for: pin.id, mapper: mapper)
 
         vm.clearMoveDestination(for: pin.id)
@@ -258,10 +258,10 @@ final class MoveAnnotationTests: XCTestCase {
 
     /// pan ツールはドラッグ差分を panOffset に累積する（注釈は動かさない）。
     @MainActor
-    func testPanCanvas_AccumulatesOffset() {
+    func testPanCanvas_AccumulatesOffset() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let pin = vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper)
+        let pin = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 100, y: 100), mapper: mapper))
         let rectBefore = pin.targetRect!
 
         vm.panCanvas(by: CGSize(width: 30, height: -20))

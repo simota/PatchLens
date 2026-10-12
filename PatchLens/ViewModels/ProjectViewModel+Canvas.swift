@@ -49,17 +49,34 @@ extension ProjectViewModel {
         canvasState.panOffset.height += (1 - f) * (anchor.y - imageCenter.y)
     }
 
+    /// ID を使い切ったプロジェクトでも、既存注釈のリンクや移動先指定は継続できる。
+    /// 新規注釈しか作れないツールを無効化し、通常編集には select を使えるようにする。
+    func canSelectTool(_ tool: CanvasTool) -> Bool {
+        guard tool.isAvailable(in: editorMode) else { return false }
+        guard !canCreateAnnotation else { return true }
+        switch tool {
+        case .pin, .arrow, .text, .freehand, .constraint:
+            return false
+        case .rectangle:
+            return editorMode == .variants && selectedAnnotation?.mode == .variants
+        case .move:
+            return !project.annotations.isEmpty
+        default:
+            return true
+        }
+    }
+
     /// ツールを切り替える。途中状態（relation / correspondence の 1 点目）を持ち越すと
     /// 異種パネル・異種モードを跨いだ誤結合が生じるため、切替時に必ずクリアする。
     func selectTool(_ tool: CanvasTool) {
-        guard canvasState.tool != tool else { return }
+        guard canSelectTool(tool), canvasState.tool != tool else { return }
         canvasState.tool = tool
         pendingRelationFromID = nil
         pendingCorrespondenceReference = nil
     }
 
     /// editorMode を切り替える唯一の経路。`+Images` / `+Variants` / `+ProjectIO` の editorMode
-    /// 代入はすべてここを経由し、切替先で現在ツールが使用不可（`CanvasTool.isAvailable(in:)`）なら
+    /// 代入はすべてここを経由し、切替先で現在ツールが使用不可（`canSelectTool`）なら
     /// `.select` へ自動フォールバックする。例えば single で `arrow` を選んだまま before/after
     /// 画像を取り込むと、arrow は before/after パネルでは何も作成できないため放置すると
     /// 操作不能なツールが選択されたままになる。
@@ -69,7 +86,7 @@ extension ProjectViewModel {
             pendingCorrespondenceReference = nil
         }
         editorMode = mode
-        if !canvasState.tool.isAvailable(in: mode) {
+        if !canSelectTool(canvasState.tool) {
             selectTool(.select)
         }
     }

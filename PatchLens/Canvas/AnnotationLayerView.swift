@@ -289,11 +289,10 @@ struct AnnotationLayerView: View {
 
     private func positionedBadge(for annotation: Annotation, outside targetRect: CGRect) -> some View {
         let label = "\(annotation.status.canvasGlyph) \(viewModel.project.annotationDisplayLabel(for: annotation.id))"
-        let rect = BadgeLayout.outsideBadgeRect(
+        let rect = BadgeLayout.canvasBadgeRect(
             target: targetRect,
-            badgeSize: BadgeLayout.estimatedBadgeSize(for: label),
-            gap: 4,
-            bounds: BadgeLayout.nonNegativeBounds
+            label: label,
+            bounds: mapper.viewBounds
         )
         return badge(for: annotation)
             .position(x: rect.midX, y: rect.midY)
@@ -301,11 +300,10 @@ struct AnnotationLayerView: View {
 
     private func positionedDestinationBadge(for annotation: Annotation, outside targetRect: CGRect) -> some View {
         let label = "\(annotation.status.canvasGlyph) \(viewModel.project.annotationDisplayLabel(for: annotation.id))→"
-        let rect = BadgeLayout.outsideBadgeRect(
+        let rect = BadgeLayout.canvasBadgeRect(
             target: targetRect,
-            badgeSize: BadgeLayout.estimatedBadgeSize(for: label),
-            gap: 4,
-            bounds: BadgeLayout.nonNegativeBounds
+            label: label,
+            bounds: mapper.viewBounds
         )
         return destinationBadge(for: annotation)
             .position(x: rect.midX, y: rect.midY)

@@ -83,7 +83,7 @@ struct CorrespondenceLayerView: View {
             target: viewRect,
             badgeSize: badgeSize,
             gap: 4,
-            bounds: BadgeLayout.nonNegativeBounds
+            bounds: mapper.viewBounds ?? BadgeLayout.nonNegativeBounds
         )
 
         // 小さな ID チップを対象矩形の外側に配置する。

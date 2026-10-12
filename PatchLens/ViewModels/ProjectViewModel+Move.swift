@@ -12,6 +12,7 @@ extension ProjectViewModel {
         mapper: CoordinateMapper,
         rectRole: AnnotationRectRole = .target
     ) -> Annotation? {
+        guard let id = nextAnnotationID() else { return nil }
         let startCenter = mapper.viewToImage(CGRect(origin: start, size: .zero))
         let endCenter = mapper.viewToImage(CGRect(origin: end, size: .zero))
         let width: CGFloat = 48
@@ -20,7 +21,7 @@ extension ProjectViewModel {
         let dest = RectValue(x: endCenter.x - width / 2, y: endCenter.y - height / 2, width: width, height: height)
         let delta = MoveDelta(dx: endCenter.x - startCenter.x, dy: endCenter.y - startCenter.y)
         var annotation = Annotation(
-            id: nextAnnotationID(),
+            id: id,
             type: .move,
             mode: project.mode,
             targetRect: nil,

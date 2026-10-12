@@ -97,7 +97,7 @@ final class CanvasUIAcceptanceTests: XCTestCase {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1, imageScale: 1)
         // 始点 > 終点（右下→左上ドラッグ）でも正の矩形になること
-        let a = vm.addRectangleAnnotation(from: CGPoint(x: 150, y: 120), to: CGPoint(x: 50, y: 40), mapper: mapper)
+        let a = try XCTUnwrap(vm.addRectangleAnnotation(from: CGPoint(x: 150, y: 120), to: CGPoint(x: 50, y: 40), mapper: mapper))
 
         XCTAssertEqual(vm.project.annotations.count, 1)
         XCTAssertEqual(a.status, .candidate)
@@ -111,7 +111,7 @@ final class CanvasUIAcceptanceTests: XCTestCase {
     func testAC16_HitTestSelectsAnnotation() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1, imageScale: 1)
-        let a = vm.addRectangleAnnotation(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 200, y: 160), mapper: mapper)
+        let a = try XCTUnwrap(vm.addRectangleAnnotation(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 200, y: 160), mapper: mapper))
 
         XCTAssertEqual(vm.annotationID(atViewPoint: CGPoint(x: 150, y: 130), mapper: mapper), a.id)
         XCTAssertNil(vm.annotationID(atViewPoint: CGPoint(x: 10, y: 10), mapper: mapper))
@@ -123,7 +123,7 @@ final class CanvasUIAcceptanceTests: XCTestCase {
     func testAC17_InspectorEditUpdatesAnnotation() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let a = vm.addRectangleAnnotation(from: .zero, to: CGPoint(x: 50, y: 50), mapper: mapper)
+        let a = try XCTUnwrap(vm.addRectangleAnnotation(from: .zero, to: CGPoint(x: 50, y: 50), mapper: mapper))
 
         vm.updateAnnotation(id: a.id, type: .spacing, priority: .low)
 

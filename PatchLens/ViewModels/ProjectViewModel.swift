@@ -411,61 +411,53 @@ final class ProjectViewModel: ObservableObject {
     // 注釈 ID は単調増加カウンタ（`project.annotationSeq`）で採番し、削除済み番号を再利用しない。
     // これにより外部ドキュメント（Issue / PR）が `A3` を参照しても別注釈に振り直されず、ID が
     // プロジェクト寿命を通じて安定する（docs/spec/07・ID 安定性）。カウンタは decode 時に
-    // `max(永続値, 既存最大番号)` へ自己修復されるため、ここでは単純にインクリメントすればよい。
-    // その他の ID（Z / R / D / C / M）は従来どおり配列内の最大番号 + 1（再利用あり）。
+    // `max(永続値, 既存最大番号)` へ自己修復される。Int.max は最後の有効番号として保持し、
+    // その後の作成 API は nil を返す。その他の ID（Z / R / D / C / M）は再利用可能。
 
-    func nextAnnotationID() -> String {
+    /// 最後の番号も保存・Undo できる。使い切った番号は再利用せず、新規作成だけを停止する。
+    var canCreateAnnotation: Bool { project.annotationSeq >= 0 && project.annotationSeq < Int.max }
+
+    var annotationCapacityMessage: String? {
+        canCreateAnnotation ? nil : "This project has reached the annotation ID limit. You can still edit existing annotations."
+    }
+
+    func nextAnnotationID() -> String? {
+        guard canCreateAnnotation else { return nil }
         project.annotationSeq += 1
         return "A\(project.annotationSeq)"
     }
 
     func nextZoomInsetID() -> String {
-        let maxNumber = project.zoomInsets
-            .compactMap { inset -> Int? in
-                guard inset.id.first == "Z" else { return nil }
-                return Int(inset.id.dropFirst())
-            }
-            .max() ?? 0
-        return "Z\(maxNumber + 1)"
+        nextReusableID(prefix: "Z", ids: project.zoomInsets.map(\.id))
     }
 
     func nextRelationID() -> String {
-        let maxNumber = project.relations
-            .compactMap { relation -> Int? in
-                guard relation.id.first == "R" else { return nil }
-                return Int(relation.id.dropFirst())
-            }
-            .max() ?? 0
-        return "R\(maxNumber + 1)"
+        nextReusableID(prefix: "R", ids: project.relations.map(\.id))
     }
 
     func nextDirectiveID() -> String {
-        let maxNumber = project.directives
-            .compactMap { directive -> Int? in
-                guard directive.id.first == "D" else { return nil }
-                return Int(directive.id.dropFirst())
-            }
-            .max() ?? 0
-        return "D\(maxNumber + 1)"
+        nextReusableID(prefix: "D", ids: project.directives.map(\.id))
     }
 
     func nextCorrespondenceID() -> String {
-        let maxNumber = project.correspondences
-            .compactMap { c -> Int? in
-                guard c.id.first == "C" else { return nil }
-                return Int(c.id.dropFirst())
-            }
-            .max() ?? 0
-        return "C\(maxNumber + 1)"
+        nextReusableID(prefix: "C", ids: project.correspondences.map(\.id))
     }
 
     func nextRedactionID() -> String {
-        let maxNumber = project.redactions
-            .compactMap { redaction -> Int? in
-                guard redaction.id.first == "M" else { return nil }
-                return Int(redaction.id.dropFirst())
-            }
-            .max() ?? 0
-        return "M\(maxNumber + 1)"
+        nextReusableID(prefix: "M", ids: project.redactions.map(\.id))
+    }
+
+    /// A 以外は削除済み番号の再利用を許す。外部データが Int.max を使っている場合は
+    /// 増分を行わず、存在しない最小の正整数へ退避する。配列件数より多く探す必要はない。
+    private func nextReusableID(prefix: Character, ids: [String]) -> String {
+        let numbers = Set(ids.compactMap { id -> Int? in
+            guard id.first == prefix, let number = Int(id.dropFirst()), number > 0 else { return nil }
+            return number
+        })
+        let maximum = numbers.max() ?? 0
+        if maximum < Int.max { return "\(prefix)\(maximum + 1)" }
+        var candidate = 1
+        while numbers.contains(candidate) { candidate += 1 }
+        return "\(prefix)\(candidate)"
     }
 }

@@ -250,11 +250,10 @@ final class CanvasToolGatingTests: XCTestCase {
         XCTAssertEqual(vm.canvasState.tool, .arrow, "同一モードへの再設定はツールへ影響しない")
     }
 
-    /// correspondence は全モードで使用可能なため setEditorMode 自体はフォールバックしない。
-    /// pendingCorrespondenceReference は selectTool 経由のツール変更でのみクリアされ、
-    /// setEditorMode がツールを変更しない限り pending は保持され続けることを明示する。
+    /// correspondence は全モードで使用可能なのでツールは維持するが、
+    /// 異なるモードの画像参照を誤結合しないよう未確定エンドポイントは破棄する。
     @MainActor
-    func testSetEditorMode_PendingCorrespondencePreservedWhenToolStaysAvailable() {
+    func testSetEditorMode_ClearsPendingCorrespondenceEvenWhenToolStaysAvailable() {
         let vm = ProjectViewModel()
         vm.newProject(mode: .single)
         vm.selectTool(.correspondence)
@@ -266,8 +265,8 @@ final class CanvasToolGatingTests: XCTestCase {
         vm.setEditorMode(.beforeAfter)
 
         XCTAssertEqual(vm.canvasState.tool, .correspondence, "correspondence は使用可能なため維持される")
-        XCTAssertNotNil(vm.pendingCorrespondenceReference,
-                        "ツールが変わらない限り setEditorMode は pending correspondence をクリアしない")
+        XCTAssertNil(vm.pendingCorrespondenceReference,
+                     "モードを跨いだ未確定 correspondence は引き継がない")
     }
 
     /// 一方 fallback が発生した場合は selectTool 経由で pending 状態がクリアされる。

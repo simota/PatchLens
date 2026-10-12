@@ -65,12 +65,12 @@ final class InspectorSelectionTests: XCTestCase {
     @MainActor
     func testChangingSelectionWhileEditingKeepsInstructionsSeparate() throws {
         let viewModel = ProjectViewModel()
-        let first = viewModel.addRectangleAnnotation(
+        let first = try XCTUnwrap(viewModel.addRectangleAnnotation(
             from: .zero, to: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()
-        )
-        let second = viewModel.addRectangleAnnotation(
+        ))
+        let second = try XCTUnwrap(viewModel.addRectangleAnnotation(
             from: CGPoint(x: 60, y: 60), to: CGPoint(x: 100, y: 100), mapper: CoordinateMapper()
-        )
+        ))
         viewModel.updateInstruction("First instruction", for: first.id)
         viewModel.updateInstruction("Second instruction", for: second.id)
         viewModel.selectedAnnotationID = first.id

@@ -41,7 +41,8 @@ extension ProjectViewModel {
             // 描画と同じ外側配置を使い、見えている ID をそのまま掴めるようにする。
             let badgeRect = BadgeLayout.canvasBadgeRect(
                 target: mapper.imageToView(redaction.rect),
-                label: redaction.id
+                label: redaction.id,
+                bounds: mapper.viewBounds
             ).insetBy(dx: -4, dy: -4)
             return badgeRect.contains(point)
         }?.id

@@ -215,11 +215,11 @@ extension AnnotatedCanvasView {
                                 mapper: mapper
                             )
                         } else {
-                            viewModel.addVariantRectAnnotation(
+                            handleAnnotationCreation(viewModel.addVariantRectAnnotation(
                                 viewRect: viewRect,
                                 variantKey: variantKey,
                                 mapper: mapper
-                            )
+                            ))
                         }
                     }
                 case .constraint:
@@ -231,18 +231,18 @@ extension AnnotatedCanvasView {
                             height: abs(value.location.y - start.y)
                         )
                         // constraint ツールは「変更禁止」注釈を作る（single モードと同じ初期値）。
-                        viewModel.addVariantRectAnnotation(
+                        handleAnnotationCreation(viewModel.addVariantRectAnnotation(
                             viewRect: viewRect,
                             variantKey: variantKey,
                             mapper: mapper,
                             isConstraint: true
-                        )
+                        ))
                     }
                 case .pin:
                     // pin は画像座標で 32×32px 固定（single の addPinAnnotation と同じ規則）。
                     // ビュー座標 32pt のまま変換するとズーム倍率で注釈サイズが変わってしまう。
                     let center = mapper.viewToImage(CGRect(origin: value.location, size: .zero))
-                    viewModel.addVariantRectAnnotation(
+                    handleAnnotationCreation(viewModel.addVariantRectAnnotation(
                         imageRect: RectValue(
                             x: center.x - 16,
                             y: center.y - 16,
@@ -250,7 +250,7 @@ extension AnnotatedCanvasView {
                             height: 32
                         ),
                         variantKey: variantKey
-                    )
+                    ))
                 case .correspondence:
                     // variants パネルの correspondence: ドラッグ矩形を variants の ImageRef で確定。
                     if !isTap {
@@ -290,12 +290,12 @@ extension AnnotatedCanvasView {
                                 rectRole: .variant(key: variantKey)
                             )
                         } else {
-                            viewModel.addMoveAnnotation(
+                            handleAnnotationCreation(viewModel.addMoveAnnotation(
                                 from: start,
                                 to: value.location,
                                 mapper: mapper,
                                 rectRole: .variant(key: variantKey)
-                            )
+                            ))
                         }
                     }
                 case .relation:

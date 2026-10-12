@@ -60,6 +60,13 @@ struct ToolbarView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
+            if let message = viewModel.annotationCapacityMessage {
+                Label(message, systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if viewModel.canvasState.tool == .relation || viewModel.pendingCorrespondenceReference != nil {
                 HStack(spacing: 8) {
                     relationKindPicker
@@ -111,7 +118,8 @@ struct ToolbarView: View {
                 Button(viewModel.isDetectingDiffs ? "Detecting..." : "Detect Diffs", action: detectDiffs)
                     .disabled(viewModel.isDetectingDiffs || !canDetectDiffs)
                 Button("Accept All") { viewModel.acceptAllDiffGroups() }
-                    .disabled(!hasCandidateDiffs)
+                    .disabled(!hasCandidateDiffs || !viewModel.canCreateAnnotation)
+                    .help(viewModel.annotationCapacityMessage ?? "Add annotations from all candidate differences")
             }
             if viewModel.project.mode == .variants {
                 Button("Add Panel", action: addVariantPanel)
@@ -190,7 +198,8 @@ struct ToolbarView: View {
         } label: {
             Label(tool.displayName, systemImage: viewModel.canvasState.tool == tool ? "checkmark" : systemImage(for: tool))
         }
-        .disabled(!tool.isAvailable(in: viewModel.editorMode))
+        .disabled(!viewModel.canSelectTool(tool))
+        .help(toolTooltip(tool))
 
         if let key = tool.keyboardShortcutKey {
             button.keyboardShortcut(KeyEquivalent(key), modifiers: [])
@@ -287,21 +296,27 @@ struct ToolbarView: View {
     /// UX-1: ツール名にショートカットキーのヒントを付けた表示文字列（例: "Rectangle (R)"）。
     /// 現在の editorMode で使えないツールには理由を付記する。ツールチップ・アクセシビリティ
     /// ラベルの2箇所で共有する（表記ゆれ防止）。
-    private func toolTooltip(_ tool: CanvasTool, isAvailable: Bool) -> String {
+    private func toolTooltip(_ tool: CanvasTool) -> String {
         let base: String
         if let key = tool.keyboardShortcutKey {
             base = "\(tool.displayName) (\(String(key).uppercased()))"
         } else {
             base = tool.displayName
         }
-        return isAvailable ? base : "\(base) — Single image mode only"
+        guard tool.isAvailable(in: viewModel.editorMode) else {
+            return "\(base) — Single image mode only"
+        }
+        if !viewModel.canSelectTool(tool), let message = viewModel.annotationCapacityMessage {
+            return "\(base) — \(message)"
+        }
+        return base
     }
 
     @ViewBuilder
     private func toolButton(_ tool: CanvasTool, system: String) -> some View {
         let isSelected = viewModel.canvasState.tool == tool
-        let isAvailable = tool.isAvailable(in: viewModel.editorMode)
-        let tooltip = toolTooltip(tool, isAvailable: isAvailable)
+        let isAvailable = viewModel.canSelectTool(tool)
+        let tooltip = toolTooltip(tool)
         let button = Button {
             viewModel.selectTool(tool)
         } label: {
@@ -323,7 +338,7 @@ struct ToolbarView: View {
                 )
         }
         .buttonStyle(.borderless)
-        // モード非対応ツールは選べないよう無効化する（隠しはしない: レイアウト安定 + 発見可能性）。
+        // モード非対応・採番容量不足のツールは無効化し、理由をツールチップに表示する。
         .disabled(!isAvailable)
         .accessibilityLabel(tooltip)
         .accessibilityIdentifier("tool-\(tool.accessibilityIdentifierSuffix)")

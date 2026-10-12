@@ -31,6 +31,7 @@ struct AnnotatedCanvasView: View {
     @State var dragRectRole: AnnotationRectRole?
     /// freehand ツールのドラッグ軌跡（ビュー座標）。確定時に画像座標へ変換して注釈化し、空へ戻す。
     @State var freehandPoints: [CGPoint] = []
+    @State var annotationCreationErrorMessage: String?
 
     init(viewModel: ProjectViewModel) {
         self.viewModel = viewModel
@@ -46,6 +47,17 @@ struct AnnotatedCanvasView: View {
             case .variants:
                 variantsCanvas(proxy: proxy)
             }
+        }
+        .errorAlert("Cannot Add Annotation", message: $annotationCreationErrorMessage)
+        .onChange(of: viewModel.canSelectTool(viewModel.canvasState.tool)) { _, canSelect in
+            if !canSelect { viewModel.selectTool(.select) }
+        }
+    }
+
+    /// 既存注釈の移動・リンク編集は継続し、新しい ID が必要な操作だけ失敗を説明する。
+    func handleAnnotationCreation(_ annotation: Annotation?) {
+        if annotation == nil {
+            annotationCreationErrorMessage = viewModel.annotationCapacityMessage
         }
     }
 }

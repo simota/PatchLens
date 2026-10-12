@@ -25,7 +25,7 @@ struct DiffLayerView: View {
                         .position(x: viewRect.midX, y: viewRect.midY)
 
                     // 左上端でも ID 全体を表示し、候補領域そのものを覆わない。
-                    let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: group.id)
+                    let badgeRect = BadgeLayout.canvasBadgeRect(target: viewRect, label: group.id, bounds: mapper.viewBounds)
                     diffBadge(group.id)
                         .position(x: badgeRect.midX, y: badgeRect.midY)
                 }

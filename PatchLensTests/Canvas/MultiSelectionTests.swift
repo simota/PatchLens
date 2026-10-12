@@ -4,12 +4,12 @@ import CoreGraphics
 
 @MainActor
 final class MultiSelectionTests: XCTestCase {
-    func testMultiSelectionToggleAndClear() {
+    func testMultiSelectionToggleAndClear() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
 
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 100, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 100, width: 50, height: 50), mapper: mapper))
 
         XCTAssertEqual(vm.selectedAnnotationIDs, [a2.id])
 
@@ -23,11 +23,11 @@ final class MultiSelectionTests: XCTestCase {
         XCTAssertTrue(vm.selectedAnnotationIDs.isEmpty)
     }
 
-    func testMarqueeSelectionIntersectsAnnotations() {
+    func testMarqueeSelectionIntersectsAnnotations() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
 
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
         _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
 
         // a1 だけを覆うラバーバンド領域
@@ -40,8 +40,8 @@ final class MultiSelectionTests: XCTestCase {
     func testGrabbingSelectedAnnotationPreservesGroupForMovement() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper))
         vm.selectAnnotation(a1.id, multiSelect: true)
         let canvas = AnnotatedCanvasView(viewModel: vm)
 
@@ -57,11 +57,11 @@ final class MultiSelectionTests: XCTestCase {
         XCTAssertEqual(movedSecond, RectValue(x: 220, y: 230, width: 50, height: 50))
     }
 
-    func testShiftClickDeselectsWithoutRestoringGrabbedAnnotation() {
+    func testShiftClickDeselectsWithoutRestoringGrabbedAnnotation() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper))
         vm.selectAnnotation(a1.id, multiSelect: true)
         let canvas = AnnotatedCanvasView(viewModel: vm)
 
@@ -78,11 +78,11 @@ final class MultiSelectionTests: XCTestCase {
         XCTAssertNil(vm.selectedAnnotationID)
     }
 
-    func testGrabbingUnselectedAnnotationReplacesPreviousSelection() {
+    func testGrabbingUnselectedAnnotationReplacesPreviousSelection() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper))
         let canvas = AnnotatedCanvasView(viewModel: vm)
         vm.selectTool(.rectangle)
 
@@ -95,12 +95,12 @@ final class MultiSelectionTests: XCTestCase {
         XCTAssertEqual(vm.canvasState.tool, .select)
     }
 
-    func testShiftMarqueeShrinkingKeepsOnlyInitialAndCurrentSelections() {
+    func testShiftMarqueeShrinkingKeepsOnlyInitialAndCurrentSelections() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let a1 = vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper)
-        let a2 = vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper)
-        let initial = vm.addRectangleAnnotation(viewRect: CGRect(x: 400, y: 400, width: 50, height: 50), mapper: mapper)
+        let a1 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 10, y: 10, width: 50, height: 50), mapper: mapper))
+        let a2 = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 200, y: 200, width: 50, height: 50), mapper: mapper))
+        let initial = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 400, y: 400, width: 50, height: 50), mapper: mapper))
         let canvas = AnnotatedCanvasView(viewModel: vm)
         let initialSelection: Set<Annotation.ID> = [initial.id]
 
@@ -130,7 +130,7 @@ final class MultiSelectionTests: XCTestCase {
     func testSlowCumulativeDragCanLeaveSnapAlignment() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let dragged = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 20, width: 50, height: 50), mapper: mapper)
+        let dragged = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 20, width: 50, height: 50), mapper: mapper))
         _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
         let original = try XCTUnwrap(dragged.targetRect)
         let canvas = AnnotatedCanvasView(viewModel: vm)
@@ -153,7 +153,7 @@ final class MultiSelectionTests: XCTestCase {
     func testClickDoesNotSnapOrMoveAnnotation() throws {
         let vm = ProjectViewModel(project: .empty(mode: .single))
         let mapper = CoordinateMapper()
-        let tapped = vm.addRectangleAnnotation(viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), mapper: mapper)
+        let tapped = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), mapper: mapper))
         _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
         let original = try XCTUnwrap(tapped.targetRect)
         let canvas = AnnotatedCanvasView(viewModel: vm)

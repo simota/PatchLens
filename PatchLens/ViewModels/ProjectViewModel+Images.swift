@@ -22,6 +22,9 @@ extension ProjectViewModel {
             document.images.removeAll { $0.role == role }
             document.images.append(asset)
             if role == .before || role == .after {
+                // 候補の矩形・採用状態は検出した画像ペアにだけ有効。画像取り込みは履歴にも
+                // 適用するため、Undo で旧画像由来の候補を新しい画像へ復活させない。
+                document.diffGroups = []
                 document.mode = .beforeAfter
             }
         }

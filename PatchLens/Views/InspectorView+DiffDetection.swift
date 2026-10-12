@@ -101,9 +101,13 @@ extension InspectorView {
             }
             HStack(spacing: 12) {
                 Button("Add") {
-                    viewModel.acceptDiffGroup(group)
+                    if let annotation = viewModel.acceptDiffGroup(group) {
+                        viewModel.requestedInstructionFocusID = annotation.id
+                    }
                 }
                 .buttonStyle(.borderless)
+                .disabled(!viewModel.canCreateAnnotation)
+                .help(viewModel.annotationCapacityMessage ?? "Add an annotation from this difference")
                 .accessibilityLabel("Add change \(group.id)")
                 Button("Dismiss") {
                     viewModel.ignoreDiffGroup(group)

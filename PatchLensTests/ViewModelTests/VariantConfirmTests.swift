@@ -7,7 +7,7 @@ import CoreGraphics
 final class VariantConfirmTests: XCTestCase {
 
     @MainActor
-    private func makeVariantsVMWithAnnotation() -> (ProjectViewModel, Annotation.ID) {
+    private func makeVariantsVMWithAnnotation() throws -> (ProjectViewModel, Annotation.ID) {
         let vm = ProjectViewModel()
         vm.newProject(mode: .variants)
         vm.project.images = [
@@ -15,38 +15,38 @@ final class VariantConfirmTests: XCTestCase {
                        alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web"))
         ]
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        let ann = vm.addVariantRectAnnotation(
-            viewRect: CGRect(x: 10, y: 10, width: 100, height: 30), variantKey: "web", mapper: mapper)
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
+            viewRect: CGRect(x: 10, y: 10, width: 100, height: 30), variantKey: "web", mapper: mapper))
         return (vm, ann.id)
     }
 
     /// 新規 variants 注釈は candidate（まだエクスポート対象外）。
     @MainActor
-    func testNewVariantAnnotationStartsAsCandidate() {
-        let (vm, id) = makeVariantsVMWithAnnotation()
+    func testNewVariantAnnotationStartsAsCandidate() throws {
+        let (vm, id) = try makeVariantsVMWithAnnotation()
         XCTAssertEqual(vm.project.annotations.first(where: { $0.id == id })?.status, .candidate)
     }
 
     /// 版別 instruction を入れると confirmed へ昇格する（エクスポートに反映される）。
     @MainActor
-    func testVariantInstructionPromotesToConfirmed() {
-        let (vm, id) = makeVariantsVMWithAnnotation()
+    func testVariantInstructionPromotesToConfirmed() throws {
+        let (vm, id) = try makeVariantsVMWithAnnotation()
         vm.updateVariantInstruction("Make it full-width.", variantKey: "web", for: id)
         XCTAssertEqual(vm.project.annotations.first(where: { $0.id == id })?.status, .confirmed)
     }
 
     /// 空文字の版別 instruction では昇格しない（誤確定防止）。
     @MainActor
-    func testEmptyVariantInstructionDoesNotPromote() {
-        let (vm, id) = makeVariantsVMWithAnnotation()
+    func testEmptyVariantInstructionDoesNotPromote() throws {
+        let (vm, id) = try makeVariantsVMWithAnnotation()
         vm.updateVariantInstruction("   ", variantKey: "web", for: id)
         XCTAssertEqual(vm.project.annotations.first(where: { $0.id == id })?.status, .candidate)
     }
 
     /// base instruction（メイン欄）での確定は従来どおり機能する。
     @MainActor
-    func testBaseInstructionPromotesToConfirmed() {
-        let (vm, id) = makeVariantsVMWithAnnotation()
+    func testBaseInstructionPromotesToConfirmed() throws {
+        let (vm, id) = try makeVariantsVMWithAnnotation()
         vm.updateInstruction("Full-width CTA.", for: id)
         XCTAssertEqual(vm.project.annotations.first(where: { $0.id == id })?.status, .confirmed)
     }

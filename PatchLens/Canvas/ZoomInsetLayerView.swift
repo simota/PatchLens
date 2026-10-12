@@ -48,7 +48,7 @@ struct ZoomInsetLayerView: View {
 
         // 小さな crop でもグリフと ID が衝突しないよう、固定 pt の 1 チップへまとめる。
         let label = "⊕ " + inset.id
-        let badgeRect = BadgeLayout.canvasBadgeRect(target: rect, label: label)
+        let badgeRect = BadgeLayout.canvasBadgeRect(target: rect, label: label, bounds: mapper.viewBounds)
         Label(inset.id, systemImage: "plus.magnifyingglass")
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
             .foregroundStyle(Color(cgColor: BadgeStyle.textColor(on: BadgeStyle.color(0x22C55E))))

@@ -140,10 +140,10 @@ final class ResizeAnnotationTests: XCTestCase {
     func testResizeUndoRedoRoundTrip() throws {
         let vm = ProjectViewModel()
         vm.newProject(mode: .single)
-        let annotation = vm.addRectangleAnnotation(
+        let annotation = try XCTUnwrap(vm.addRectangleAnnotation(
             viewRect: CGRect(x: 20, y: 30, width: 40, height: 50),
             mapper: CoordinateMapper()
-        )
+        ))
         vm.commitUndoCheckpoint()
 
         vm.resizeAnnotation(

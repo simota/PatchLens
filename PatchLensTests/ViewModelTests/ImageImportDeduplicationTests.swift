@@ -100,4 +100,43 @@ final class ImageImportDeduplicationTests: XCTestCase {
         XCTAssertEqual(vm.project.images.filter { $0.role == .before }.count, 1)
         XCTAssertEqual(vm.project.images.count, 2, "source and before must coexist as separate assets")
     }
+
+    /// 差し替え前の diff を新画像へ持ち越さず、Undo / Redo も新画像の入力状態を維持する。
+    @MainActor
+    func testReplacingComparisonImageClearsOldDiffsFromCurrentAndUndoRedoStates() async throws {
+        let url = try makeFixturePNG(width: 80, height: 60, color: CGColor(gray: 0.5, alpha: 1))
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        for role in [ImageAsset.Role.before, .after] {
+            let vm = ProjectViewModel(project: .empty(mode: .beforeAfter))
+            try await vm.loadImage(at: url, as: role)
+            let rect = RectValue(x: 10, y: 10, width: 20, height: 20)
+            vm.project.diffGroups = [
+                DiffGroup(id: "D1", status: .candidate, beforeRect: rect, afterRect: rect,
+                          diffPixels: 400, classification: "layout_changed", confidence: 1),
+                DiffGroup(id: "D2", status: .ignored, beforeRect: rect, afterRect: rect,
+                          diffPixels: 400, classification: "style_changed", confidence: 1)
+            ]
+            let accepted = try XCTUnwrap(vm.acceptDiffGroup(vm.project.diffGroups[0]))
+            vm.updateInstruction("Keep the reviewed instruction", for: accepted.id)
+            vm.commitUndoCheckpoint()
+            vm.project.title = "Edited title"
+            vm.commitUndoCheckpoint()
+            vm.undo()
+            XCTAssertTrue(vm.canUndo)
+            XCTAssertTrue(vm.canRedo)
+
+            // 同一 path でも画素が書き換わり得るので、画像取り込みごとに無効化する。
+            try await vm.loadImage(at: url, as: role)
+            XCTAssertTrue(vm.project.diffGroups.isEmpty)
+            XCTAssertTrue(vm.project.annotations.contains { $0.id == accepted.id }, "編集済み注釈は維持する")
+            XCTAssertTrue(vm.history.states.allSatisfy { $0.diffGroups.isEmpty })
+
+            vm.undo()
+            XCTAssertTrue(vm.project.diffGroups.isEmpty)
+            vm.redo()
+            XCTAssertTrue(vm.project.diffGroups.isEmpty)
+            XCTAssertTrue(vm.project.annotations.contains { $0.id == accepted.id })
+        }
+    }
 }

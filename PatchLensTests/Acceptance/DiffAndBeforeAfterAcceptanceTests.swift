@@ -129,7 +129,7 @@ final class DiffAndBeforeAfterAcceptanceTests: XCTestCase {
             diffPixels: 8432, classification: "changed", confidence: 0.62
         )
 
-        let annotation = vm.acceptDiffGroup(group)
+        let annotation = try XCTUnwrap(vm.acceptDiffGroup(group))
 
         XCTAssertEqual(vm.project.annotations.count, 1)
         XCTAssertEqual(annotation.id, "A1")
@@ -230,7 +230,7 @@ final class DiffAndBeforeAfterAcceptanceTests: XCTestCase {
         )
         vm.project.diffGroups = [group]
 
-        let annotation = vm.acceptDiffGroup(group)
+        let annotation = try XCTUnwrap(vm.acceptDiffGroup(group))
 
         XCTAssertEqual(vm.project.annotations.count, 1)
         XCTAssertEqual(annotation.status, .candidate)

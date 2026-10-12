@@ -105,10 +105,10 @@ final class MVPAcceptanceTests: XCTestCase {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
 
-        let annotation = vm.addRectangleAnnotation(
+        let annotation = try XCTUnwrap(vm.addRectangleAnnotation(
             viewRect: CGRect(x: 10, y: 20, width: 100, height: 40),
             mapper: mapper
-        )
+        ))
 
         XCTAssertEqual(vm.project.annotations.count, 1)
         XCTAssertEqual(annotation.id, "A1")
@@ -123,8 +123,8 @@ final class MVPAcceptanceTests: XCTestCase {
     func testAC5_UpdateInstructionConfirms() throws {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper()
-        let annotation = vm.addRectangleAnnotation(
-            viewRect: CGRect(x: 0, y: 0, width: 50, height: 50), mapper: mapper)
+        let annotation = try XCTUnwrap(vm.addRectangleAnnotation(
+            viewRect: CGRect(x: 0, y: 0, width: 50, height: 50), mapper: mapper))
 
         vm.updateInstruction("Increase spacing to 32px.", for: annotation.id)
 
