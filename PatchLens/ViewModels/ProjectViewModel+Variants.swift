@@ -126,6 +126,7 @@ extension ProjectViewModel {
         mapper: CoordinateMapper
     ) {
         guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }) else { return }
+        fillMissingMoveDelta(at: index)
         let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: .variant(key: variantKey))
         let imageRect = mapper.viewToImage(viewRect)
         let newEntry = VariantRect(variantKey: variantKey, rect: imageRect, callout: nil)
@@ -185,6 +186,9 @@ extension ProjectViewModel {
     /// variants モードで指定 variantKey の variantRect を削除する。
     func removeVariantRect(annotationID: Annotation.ID, variantKey: String) {
         guard let index = project.annotations.firstIndex(where: { $0.id == annotationID }) else { return }
+        if project.annotations[index].variantRects?.contains(where: { $0.variantKey == variantKey }) == true {
+            fillMissingMoveDelta(at: index)
+        }
         project.annotations[index].variantRects?.removeAll { $0.variantKey == variantKey }
         project.annotations[index].variantInstructions?.removeAll { $0.variantKey == variantKey }
     }

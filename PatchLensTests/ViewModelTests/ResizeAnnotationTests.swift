@@ -188,6 +188,15 @@ final class ResizeAnnotationTests: XCTestCase {
         shape: AnnotationShape = .rect
     ) -> ProjectViewModel {
         let vm = ProjectViewModel()
+        let moveDelta: MoveDelta?
+        if let source = targetRect, let destination = destinationRect {
+            moveDelta = MoveDelta(
+                dx: destination.x + destination.width / 2 - source.x - source.width / 2,
+                dy: destination.y + destination.height / 2 - source.y - source.height / 2
+            )
+        } else {
+            moveDelta = nil
+        }
         vm.project.annotations = [Annotation(
             id: "A1", type: destinationRect == nil ? .layout : .move, mode: .single,
             targetRect: targetRect, beforeRect: beforeRect, afterRect: afterRect,
@@ -195,7 +204,7 @@ final class ResizeAnnotationTests: XCTestCase {
             priority: .medium, classification: nil, doNotChange: false,
             tags: [], status: .candidate, shape: shape,
             destinationRect: destinationRect,
-            moveDelta: destinationRect == nil ? nil : MoveDelta(dx: 0, dy: 0)
+            moveDelta: moveDelta
         )]
         return vm
     }

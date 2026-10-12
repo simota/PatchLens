@@ -388,7 +388,7 @@ extension ProjectViewModel {
                 if let pts = project.annotations[index].pathPoints {
                     project.annotations[index].pathPoints = pts.map { Self.offset($0, by: delta) }
                 }
-                recomputeMoveDelta(at: index)
+                if updatesMoveSource { recomputeMoveDelta(at: index) }
             case .before:
                 if project.annotations[index].beforeRect != nil {
                     project.annotations[index].beforeRect!.x += delta.width
@@ -438,7 +438,7 @@ extension ProjectViewModel {
         switch rectRole {
         case .target:
             project.annotations[index].targetRect = resized
-            recomputeMoveDelta(at: index)
+            if updatesMoveSource { recomputeMoveDelta(at: index) }
         case .before:
             project.annotations[index].beforeRect = resized
             if updatesMoveSource { recomputeMoveDelta(at: index, source: resized) }

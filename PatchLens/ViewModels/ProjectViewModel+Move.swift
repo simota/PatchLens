@@ -77,13 +77,17 @@ extension ProjectViewModel {
     /// （docs/spec/06）なので、「source 中心 + delta ≒ destination 中心」が成り立つ役割
     /// だけが同一座標系にある。それ以外のパネルへ描くと解像度の異なる空間へ矩形を
     /// 投影してしまい、ghost・矢印・Δ ラベルが無関係な位置に着地する。
+    /// 旧形式などで delta が省略されている場合は、全パネルを通じて移動元が一つのときだけ
+    /// そのパネルへ帰属させる。複数の移動元からは所有パネルを推測しない。
     /// #TODO(agent): destination を役割/パネル単位で持てるようにするには docs/spec/07 と
     /// schemas/annotation.schema.json の改訂が先（スキーマ判断）。
     func moveDestinationApplies(to annotation: Annotation, for role: AnnotationRectRole) -> Bool {
         guard annotation.type == .move,
               let source = rect(of: annotation, for: role),
-              let dest = annotation.destinationRect,
-              let delta = annotation.moveDelta else { return false }
+              let dest = annotation.destinationRect else { return false }
+        guard let delta = annotation.moveDelta else {
+            return singleMoveSource(in: annotation) != nil
+        }
         let tolerance: CGFloat = 0.5
         let expectedX = source.x + source.width / 2 + delta.dx
         let expectedY = source.y + source.height / 2 + delta.dy
@@ -113,7 +117,25 @@ extension ProjectViewModel {
               let dest = project.annotations[index].destinationRect else { return }
         let dx = (dest.x + dest.width / 2) - (source.x + source.width / 2)
         let dy = (dest.y + dest.height / 2) - (source.y + source.height / 2)
+        // 個々の rect が保存可能でも、その中心差分は整数の表現範囲を超え得る。
+        // 導出値を補完しただけで、それまで読み書きできた旧形式を保存不能にしない。
+        guard [dx, dy].allSatisfy({ $0.isFinite && Int(exactly: Double($0).rounded()) != nil }) else { return }
         project.annotations[index].moveDelta = MoveDelta(dx: dx, dy: dy)
+    }
+
+    /// パネルの追加・削除で一意な移動元の情報を失う前に、省略された導出値を補完する。
+    /// 明示済みの delta や、所有パネルが曖昧な注釈は変更しない。
+    func fillMissingMoveDelta(at index: Int) {
+        let annotation = project.annotations[index]
+        guard annotation.type == .move, annotation.moveDelta == nil,
+              let source = singleMoveSource(in: annotation) else { return }
+        recomputeMoveDelta(at: index, source: source)
+    }
+
+    private func singleMoveSource(in annotation: Annotation) -> RectValue? {
+        let sources = [annotation.targetRect, annotation.beforeRect, annotation.afterRect].compactMap { $0 }
+            + (annotation.variantRects?.map(\.rect) ?? [])
+        return sources.count == 1 ? sources.first : nil
     }
 
     private func assignMoveSource(_ source: RectValue, for role: AnnotationRectRole, to annotation: inout Annotation) {
