@@ -21,7 +21,12 @@ Issue や Pull Request を歓迎します。Local MVP の品質を保つため�
 make project
 make build
 make test
+make cli-test
 ```
+
+`make cli-test` は独立した CLI ターゲットもビルドし、終了コード・stdout・stderr・JSON を
+コミット済み golden と照合します。`make cli-driver-test` と `make distribution-signing-test` は
+Xcode がない環境でも実行できますが、macOS のビルド・XCTest を代替するものではありません。
 
 `PatchLens.xcodeproj` は `project.yml` から生成されるためコミットしません。Swift ファイルを追加・移動した場合は `make project` で再生成してください。
 

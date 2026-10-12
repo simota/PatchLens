@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Prepare XcodeGen
+        id: toolchain
         run: |
           mkdir -p artifacts
           if ! command -v xcodegen >/dev/null 2>&1; then
@@ -38,9 +39,21 @@ jobs:
           fi
           xcodebuild -version | tee artifacts/toolchain.txt
           xcodegen --version | tee -a artifacts/toolchain.txt
+          python3 --version | tee -a artifacts/toolchain.txt
+
+      - name: Check validation scripts
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          make distribution-signing-test 2>&1 | tee artifacts/distribution-signing-test.log
+          make cli-driver-test 2>&1 | tee artifacts/cli-driver-test.log
 
       - name: Run the repository test suite
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: make test 2>&1 | tee artifacts/xcodebuild-test.log
+
+      - name: Build and test the CLI executable
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: make cli-test 2>&1 | tee artifacts/cli-test.log
 
       - name: Collect Xcode results and screenshots
         if: always()

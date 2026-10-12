@@ -15,7 +15,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -47,12 +47,16 @@ samples: project ## samples/ に確認用 .patchlens を再生成（SampleProjec
 
 FIXTURE_STAGING = $(HOME)/Library/Containers/com.patchlens.PatchLens/Data/Library/Caches/patchlens-verify-fixtures
 
-verify-fixtures: project ## patchlens verify の golden fixture（PatchLensTests/Fixtures/VerifyGoldenFixtures）を再生成し、手動検証用の実パッケージを fixtures/verify に書き出す
+verify-fixture-staging: project
 	# make samples と同じ理由（App Sandbox）で、テストホストはコンテナ内 Caches にのみ書ける。
-	# そこへ生成させた後、サンドボックス外の make が golden JSON と実パッケージを振り分けてコピーする。
+	# 生成テストが実行されなかった場合に、前回の fixture を検証へ流用しない。
+	rm -rf "$(FIXTURE_STAGING)/golden" "$(FIXTURE_STAGING)/packages"
 	PATCHLENS_VERIFY_FIXTURE_OUT="$(FIXTURE_STAGING)" xcodebuild test \
 		-project PatchLens.xcodeproj -scheme $(SCHEME) -destination '$(DESTINATION)' \
 		-only-testing:PatchLensTests/VerifyGoldenFixtureTests/testRecordGoldenFixtures
+
+verify-fixtures: verify-fixture-staging ## patchlens verify の golden fixture（PatchLensTests/Fixtures/VerifyGoldenFixtures）を再生成し、手動検証用の実パッケージを fixtures/verify に書き出す
+	# 明示的な再生成時だけ、staging の golden JSON をコミット対象へ反映する。
 	cp -R "$(FIXTURE_STAGING)/golden/." "$(PWD)/PatchLensTests/Fixtures/VerifyGoldenFixtures/"
 	rm -rf "$(PWD)/fixtures/verify"
 	mkdir -p "$(PWD)/fixtures/verify"
@@ -64,6 +68,13 @@ cli: project ## ヘッドレス verify CLI（patchlens）をビルドしてバ�
 	xcodebuild build -project PatchLens.xcodeproj -scheme PatchLensVerifyCLI \
 		-configuration $(CONFIG) -derivedDataPath $(DERIVED) -destination '$(DESTINATION)'
 	@echo "CLI binary: $(CLI_BIN)"
+
+cli-test: cli verify-fixture-staging ## 実CLIのstdout/stderr・終了コードを既存goldenと照合（Python 3標準ライブラリを使用）
+	# コミット済み golden は上書きせず、CLI 専用 main.swift を含む実行ファイルを検証する。
+	python3 scripts/check_cli_contract.py "$(CLI_BIN)" "$(FIXTURE_STAGING)/packages"
+
+cli-driver-test: ## CLI契約検証スクリプトの検出能力を合成プロセスで検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_cli_contract_driver.py'
 
 run: build ## ビルドしてアプリを起動（CONFIG=Release で Release 版）
 	open "$(APP)"

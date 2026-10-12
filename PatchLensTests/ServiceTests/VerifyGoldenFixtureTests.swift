@@ -362,12 +362,13 @@ final class VerifyGoldenFixtureTests: XCTestCase {
 
     private func loadGolden(_ fixture: Fixture) throws -> VerifyContract.ResultPayload {
         let bundle = Bundle(for: Self.self)
-        guard let url = bundle.url(forResource: fixture.rawValue, withExtension: "json") else {
-            throw XCTSkip("""
-                Golden fixture '\(fixture.rawValue).json' not found in the test bundle. \
-                Regenerate with `make verify-fixtures`.
-                """)
-        }
+        let url = try XCTUnwrap(
+            bundle.url(forResource: fixture.rawValue, withExtension: "json"),
+            """
+            Required golden fixture '\(fixture.rawValue).json' not found in the test bundle. \
+            Check the test target's resources or regenerate with `make verify-fixtures`.
+            """
+        )
         let data = try Data(contentsOf: url)
         return try JSONDecoder().decode(VerifyContract.ResultPayload.self, from: data)
     }

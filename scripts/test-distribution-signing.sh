@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+# Fixture の選択が、開発者の実際の署名設定に影響されないようにする。
+unset DEVELOPMENT_TEAM CODE_SIGN_IDENTITY
+
 resolver="$(dirname "$0")/resolve-signing-identity.sh"
 fixture=$(mktemp "${TMPDIR:-/tmp}/patchlens-signing-test.XXXXXX")
 trap 'rm -f "$fixture"' EXIT HUP INT TERM

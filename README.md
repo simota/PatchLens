@@ -44,6 +44,8 @@ make test
 | `make run` | ビルドしたアプリを起動 |
 | `make samples` | 合成画像を使った `.patchlens` サンプルを再生成 |
 | `make cli` | ヘッドレス検証 CLI をビルド |
+| `make cli-test` | 実 CLI の終了コード・標準出力・標準エラーを5つの golden シナリオと不正入力で検証 |
+| `make cli-driver-test` | CLI 検証スクリプトの回帰テストを実行（Python 3、Xcode 不要） |
 | `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
 
 Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
@@ -58,6 +60,9 @@ build/Build/Products/Debug/patchlens verify \
 ```
 
 検証結果は JSON として標準出力へ出力されます。判定に応じた終了コードを返すため、ローカルスクリプトや CI から利用できます。
+
+`make cli-test` は CLI 本体をビルドし、合成プロジェクトでプロセスとしての契約を検証します。
+コミット済みの golden JSON は更新しません。意図的に期待値を再生成する場合は `make verify-fixtures` を使います。
 
 ## サンプルとドキュメント
 
