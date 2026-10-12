@@ -1,4 +1,5 @@
 import XCTest
+import CoreGraphics
 @testable import PatchLens
 
 /// docs/spec/09 §LLM Readability Diagnostics の Small Text / Overlapping Callouts をロックダウンする。
@@ -37,6 +38,59 @@ final class ReadabilityDiagnosticsTextLayoutTests: XCTestCase {
         diagnostics.map { $0.code }
     }
 
+    private func highQualityConfig(includeZoomedDetails: Bool = false) -> ExportConfig {
+        ExportConfig(
+            template: .codingAgentPatch, quality: .high, outputWidth: 2600, outputScale: 2,
+            includeSourceImages: false, includeZoomedDetails: includeZoomedDetails,
+            showLegend: true, includeHumanReadable: false
+        )
+    }
+
+    /// シート高さの計算を複写せず、実際の bitmap 幅から device 倍率を逆算して診断と照合する。
+    @discardableResult
+    private func assertTextSizeMatchesRender(
+        project: ProjectDocument,
+        config: ExportConfig,
+        screenshot: SheetRenderer.AnnotatedScreenshot,
+        expectsSmallText: Bool = true,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws -> CGFloat {
+        let rendered = try XCTUnwrap(
+            SheetRenderer().render(project: project, config: config, screenshot: screenshot),
+            file: file, line: line
+        )
+        let logicalWidth = CGFloat(config.outputWidth)
+        let s = logicalWidth / 1200
+        let actualDevice = CGFloat(rendered.width) / logicalWidth
+        let actualBodyTextPx = 17 * s * actualDevice
+        let measured = SheetRenderer.smallestRenderedTextPx(project: project, config: config)
+        // bitmap 幅の整数丸めによる差は本文フォントで約 0.0071px 以下。
+        XCTAssertEqual(measured, actualBodyTextPx, accuracy: 0.02, file: file, line: line)
+        XCTAssertEqual(
+            codes(ReadabilityDiagnostics().run(on: project, config: config)).contains("small-text"),
+            expectsSmallText, file: file, line: line
+        )
+        if expectsSmallText {
+            XCTAssertLessThan(measured, 14, file: file, line: line)
+            XCTAssertEqual(rendered.height, SheetRenderer.maximumOutputDimension, file: file, line: line)
+        } else {
+            XCTAssertGreaterThanOrEqual(measured, 14, file: file, line: line)
+        }
+        return measured
+    }
+
+    private func makeImage(width: Int, height: Int) throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(gray: 0.8, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+        return try XCTUnwrap(context.makeImage())
+    }
+
     // MARK: - small-text (warning)
 
     func testSmallText_FiresWhenOutputWidthIsTiny() {
@@ -63,6 +117,99 @@ final class ReadabilityDiagnosticsTextLayoutTests: XCTestCase {
         )
         let diagnostics = ReadabilityDiagnostics().run(on: project, config: config)
         XCTAssertFalse(codes(diagnostics).contains("small-text"), "確定注釈が無ければ Small Text は評価対象がない")
+    }
+
+    func testSmallText_TallImageCapMatchesActualRenderedTextSize() throws {
+        let project = makeProject(
+            annotations: [makeAnnotation(id: "A1", rect: RectValue(x: 10, y: 10, width: 40, height: 40))],
+            sourceWidth: 1000, sourceHeight: 20000
+        )
+        try assertTextSizeMatchesRender(
+            project: project, config: highQualityConfig(),
+            screenshot: SheetRenderer.AnnotatedScreenshot(image: nil, imageSize: CGSize(width: 1000, height: 20000))
+        )
+    }
+
+    func testSmallText_InstructionColumnHeightCanTriggerCapWithoutATallImage() throws {
+        let annotations = (1...120).map { index in
+            makeAnnotation(id: "A\(index)", rect: RectValue(
+                x: CGFloat((index - 1) % 12 * 80), y: CGFloat((index - 1) / 12 * 90), width: 40, height: 40
+            ))
+        }
+        let project = makeProject(annotations: annotations)
+        let config = highQualityConfig()
+        let oneInstruction = makeProject(annotations: Array(annotations.prefix(1)))
+        XCTAssertFalse(codes(ReadabilityDiagnostics().run(on: oneInstruction, config: config)).contains("small-text"))
+
+        try assertTextSizeMatchesRender(
+            project: project, config: config,
+            screenshot: SheetRenderer.AnnotatedScreenshot(image: nil, imageSize: CGSize(width: 1000, height: 1000))
+        )
+    }
+
+    func testSmallText_ZoomDetailsHeightIsIncludedOnlyWhenEnabled() throws {
+        let image = try makeImage(width: 16, height: 16)
+        let crop = RectValue(x: 2, y: 2, width: 8, height: 8)
+        var project = makeProject(
+            annotations: [makeAnnotation(id: "A1", rect: crop)], sourceWidth: 16, sourceHeight: 16
+        )
+        project.zoomInsets = (1...120).map {
+            ZoomInset(id: "Z\($0)", annotationId: "A1", title: "Detail", beforeCropRect: nil,
+                      afterCropRect: crop, magnification: 2, caption: nil)
+        }
+        let screenshot = SheetRenderer.AnnotatedScreenshot(image: image, imageSize: CGSize(width: 16, height: 16))
+        let withoutDetails = try assertTextSizeMatchesRender(
+            project: project, config: highQualityConfig(), screenshot: screenshot, expectsSmallText: false
+        )
+        let withDetails = try assertTextSizeMatchesRender(
+            project: project, config: highQualityConfig(includeZoomedDetails: true), screenshot: screenshot
+        )
+        XCTAssertLessThan(withDetails, withoutDetails, "Zoom Details の高さによる縮小を診断へ反映する")
+    }
+
+    func testSmallText_ComparisonModesUseTallestPanelMetadata() throws {
+        let squareImage = try makeImage(width: 8, height: 8)
+        let tallImage = try makeImage(width: 8, height: 320)
+        let squareSize = CGSize(width: 1000, height: 1000)
+        let tallSize = CGSize(width: 1000, height: 40000)
+        let rect = RectValue(x: 0, y: 0, width: 1, height: 1)
+
+        for mode in [ProjectMode.beforeAfter, .variants] {
+            var project = ProjectDocument.empty(mode: mode)
+            project.title = "Tall comparison"
+            project.images = [
+                ImageAsset(id: "first", role: mode == .beforeAfter ? .before : .source,
+                           path: "/dev/null/first.png", width: 1000, height: 1000, scale: 1, alignmentOffset: nil,
+                           variant: mode == .variants ? VariantRef(key: "first", label: "First") : nil),
+                ImageAsset(id: "second", role: mode == .beforeAfter ? .after : .source,
+                           path: "/dev/null/second.png", width: 1000, height: 40000, scale: 1, alignmentOffset: nil,
+                           variant: mode == .variants ? VariantRef(key: "second", label: "Second") : nil)
+            ]
+            var annotation = makeAnnotation(id: "A1", rect: nil)
+            annotation.mode = mode
+            let screenshot: SheetRenderer.AnnotatedScreenshot
+            if mode == .beforeAfter {
+                annotation.beforeRect = rect
+                annotation.afterRect = rect
+                screenshot = SheetRenderer.AnnotatedScreenshot(
+                    image: nil, imageSize: .zero,
+                    beforeImage: squareImage, beforeImageSize: squareSize,
+                    afterImage: tallImage, afterImageSize: tallSize
+                )
+            } else {
+                annotation.variantRects = [
+                    VariantRect(variantKey: "first", rect: rect, callout: nil),
+                    VariantRect(variantKey: "second", rect: rect, callout: nil)
+                ]
+                screenshot = SheetRenderer.AnnotatedScreenshot(
+                    image: nil, imageSize: .zero,
+                    variantImages: [(asset: project.images[0], image: squareImage),
+                                    (asset: project.images[1], image: tallImage)]
+                )
+            }
+            project.annotations = [annotation]
+            try assertTextSizeMatchesRender(project: project, config: highQualityConfig(), screenshot: screenshot)
+        }
     }
 
     // MARK: - overlapping-callouts (warning)

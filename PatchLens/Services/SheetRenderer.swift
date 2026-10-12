@@ -17,6 +17,7 @@ import AppKit
 /// - `+Correspondence`  画像跨ぎ Correspondence 描画（docs/spec/17）
 /// - `+Annotations`     arrow / textChip / targetRect / Move / ID バッジ
 /// - `+Instructions`    右カラム（Change Instructions / Correspondence カード）
+/// - `+Layout`          描画と可読性診断が共有するシート高さ・倍率の計測
 /// - `+ZoomedDetails`   Zoomed Details セクション（docs/spec/05）
 /// - `+Primitives`      drawCard / fill / stroke
 /// - `+Text`            drawText / measure / wrappedLineCount / monoFont / makeFlippedContext
@@ -69,97 +70,33 @@ struct SheetRenderer {
     /// 論理レイアウト幅は min(config.outputWidth, maximumOutputDimension) pt。
     /// 最終ピクセル寸法には、シート長辺の上限で制限したデバイス倍率を適用する。
     func render(project: ProjectDocument, config: ExportConfig, screenshot: AnnotatedScreenshot) -> CGImage? {
-        guard config.outputWidth > 0, config.outputScale.isFinite else { return nil }
-        let logicalWidth = min(config.outputWidth, Self.maximumOutputDimension)
-        let width = CGFloat(logicalWidth)
-        // 比例スケール係数: 1200pt をベースライン (s=1.0) として全サイズリテラルに掛ける。
-        let s = width / 1200.0
-
-        let margin: CGFloat = 32 * s
-        // 上下の dark slate-900 帯は body との「メリハリ」を出すため残す。
-        // ただし帯に詰めていたメタ情報（Mode/Version/Date/Prepared by, File/Canvas/Origin/Grid/Legend,
-        // per-id 座標）は LLM 視認性のノイズになるため削除し、body 側カードへ移譲する。
-        //   - Title / Goal: header に残す（プロジェクト同定の最小情報）
-        //   - per-annotation 座標: 各カードの "Where:" 行に内挿（前回 kaizen 完了）
-        //   - footer: 視覚的な閉じとして dark 薄帯のみ（情報ゼロ）
-        let headerHeight: CGFloat = 72 * s
-        let footerHeight: CGFloat = 24 * s
-        let gutter: CGFloat = 24 * s
-
-        // M-2: instructions.md と同順（priority 降順の changes → constraints 末尾）で指示カラムを描く。
-        let confirmed = SheetRenderer.orderedInstructionAnnotations(
-            project.annotations.filter { $0.status == .confirmed }
-        )
-
-        // ボディ幅配分（screenshot 0.56 / instructions 0.44）。指示エリアを広げ可読性を上げる。
-        let bodyWidth = width - margin * 2
-        let screenshotColWidth = (bodyWidth - gutter) * 0.56
-        let instructionsColWidth = (bodyWidth - gutter) * 0.44
-
-        // beforeAfter モード判定: mode が beforeAfter かつ before/after 両画像が揃っている。
-        let baCapable = project.mode == .beforeAfter
-            && screenshot.beforeImage != nil && screenshot.afterImage != nil
-
-        // variants モード判定: mode が variants かつ variant 画像が 1 枚以上ある。
+        let input = ScreenshotLayoutInput(screenshot: screenshot)
+        guard let layout = makeLayout(project: project, config: config, screenshot: input) else { return nil }
+        let logicalWidth = layout.logicalWidth
+        let width = layout.width
+        let s = layout.s
+        let margin = layout.margin
+        let headerHeight = layout.headerHeight
+        let footerHeight = layout.footerHeight
+        let gutter = layout.gutter
+        let confirmed = layout.confirmed
+        let bodyWidth = layout.bodyWidth
+        let screenshotColWidth = layout.screenshotColWidth
+        let instructionsColWidth = layout.instructionsColWidth
+        let baCapable = layout.baCapable
         let variantPanels = screenshot.variantImages
-        let variantsCapable = project.mode == .variants && !variantPanels.isEmpty
-
-        // 左カラムの画像表示高さを算出。BA 時は 2 サブパネルに分割し、各々のアスペクト比から
-        // パネル高を求めて高い方を採用する。variants 時はパネル横幅から各アスペクト比を算出し最大高を採用。
-        // single 時は従来どおり 1 枚分。
-        let baPanelGutter: CGFloat = 16 * s
-        let baPanelWidth = (screenshotColWidth - baPanelGutter) / 2
-        let screenshotHeight: CGFloat
-        if baCapable {
-            let beforeAspect = screenshot.beforeImageSize.height / max(1, screenshot.beforeImageSize.width)
-            let afterAspect = screenshot.afterImageSize.height / max(1, screenshot.afterImageSize.width)
-            screenshotHeight = max(baPanelWidth * beforeAspect, baPanelWidth * afterAspect)
-        } else if variantsCapable {
-            // variants: パネル数で等分し、各パネルのアスペクト比から最大高を採用する。
-            let panelCount = max(1, variantPanels.count)
-            let variantPanelGutter = baPanelGutter
-            let totalGutters = variantPanelGutter * CGFloat(panelCount - 1)
-            let singlePanelW = (screenshotColWidth - totalGutters) / CGFloat(panelCount)
-            screenshotHeight = variantPanels.reduce(0 as CGFloat) { maxH, pair in
-                let aspect = CGFloat(pair.image.height) / max(1, CGFloat(pair.image.width))
-                return max(maxH, singlePanelW * aspect)
-            }
-        } else {
-            let imgAspect = screenshot.imageSize.height / max(1, screenshot.imageSize.width)
-            screenshotHeight = screenshotColWidth * imgAspect
-        }
-
-        // 右側 instructions の高さを見積もる。variants モードは "Applies to:" 行分も加算する。
-        let instructionsHeight = estimateInstructionsHeight(
-            confirmed: confirmed,
-            columnWidth: instructionsColWidth,
-            includeAppliesTo: project.mode == .variants,
-            correspondences: project.correspondences,
-            variantLabels: project.variantLabelsByKey,
-            showLegend: config.showLegend,
-            s: s
-        )
-
-        let bodyHeight = max(screenshotHeight, instructionsHeight) + margin * 2
-
-        // Design Direction バンドの高さを事前に見積もる（ヘッダ直下、context 生成前に折り込む）。
+        let variantsCapable = layout.variantsCapable
+        let baPanelGutter = layout.baPanelGutter
+        let baPanelWidth = layout.baPanelWidth
+        let screenshotHeight = layout.screenshotHeight
+        let instructionsHeight = layout.instructionsHeight
+        let bodyHeight = layout.bodyHeight
         let directive = project.directives.first
-        let directiveHeight = directive.map { directiveBandHeight($0, width: width, s: s) } ?? 0
-        let contentTop = headerHeight + directiveHeight
-
-        // Zoomed Details セクションの高さを事前に見積もる（context 生成前に totalHeight へ折り込む）。
-        let zoomInsets = zoomInsetsToRender(project: project, screenshot: screenshot, config: config)
-        let zoomSectionHeight = zoomSectionHeight(insets: zoomInsets, contentWidth: bodyWidth, baCapable: baCapable, s: s)
-
-        guard let measuredHeight = Int(exactly: (contentTop + bodyHeight + zoomSectionHeight + footerHeight).rounded(.up)) else {
-            return nil
-        }
-        let totalHeight = max(1, measuredHeight)
-
-        // デバイスピクセル密度。<= 0 の値は 1 として扱い、最終ピクセル寸法の長辺
-        // （max(pixelW, pixelH)）が 8000px を超えないようクランプする。縦長シートでは
-        // totalHeight が width を超えることがあるため、totalHeight 確定後に算出する。
-        let device = outputDeviceScale(requested: config.outputScale, width: width, height: CGFloat(totalHeight))
+        let directiveHeight = layout.directiveHeight
+        let contentTop = layout.contentTop
+        let zoomInsets = layout.zoomInsets
+        let totalHeight = layout.totalHeight
+        let device = layout.device
 
         guard let context = makeFlippedContext(width: logicalWidth, height: totalHeight, device: device) else {
             return nil

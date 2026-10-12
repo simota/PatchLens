@@ -15,13 +15,14 @@ extension ReadabilityDiagnostics {
         var diagnostics: [Diagnostic] = []
 
         // Small Text: 出力サイズが小さいと ID バッジ / instruction 本文が判読できなくなる。
-        let minPx = SheetRenderer.smallestRenderedTextPx(config: config)
+        let minPx = SheetRenderer.smallestRenderedTextPx(project: project, config: config)
         if minPx < Self.smallTextThresholdPx {
             diagnostics.append(Diagnostic(
                 severity: .warning,
                 code: "small-text",
                 message: "Rendered badge/instruction text is ~\(Int(minPx.rounded()))px tall at outputWidth=\(config.outputWidth) "
-                    + "(minimum \(Int(Self.smallTextThresholdPx))px recommended) — raise outputWidth or outputScale so the agent can read it.",
+                    + "(minimum \(Int(Self.smallTextThresholdPx))px recommended) — raise outputWidth/outputScale, "
+                    + "or split the export when its longest edge reaches the pixel limit.",
                 annotationID: nil
             ))
         }

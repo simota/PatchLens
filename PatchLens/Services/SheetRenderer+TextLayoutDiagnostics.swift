@@ -8,16 +8,14 @@ import CoreGraphics
 extension SheetRenderer {
 
     /// ID バッジ（18*s, drawBadge）と instruction 本文（17*s, drawInstructions）のうち、
-    /// 実際に PNG へ焼き込まれる最小の文字サイズ（device px）を返す。config のみに依存し、
-    /// 注釈内容や画像には依存しない（フォントサイズはどの注釈でも同じ式で決まるため）。
-    static func smallestRenderedTextPx(config: ExportConfig) -> CGFloat {
-        guard config.outputWidth > 0 else { return 0 }
-        let width = CGFloat(min(config.outputWidth, Self.maximumOutputDimension))
-        let s = width / 1200.0
-        let device = SheetRenderer().outputDeviceScale(requested: config.outputScale, width: width, height: width)
-        let badgeFontPt = 18 * s   // SheetRenderer+Annotations.swift drawBadge
-        let bodyFontPt = 17 * s    // SheetRenderer+Instructions.swift drawInstructions
-        return min(badgeFontPt, bodyFontPt) * device
+    /// 最終的なシート高さと長辺制限を含めた最小の文字サイズ（device px）を返す。
+    /// 著作中は画像メタデータから見積もり、注釈の折り返しや Zoomed Details も描画と同じ式で測る。
+    static func smallestRenderedTextPx(project: ProjectDocument, config: ExportConfig) -> CGFloat {
+        let input = ScreenshotLayoutInput(project: project, config: config)
+        guard let layout = SheetRenderer().makeLayout(project: project, config: config, screenshot: input) else { return 0 }
+        let badgeFontPt = 18 * layout.s   // SheetRenderer+Annotations.swift drawBadge
+        let bodyFontPt = 17 * layout.s    // SheetRenderer+Instructions.swift drawInstructions
+        return min(badgeFontPt, bodyFontPt) * layout.device
     }
 
     /// パネル（single の screenshotCard / beforeAfter の before・after / variants の各パネル）ごとに

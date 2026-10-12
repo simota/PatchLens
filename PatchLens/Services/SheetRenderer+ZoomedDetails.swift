@@ -30,14 +30,23 @@ extension SheetRenderer {
         screenshot: AnnotatedScreenshot,
         config: ExportConfig
     ) -> [ZoomInset] {
+        zoomInsetsToRender(project: project, screenshot: ScreenshotLayoutInput(screenshot: screenshot), config: config)
+    }
+
+    /// 画像を必要としないレイアウト計測と、実描画で同じ採用条件を使う。
+    func zoomInsetsToRender(
+        project: ProjectDocument,
+        screenshot: ScreenshotLayoutInput,
+        config: ExportConfig
+    ) -> [ZoomInset] {
         guard config.includeZoomedDetails else { return [] }
         let confirmedIDs = Set(project.annotations.filter { $0.status == .confirmed }.map { $0.id })
         let includedInsets = project.zoomInsets.filter { confirmedIDs.contains($0.annotationId) }
         if project.mode == .variants {
-            guard !screenshot.variantImages.isEmpty else { return [] }
+            guard !screenshot.variantImageSizes.isEmpty else { return [] }
             return includedInsets.filter { !($0.variantCropRects ?? []).isEmpty }
         } else {
-            guard screenshot.image != nil else { return [] }
+            guard screenshot.hasImage else { return [] }
             return includedInsets.filter { ($0.afterCropRect ?? $0.beforeCropRect) != nil }
         }
     }
