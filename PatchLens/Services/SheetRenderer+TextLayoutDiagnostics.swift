@@ -12,8 +12,9 @@ extension SheetRenderer {
     /// 注釈内容や画像には依存しない（フォントサイズはどの注釈でも同じ式で決まるため）。
     static func smallestRenderedTextPx(config: ExportConfig) -> CGFloat {
         guard config.outputWidth > 0 else { return 0 }
-        let s = CGFloat(config.outputWidth) / 1200.0
-        let device = config.outputScale > 0 ? CGFloat(config.outputScale) : 1.0
+        let width = CGFloat(min(config.outputWidth, Self.maximumOutputDimension))
+        let s = width / 1200.0
+        let device = SheetRenderer().outputDeviceScale(requested: config.outputScale, width: width, height: width)
         let badgeFontPt = 18 * s   // SheetRenderer+Annotations.swift drawBadge
         let bodyFontPt = 17 * s    // SheetRenderer+Instructions.swift drawInstructions
         return min(badgeFontPt, bodyFontPt) * device
@@ -30,10 +31,11 @@ extension SheetRenderer {
     /// 画像は project の ImageAsset メタデータ（width/height）だけを使い、デコードは行わない。
     static func badgeCollisionCount(project: ProjectDocument, config: ExportConfig) -> Int {
         guard config.outputWidth > 0 else { return 0 }
-        let s = CGFloat(config.outputWidth) / 1200.0
+        let width = CGFloat(min(config.outputWidth, Self.maximumOutputDimension))
+        let s = width / 1200.0
         let margin: CGFloat = 32 * s
         let gutter: CGFloat = 24 * s
-        let bodyWidth = CGFloat(config.outputWidth) - margin * 2
+        let bodyWidth = width - margin * 2
         let screenshotColWidth = (bodyWidth - gutter) * 0.56
         guard screenshotColWidth > 0 else { return 0 }
 

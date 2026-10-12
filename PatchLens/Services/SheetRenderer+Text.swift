@@ -41,11 +41,18 @@ extension SheetRenderer {
             attributes: [.font: font]
         )
         let lineHeight = font.ascender - font.descender + font.leading
-        return max(1, Int((bounding.height / max(1, lineHeight)).rounded(.up)))
+        let count = Int(exactly: (bounding.height / max(1, lineHeight)).rounded(.up)) ?? Int.max
+        return max(1, count)
     }
 
     func monoFont(ofSize size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont {
         NSFont.monospacedSystemFont(ofSize: size, weight: weight)
+    }
+
+    /// 無効な非正倍率を 1 倍へ戻す場合にも、長辺の上限を必ず適用する。
+    func outputDeviceScale(requested: Double, width: CGFloat, height: CGFloat) -> CGFloat {
+        let candidate = requested > 0 ? CGFloat(requested) : 1
+        return min(candidate, CGFloat(Self.maximumOutputDimension) / max(width, height))
     }
 
     /// 左上原点・y 下方向の flip 済み CGContext を作る。
@@ -61,8 +68,11 @@ extension SheetRenderer {
     /// drawScreenshotCard のローカル再反転（translateBy(card.minX, card.maxY) + scaleBy(1,-1)）は
     /// 論理座標内で行われるため、device 倍率は既に CTM に折り込まれており正しく動作する。
     func makeFlippedContext(width: Int, height: Int, device: CGFloat = 1.0) -> CGContext? {
-        let pixelW = Int((CGFloat(width)  * device).rounded())
-        let pixelH = Int((CGFloat(height) * device).rounded())
+        guard width > 0, height > 0, device.isFinite, device > 0,
+              let pixelW = Int(exactly: (CGFloat(width) * device).rounded()),
+              let pixelH = Int(exactly: (CGFloat(height) * device).rounded()),
+              (1...Self.maximumOutputDimension).contains(pixelW),
+              (1...Self.maximumOutputDimension).contains(pixelH) else { return nil }
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         guard let context = CGContext(
             data: nil,

@@ -94,6 +94,21 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(markdown.contains("Action: show error then stop"))
     }
 
+    func testLargeNumericDeltasDoNotTrapOrLoseTheirValues() throws {
+        var project = ProjectDocument.empty()
+        var change = annotation()
+        change.numericDelta = NumericDelta(property: "duration", beforeValue: 1e100,
+                                           afterValue: -1e100, unit: "ms")
+        project.annotations = [change]
+
+        let markdown = try MarkdownRenderer().render(project: project)
+        let human = try HumanSummaryRenderer().render(project: project)
+        for output in [markdown, human] {
+            XCTAssertTrue(output.contains("1e+100ms"))
+            XCTAssertTrue(output.contains("-1e+100ms"))
+        }
+    }
+
     func testReadmeListsOnlySuccessfulHumanReadableArtifacts() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

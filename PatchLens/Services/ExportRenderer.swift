@@ -86,7 +86,7 @@ struct ExportRenderer: ExportRendererProtocol {
     }
 
     private func renderImage(project: ProjectDocument, config: ExportConfig, source: SourceImageInput) async throws -> CGImage {
-        guard config.outputWidth > 0 else { throw PatchLensError.exportFailed }
+        guard config.outputWidth > 0, config.outputScale.isFinite else { throw PatchLensError.exportFailed }
 
         if config.template == .pixelDiff, canRenderPixelDiff(project) {
             return try renderPixelDiffImage(project: project, config: config)
@@ -107,7 +107,7 @@ struct ExportRenderer: ExportRendererProtocol {
     }
 
     private func renderHumanReadableImage(project: ProjectDocument, config: ExportConfig, source: SourceImageInput) async throws -> CGImage {
-        guard config.outputWidth > 0 else { throw PatchLensError.exportFailed }
+        guard config.outputWidth > 0, config.outputScale.isFinite else { throw PatchLensError.exportFailed }
         let screenshot = try prepareScreenshot(project: project, config: config, source: source)
         guard let image = sheetRenderer.renderHumanReadable(project: project, config: config, screenshot: screenshot) else {
             throw PatchLensError.exportFailed
@@ -179,18 +179,24 @@ struct ExportRenderer: ExportRendererProtocol {
         // #TODO(agent): beforeAfter では同じ Image Coordinate rect を before/after 両方に適用する best-effort。
         let beforeImage = try redactionApplier.redacted(loadImage(role: .before, from: project), redactions: project.redactions)
         let afterImage = try redactionApplier.redacted(loadImage(role: .after, from: project), redactions: project.redactions)
-        let sourceWidth = beforeImage.width + afterImage.width
+        let sourceWidth = CGFloat(beforeImage.width) + CGFloat(afterImage.width)
         let sourceHeight = max(beforeImage.height, afterImage.height)
-        let outputHeight = max(1, Int((Double(sourceHeight) / Double(sourceWidth)) * Double(config.outputWidth)))
+        let requestedScale = CGFloat(min(config.outputWidth, SheetRenderer.maximumOutputDimension)) / sourceWidth
+        let scale = min(requestedScale, CGFloat(SheetRenderer.maximumOutputDimension) / CGFloat(sourceHeight))
+        guard let measuredWidth = Int(exactly: (sourceWidth * scale).rounded()),
+              let measuredHeight = Int(exactly: (CGFloat(sourceHeight) * scale).rounded(.down)) else {
+            throw PatchLensError.exportFailed
+        }
+        let outputWidth = max(1, measuredWidth)
+        let outputHeight = max(1, measuredHeight)
 
-        guard let context = makeContext(width: config.outputWidth, height: outputHeight) else {
+        guard let context = makeContext(width: outputWidth, height: outputHeight) else {
             throw PatchLensError.exportFailed
         }
 
         context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: config.outputWidth, height: outputHeight))
+        context.fill(CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight))
 
-        let scale = CGFloat(config.outputWidth) / CGFloat(sourceWidth)
         let beforeRect = CGRect(
             x: 0,
             y: 0,
@@ -291,26 +297,25 @@ struct ExportRenderer: ExportRendererProtocol {
                 }
                 // 同名衝突（重複 role / sanitize 後に同名になった variant キー）は連番で一意化し、
                 // 先のコピーを後のコピーが上書きしないようにする。
-                if usedFilenames.contains(filename) {
+                if usedFilenames.contains(Self.filenameComparisonKey(filename)) {
                     let base = (filename as NSString).deletingPathExtension
                     var counter = 2
-                    while usedFilenames.contains("\(base)-\(counter).png") { counter += 1 }
+                    while usedFilenames.contains(Self.filenameComparisonKey("\(base)-\(counter).png")) { counter += 1 }
                     filename = "\(base)-\(counter).png"
                 }
-                usedFilenames.insert(filename)
+                // macOS の標準的なボリュームでは大文字・小文字だけの違いも同名になる。
+                usedFilenames.insert(Self.filenameComparisonKey(filename))
                 let destURL = sourceImagesDir.appendingPathComponent(filename)
-                if FileManager.default.fileExists(atPath: destURL.path) {
-                    try FileManager.default.removeItem(at: destURL)
-                }
-                if project.redactions.isEmpty {
-                    try FileManager.default.copyItem(at: srcURL, to: destURL)
+                guard let source = CGImageSourceCreateWithURL(srcURL as CFURL, nil) else { continue }
+                if project.redactions.isEmpty,
+                   CGImageSourceGetType(source) as String? == UTType.png.identifier {
+                    // PNG は元のバイト列を保つが、シンボリックリンク自体はコピーしない。
+                    // 出力先だけを渡しても読める自己完結した通常ファイルにする。
+                    try Data(contentsOf: srcURL).write(to: destURL, options: .atomic)
                 } else {
-                    // Redaction があるときは原本の素通しコピーを禁止し、マスクを焼き込んで書き出す
-                    // （annotated.png 等と同じ PII 漏えい防止方針）。デコードできない asset は
-                    // 未マスクのまま渡すわけにいかないためスキップし、Redaction 適用の失敗は
-                    // 他の画像出力パスと同様に throw してエクスポート全体を止める。
-                    guard let source = CGImageSourceCreateWithURL(srcURL as CFURL, nil),
-                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                    // JPEG / TIFF 等は拡張子だけ変えず PNG へ変換する。
+                    // Redaction があるときは常にマスクを焼き込み、適用失敗は伝播する。
+                    guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
                         continue
                     }
                     let masked = try redactionApplier.redacted(image, redactions: project.redactions)
@@ -399,6 +404,11 @@ struct ExportRenderer: ExportRendererProtocol {
         fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.dateFormat = "yyyy-MM-dd_HHmm"
         return "\(base)_\(fmt.string(from: date))"
+    }
+
+    /// 単なる小文字化では拾えない Σ / ς 等も、同名ファイルとして衝突検出する。
+    private static func filenameComparisonKey(_ filename: String) -> String {
+        filename.folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// variant キーをファイル名に安全な形へ正規化する（パス区切り・予約文字・空白を `-` に置換）。
@@ -581,8 +591,10 @@ struct ExportRenderer: ExportRendererProtocol {
     }
 
     private func writePNG(_ image: CGImage, to url: URL) throws {
-        guard let destination = CGImageDestinationCreateWithURL(
-            url as CFURL,
+        // エンコード完了後に置き換え、失敗時に既存画像やリンク先を途中まで書き換えない。
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data as CFMutableData,
             UTType.png.identifier as CFString,
             1,
             nil
@@ -593,5 +605,6 @@ struct ExportRenderer: ExportRendererProtocol {
         guard CGImageDestinationFinalize(destination) else {
             throw PatchLensError.fileWriteFailed(url)
         }
+        try (data as Data).write(to: url, options: .atomic)
     }
 }

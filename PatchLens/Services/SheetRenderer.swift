@@ -21,6 +21,9 @@ import AppKit
 /// - `+Primitives`      drawCard / fill / stroke
 /// - `+Text`            drawText / measure / wrappedLineCount / monoFont / makeFlippedContext
 struct SheetRenderer {
+    /// 画像の長辺上限。レイアウト幅も制限し、巨大な入力で CoreText に過大なフォントを渡さない。
+    static let maximumOutputDimension = 8000
+
     struct AnnotatedScreenshot {
         let image: CGImage?
         /// 画像実ピクセル寸法（注釈座標のスケール基準）。
@@ -66,7 +69,9 @@ struct SheetRenderer {
     /// 論理レイアウト幅は config.outputWidth pt。最終ピクセル寸法は
     /// round(outputWidth * outputScale) × round(totalHeight * outputScale)。
     func render(project: ProjectDocument, config: ExportConfig, screenshot: AnnotatedScreenshot) -> CGImage? {
-        let width = CGFloat(config.outputWidth)
+        guard config.outputWidth > 0, config.outputScale.isFinite else { return nil }
+        let logicalWidth = min(config.outputWidth, Self.maximumOutputDimension)
+        let width = CGFloat(logicalWidth)
         // 比例スケール係数: 1200pt をベースライン (s=1.0) として全サイズリテラルに掛ける。
         let s = width / 1200.0
 
@@ -146,21 +151,17 @@ struct SheetRenderer {
         let zoomInsets = zoomInsetsToRender(project: project, screenshot: screenshot, config: config)
         let zoomSectionHeight = zoomSectionHeight(insets: zoomInsets, contentWidth: bodyWidth, baCapable: baCapable, s: s)
 
-        let totalHeight = max(1, Int((contentTop + bodyHeight + zoomSectionHeight + footerHeight).rounded(.up)))
+        guard let measuredHeight = Int(exactly: (contentTop + bodyHeight + zoomSectionHeight + footerHeight).rounded(.up)) else {
+            return nil
+        }
+        let totalHeight = max(1, measuredHeight)
 
         // デバイスピクセル密度。<= 0 の値は 1 として扱い、最終ピクセル寸法の長辺
         // （max(pixelW, pixelH)）が 8000px を超えないようクランプする。縦長シートでは
         // totalHeight が width を超えることがあるため、totalHeight 確定後に算出する。
-        let rawScale = config.outputScale
-        let device: CGFloat = {
-            guard rawScale > 0 else { return 1.0 }
-            let candidate = CGFloat(rawScale)
-            let maxDim: CGFloat = 8000
-            let maxScale = maxDim / max(width, CGFloat(totalHeight))
-            return min(candidate, maxScale)
-        }()
+        let device = outputDeviceScale(requested: config.outputScale, width: width, height: CGFloat(totalHeight))
 
-        guard let context = makeFlippedContext(width: config.outputWidth, height: totalHeight, device: device) else {
+        guard let context = makeFlippedContext(width: logicalWidth, height: totalHeight, device: device) else {
             return nil
         }
         let ns = NSGraphicsContext(cgContext: context, flipped: true)

@@ -175,10 +175,8 @@ struct MarkdownRenderer {
             }
             // 数値デルタ：type を問わず出力する（spacing/style/resize 等で共用）。
             if let d = annotation.numericDelta {
-                let before = d.beforeValue.truncatingRemainder(dividingBy: 1) == 0
-                    ? String(Int(d.beforeValue)) : String(d.beforeValue)
-                let after = d.afterValue.truncatingRemainder(dividingBy: 1) == 0
-                    ? String(Int(d.afterValue)) : String(d.afterValue)
+                let before = Int(exactly: d.beforeValue).map { String($0) } ?? String(d.beforeValue)
+                let after = Int(exactly: d.afterValue).map { String($0) } ?? String(d.afterValue)
                 lines.append("Delta: \(d.property) \(before)\(d.unit) -> \(after)\(d.unit)")
             }
             lines.append("Priority: \(annotation.priority.rawValue.capitalized)")

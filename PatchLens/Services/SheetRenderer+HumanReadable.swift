@@ -41,7 +41,7 @@ extension SheetRenderer {
     /// outputWidth の境界テストや overflow 計測（S9）が CGContext を起こさずに値だけ取得できるよう、
     /// 純粋な値計算として独立させる。
     static func makeHumanReadableLayout(outputWidth: Int) -> HumanReadableLayout {
-        let width = CGFloat(outputWidth)
+        let width = CGFloat(min(max(1, outputWidth), Self.maximumOutputDimension))
         let s = width / 1200.0
         let margin: CGFloat = 32 * s
         let headerHeight: CGFloat = 72 * s
@@ -69,7 +69,9 @@ extension SheetRenderer {
         config: ExportConfig,
         screenshot: AnnotatedScreenshot
     ) -> CGImage? {
-        let layout = Self.makeHumanReadableLayout(outputWidth: config.outputWidth)
+        guard config.outputWidth > 0, config.outputScale.isFinite else { return nil }
+        let logicalWidth = min(config.outputWidth, Self.maximumOutputDimension)
+        let layout = Self.makeHumanReadableLayout(outputWidth: logicalWidth)
         let s = layout.s
         let width = layout.width
 
@@ -90,23 +92,17 @@ extension SheetRenderer {
         let constraintsBandHeight = humanReadableConstraintBandHeight(project: project, layout: layout)
         let summaryHeight = humanReadableSummaryHeight(project: project, layout: layout)
         let bodyHeight = max(screenshotHeight, summaryHeight) + layout.margin
-        let totalHeight = max(1, Int(
+        guard let measuredHeight = Int(exactly:
             (bodyTop + bodyHeight + constraintsBandHeight + layout.footerHeight).rounded(.up)
-        ))
+        ) else { return nil }
+        let totalHeight = max(1, measuredHeight)
 
         // デバイスピクセル密度。<= 0 の値は 1 として扱い、最終ピクセル寸法の長辺
         // （max(pixelW, pixelH)）が 8000px を超えないようクランプする。縦長シートでは
         // totalHeight が width を超えることがあるため、totalHeight 確定後に算出する。
-        let rawScale = config.outputScale
-        let device: CGFloat = {
-            guard rawScale > 0 else { return 1.0 }
-            let candidate = CGFloat(rawScale)
-            let maxDim: CGFloat = 8000
-            let maxScale = maxDim / max(width, CGFloat(totalHeight))
-            return min(candidate, maxScale)
-        }()
+        let device = outputDeviceScale(requested: config.outputScale, width: width, height: CGFloat(totalHeight))
 
-        guard let context = makeFlippedContext(width: config.outputWidth, height: totalHeight, device: device) else {
+        guard let context = makeFlippedContext(width: logicalWidth, height: totalHeight, device: device) else {
             return nil
         }
         let ns = NSGraphicsContext(cgContext: context, flipped: true)

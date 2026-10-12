@@ -293,7 +293,7 @@ struct HumanSummaryRenderer {
 
     /// Double を整数なら整数で、それ以外は小数で表記する（spec/09 ヒューマンリーダブル変換）。
     private func formatDouble(_ value: Double) -> String {
-        value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(value)
+        Int(exactly: value).map { String($0) } ?? String(value)
     }
 
     private func firstLineOf(_ text: String) -> String {
