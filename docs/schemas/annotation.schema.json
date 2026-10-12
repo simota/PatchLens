@@ -141,10 +141,14 @@
       ],
       "properties": {
         "dx": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         },
         "dy": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         }
       }
     },
@@ -334,6 +338,7 @@
   "$defs": {
     "rect": {
       "type": "object",
+      "description": "Finite, integer-representable pixel coordinates. The loader additionally requires x + width and y + height to remain in the same range.",
       "required": [
         "x",
         "y",
@@ -342,33 +347,44 @@
       ],
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         },
         "width": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854774784
         },
         "height": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854774784
         }
       }
     },
     "point": {
       "type": "object",
+      "description": "Finite pixel coordinates that can be rounded to a signed 64-bit integer.",
       "required": [
         "x",
         "y"
       ],
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854774784
         }
       }
     }

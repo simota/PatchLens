@@ -44,7 +44,9 @@ struct DiffEngine: DiffEngineProtocol {
         after: CGImage,
         options: DiffOptions = .default
     ) async throws -> [DiffGroup] {
-        guard before.width == after.width, before.height == after.height else {
+        try validate(options)
+        guard before.width == after.width, before.height == after.height,
+              before.width > 0, before.height > 0 else {
             throw PatchLensError.diffFailed
         }
 
@@ -70,6 +72,7 @@ struct DiffEngine: DiffEngineProtocol {
         after: CGImage,
         options: DiffOptions = .default
     ) throws -> Double {
+        try validate(options)
         guard before.width == after.width, before.height == after.height,
               before.width > 0, before.height > 0 else {
             throw PatchLensError.diffFailed
@@ -85,8 +88,12 @@ struct DiffEngine: DiffEngineProtocol {
 
     private func rgbaPixels(from image: CGImage) throws -> [UInt8] {
         let bytesPerPixel = 4
-        let bytesPerRow = image.width * bytesPerPixel
-        var pixels = [UInt8](repeating: 0, count: image.height * bytesPerRow)
+        let (bytesPerRow, rowOverflow) = image.width.multipliedReportingOverflow(by: bytesPerPixel)
+        let (byteCount, countOverflow) = image.height.multipliedReportingOverflow(by: bytesPerRow)
+        guard image.width > 0, image.height > 0, !rowOverflow, !countOverflow else {
+            throw PatchLensError.diffFailed
+        }
+        var pixels = [UInt8](repeating: 0, count: byteCount)
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
         // バッファポインタの有効期間内で context の生成〜描画を完結させる
@@ -106,6 +113,20 @@ struct DiffEngine: DiffEngineProtocol {
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         return pixels
+    }
+
+    /// 不正な数値を「差分なし」と解釈しない。特にセル被覆率とセル幅は後段で Int 化するため、
+    /// NaN / infinity を画素バッファ確保前に拒否して、通常の失敗経路へ戻す。
+    private func validate(_ options: DiffOptions) throws {
+        guard options.colorThreshold.isFinite, options.colorThreshold >= 0,
+              options.alphaThreshold.isFinite, (0...1).contains(options.alphaThreshold),
+              options.minimumArea.isFinite, options.minimumArea >= 0,
+              options.mergeDistance.isFinite, options.mergeDistance >= 0,
+              options.cellSize.isFinite, options.cellSize > 0,
+              options.minimumCellCoverage.isFinite, (0...1).contains(options.minimumCellCoverage),
+              options.minimumDensity.isFinite, (0...1).contains(options.minimumDensity) else {
+            throw PatchLensError.diffFailed
+        }
     }
 
     private func makeChangedMask(
@@ -134,7 +155,7 @@ struct DiffEngine: DiffEngineProtocol {
     /// 1. 画像を cellSize 四方のセルに分割し、各セルの変更ピクセル数を数える。
     /// 2. 変更比率が minimumCellCoverage 以上のセルを「アクティブ」とする（端セルは実ピクセル数で判定）。
     /// 3. アクティブセル上で 4 近傍連結成分を取る（細いノイズ橋はセルを起こさないため分離が保たれる）。
-    /// 4. 既存の mergeComponents で近接成分を gap 統合（mergeDistance は px → セル換算）。
+    /// 4. 既存の mergeComponents で近接成分を gap 統合（mergeDistance は px）。
     /// 5. 各成分の bounding box / 変更ピクセル数を集計し、minimumArea でフィルタする。
     private func makeGroups(
         from changedMask: [Bool],
@@ -142,9 +163,11 @@ struct DiffEngine: DiffEngineProtocol {
         height: Int,
         options: DiffOptions
     ) -> [DiffGroup] {
-        let cellSize = max(1, Int(options.cellSize.rounded()))
-        let cols = (width + cellSize - 1) / cellSize
-        let rows = (height + cellSize - 1) / cellSize
+        // 画像より大きいセルは画像全体を 1 セルにする。Int 化前の制限により、有限だが
+        // Int.max より大きい設定値もオーバーフローせず同じ意味で扱える。
+        let cellSize = max(1, Int(min(options.cellSize.rounded(), Double(max(width, height)))))
+        let cols = (width - 1) / cellSize + 1
+        let rows = (height - 1) / cellSize + 1
 
         // 各セルの変更ピクセル数とアクティブ判定。
         var changedInCell = [Int](repeating: 0, count: cols * rows)
@@ -180,9 +203,7 @@ struct DiffEngine: DiffEngineProtocol {
             components.append(component)
         }
 
-        // mergeDistance(px) をセルギャップ換算して近接成分を統合する。
-        let cellGap = options.mergeDistance / Double(cellSize)
-        let merged = mergeComponents(components, mergeDistance: cellGap * Double(cellSize))
+        let merged = mergeComponents(components, mergeDistance: options.mergeDistance)
 
         return merged
             // 面積フィルタ: 単一部分セルの断片（端の欠片）を捨てる。

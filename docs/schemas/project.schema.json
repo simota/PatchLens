@@ -71,11 +71,15 @@
           },
           "width": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 9223372036854775295,
+            "description": "Positive pixel count whose Double representation remains convertible to a signed 64-bit integer."
           },
           "height": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 9223372036854775295,
+            "description": "Positive pixel count whose Double representation remains convertible to a signed 64-bit integer."
           },
           "scale": {
             "type": "number",
@@ -115,15 +119,33 @@
     },
     "annotations": {
       "type": "array",
+      "description": "Annotation IDs must be unique within the project; this key-level uniqueness is checked by the loader.",
       "items": {
         "$ref": "annotation.schema.json"
       }
     },
     "diffGroups": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "diffPixels": { "type": "integer", "minimum": 0 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
     },
     "zoomInsets": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "magnification": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 9223372036854774784
+          }
+        }
+      }
     },
     "relations": {
       "type": "array",
@@ -418,11 +440,15 @@
         },
         "width": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9223372036854775295,
+          "description": "Positive pixel count whose Double representation remains convertible to a signed 64-bit integer."
         },
         "height": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9223372036854775295,
+          "description": "Positive pixel count whose Double representation remains convertible to a signed 64-bit integer."
         },
         "scale": {
           "type": "number",
@@ -557,15 +583,8 @@
             "pattern": "^M[0-9]+$"
           },
           "rect": {
-            "type": "object",
-            "description": "Mask region in Image Coordinate (origin = image top-left, unit = source pixels).",
-            "required": ["x", "y", "width", "height"],
-            "properties": {
-              "x": { "type": "number" },
-              "y": { "type": "number" },
-              "width": { "type": "number" },
-              "height": { "type": "number" }
-            }
+            "$ref": "annotation.schema.json#/$defs/rect",
+            "description": "Mask region in Image Coordinate (origin = image top-left, unit = source pixels)."
           },
           "style": {
             "type": "string",
@@ -575,7 +594,8 @@
           "radius": {
             "type": "number",
             "description": "Gaussian blur radius in source image pixels. Default 12.",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "maximum": 9223372036854774784
           }
         }
       }

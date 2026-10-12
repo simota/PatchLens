@@ -26,6 +26,47 @@ struct PointValue: Codable, Equatable {
     var y: CGFloat
 }
 
+// JSON の有限数でも 1e300 等は Int に変換できない。画像座標は UI / Markdown で
+// ピクセル整数へ丸めるため、壊れた座標を表示する前にデコードの失敗として扱う。
+private func isRepresentablePixelCoordinate(_ value: CGFloat) -> Bool {
+    value.isFinite && Int(exactly: Double(value).rounded()) != nil
+}
+
+extension RectValue {
+    private enum CodingKeys: String, CodingKey { case x, y, width, height }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(x: try c.decode(CGFloat.self, forKey: .x),
+                  y: try c.decode(CGFloat.self, forKey: .y),
+                  width: try c.decode(CGFloat.self, forKey: .width),
+                  height: try c.decode(CGFloat.self, forKey: .height))
+        guard width >= 0, height >= 0,
+              [x, y, width, height, x + width, y + height].allSatisfy(isRepresentablePixelCoordinate) else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Rectangle coordinates must be representable pixel values with nonnegative dimensions."
+            ))
+        }
+    }
+}
+
+extension PointValue {
+    private enum CodingKeys: String, CodingKey { case x, y }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(x: try c.decode(CGFloat.self, forKey: .x),
+                  y: try c.decode(CGFloat.self, forKey: .y))
+        guard isRepresentablePixelCoordinate(x), isRepresentablePixelCoordinate(y) else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Point coordinates must be representable pixel values."
+            ))
+        }
+    }
+}
+
 struct Callout: Codable, Equatable {
     var labelPosition: PointValue
     var arrowStart: PointValue
@@ -61,6 +102,22 @@ struct DestinationAnchor: Codable, Equatable {
 struct MoveDelta: Codable, Equatable {
     var dx: CGFloat
     var dy: CGFloat
+}
+
+extension MoveDelta {
+    private enum CodingKeys: String, CodingKey { case dx, dy }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(dx: try c.decode(CGFloat.self, forKey: .dx),
+                  dy: try c.decode(CGFloat.self, forKey: .dy))
+        guard isRepresentablePixelCoordinate(dx), isRepresentablePixelCoordinate(dy) else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Move deltas must be representable pixel values."
+            ))
+        }
+    }
 }
 
 /// 数値プロパティの変更を構造化して保持する（例: padding 8px→16px）。

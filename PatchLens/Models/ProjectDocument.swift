@@ -87,6 +87,41 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
             return Int(annotation.id.dropFirst())
         }.max() ?? 0
         annotationSeq = max(decodedSeq, maxExisting)
+
+        // デコード成功後は注釈 ID が辞書キーになり、カウンターは非負の値として扱う。
+        // 重複 ID は辞書生成を trap させるため、曖昧な参照を読み込み時に拒否する。
+        guard Set(annotations.map(\.id)).count == annotations.count else {
+            throw DecodingError.dataCorruptedError(forKey: .annotations, in: c,
+                                                   debugDescription: "Annotation IDs must be unique.")
+        }
+        guard decodedSeq >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .annotationSeq, in: c,
+                                                   debugDescription: "Annotation sequence must be nonnegative.")
+        }
+        guard round > 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .round, in: c,
+                                                   debugDescription: "Round must be positive.")
+        }
+        guard diffGroups.allSatisfy({ $0.diffPixels >= 0 && (0...1).contains($0.confidence) }) else {
+            throw DecodingError.dataCorruptedError(forKey: .diffGroups, in: c,
+                                                   debugDescription: "Diff pixel counts and confidence must be valid.")
+        }
+        guard verdicts.allSatisfy({ (0...1).contains($0.changedPixelRatio) }),
+              roundHistory.allSatisfy({ history in
+                  history.round > 0 && history.resolvedCount >= 0
+                      && history.verdicts.allSatisfy { (0...1).contains($0.changedPixelRatio) }
+              }) else {
+            throw DecodingError.dataCorruptedError(forKey: .verdicts, in: c,
+                                                   debugDescription: "Verdict ratios and round history counts must be valid.")
+        }
+        guard redactions.allSatisfy({ $0.radius > 0 && Int(exactly: $0.radius.rounded()) != nil }) else {
+            throw DecodingError.dataCorruptedError(forKey: .redactions, in: c,
+                                                   debugDescription: "Redaction radii must be positive, representable pixel values.")
+        }
+        guard zoomInsets.allSatisfy({ $0.magnification > 0 && Int(exactly: $0.magnification.rounded()) != nil }) else {
+            throw DecodingError.dataCorruptedError(forKey: .zoomInsets, in: c,
+                                                   debugDescription: "Zoom magnification must be positive and representable.")
+        }
     }
 
     // MARK: - Memberwise init (テスト・ViewModel から利用)

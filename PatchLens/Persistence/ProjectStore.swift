@@ -29,8 +29,18 @@ struct ProjectStore {
     /// Undo/Redo だけが参照する画像も保持する。JSON のモデルは変えず、履歴が消えた後の
     /// 保存で通常の orphan pruning により不要画像を削除する。
     func save(_ project: ProjectDocument, to url: URL, preserving historyImages: [ImageAsset]) throws -> SaveResult {
+        // 履歴画像は project.json に入らないため、後段のモデル再デコードとは別に検証する。
+        guard historyImages.allSatisfy(\.hasValidPixelDimensions),
+              relativeImagePathsAreContained(in: project, additionalImages: historyImages, packageURL: url) else {
+            throw PatchLensError.fileWriteFailed(url)
+        }
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         let imagesDir = url.appendingPathComponent("images", isDirectory: true)
+        // 既存の images/ がリンクなら、コピーや orphan pruning の対象がパッケージ外へ
+        // 変わってしまう。リンク先を辿る createDirectory より前に拒否する（壊れたリンクも含む）。
+        if (try? fileManager.destinationOfSymbolicLink(atPath: imagesDir.path)) != nil {
+            throw PatchLensError.fileWriteFailed(imagesDir)
+        }
         try fileManager.createDirectory(at: imagesDir, withIntermediateDirectories: true)
 
         // 画像をパッケージへ取り込み、パス（→ 相対）を書き換えた複製を作る。
@@ -73,6 +83,9 @@ struct ProjectStore {
         let data: Data
         do {
             data = try encoder.encode(packaged)
+            // UI / プログラムから作られたモデルも load と同じ検証を通す。
+            // 有限だが描画不能な数値や重複 ID を保存して、次回開けない JSON に置換しない。
+            _ = try JSONDecoder().decode(ProjectDocument.self, from: data)
         } catch {
             throw PatchLensError.fileWriteFailed(url)
         }
@@ -107,13 +120,17 @@ struct ProjectStore {
         imagesDir: URL,
         usedNames: inout Set<String>
     ) throws -> ImageAsset {
-        let sourceURL = resolvedURL(asset.path, packageURL: packageURL)
+        let requestedSourceURL = resolvedURL(asset.path, packageURL: packageURL)
+        // FileManager.copyItem はシンボリックリンク自体をコピーする。外部画像へのリンクを
+        // 持ち込まず、実ファイルを取り込んでパッケージの可搬性を保つ。
+        let sourceURL = requestedSourceURL.resolvingSymlinksInPath()
+        let resolvedImagesDir = imagesDir.resolvingSymlinksInPath().standardizedFileURL
         guard fileManager.fileExists(atPath: sourceURL.path) else {
             // ソースが見つからない。ただしパスが既にこのパッケージの images/ を指している場合、
             // 実体は存在し参照され続けている可能性が高い（同一パッケージへの上書き保存で、
             // サンドボックスの存在確認だけ一時的に失敗した等）。その名前を「使用中」として登録し、
             // pruneOrphanImages による誤削除を防ぐ。あわせてパスを相対化しておく。
-            if sourceURL.standardizedFileURL.deletingLastPathComponent() == imagesDir.standardizedFileURL {
+            if sourceURL.standardizedFileURL.deletingLastPathComponent() == resolvedImagesDir {
                 let name = sourceURL.lastPathComponent
                 usedNames.insert(name)
                 var copy = asset
@@ -124,9 +141,15 @@ struct ProjectStore {
             return asset
         }
 
+        // 画像の参照がディレクトリ等に壊れていても、そのツリーを再帰コピーしない。
+        let attributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular else {
+            throw PatchLensError.fileWriteFailed(sourceURL)
+        }
+
         // ソースが既にパッケージ内 images/ にある場合はその名前を維持する（save() 冒頭で予約済み）。
         // uniqueName を通すと自分自身の予約名と衝突して不要なリネームコピーが発生する。
-        if sourceURL.standardizedFileURL.deletingLastPathComponent() == imagesDir.standardizedFileURL {
+        if sourceURL.standardizedFileURL.deletingLastPathComponent() == resolvedImagesDir {
             let name = sourceURL.lastPathComponent
             usedNames.insert(name)
             var copy = asset
@@ -134,7 +157,7 @@ struct ProjectStore {
             return copy
         }
 
-        let baseName = fileName(for: asset, sourceURL: sourceURL)
+        let baseName = fileName(for: asset, sourceURL: requestedSourceURL)
         let destName = uniqueName(baseName, in: imagesDir, used: &usedNames)
         let destURL = imagesDir.appendingPathComponent(destName)
 
@@ -188,6 +211,9 @@ struct ProjectStore {
             throw PatchLensError.projectLoadFailed(url)
         }
         var project = try JSONDecoder().decode(ProjectDocument.self, from: data)
+        guard relativeImagePathsAreContained(in: project, packageURL: url) else {
+            throw PatchLensError.projectLoadFailed(url)
+        }
         // 相対パス（images/...）をパッケージ基準で絶対パスへ解決。絶対パスは旧形式としてそのまま。
         project.images = project.images.map { resolvePath($0, packageURL: url) }
         if let verify = project.verifyImageRef {
@@ -204,6 +230,24 @@ struct ProjectStore {
     }
 
     // MARK: - Helpers
+
+    /// 相対参照はパッケージ内で完結させる。`..` とリンクを解決してから構成要素単位で
+    /// 比較し、同じ接頭辞の別ディレクトリも区別する。旧形式の絶対参照は従来どおり許容する。
+    private func relativeImagePathsAreContained(
+        in project: ProjectDocument,
+        additionalImages: [ImageAsset] = [],
+        packageURL: URL
+    ) -> Bool {
+        let rootComponents = packageURL.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        var assets = project.images + additionalImages
+        if let verify = project.verifyImageRef { assets.append(verify) }
+        return assets.allSatisfy { asset in
+            guard !isAbsolute(asset.path) else { return true }
+            let components = resolvedURL(asset.path, packageURL: packageURL)
+                .resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            return components.count > rootComponents.count && components.starts(with: rootComponents)
+        }
+    }
 
     /// 保存済み path をディスク上の実 URL へ解決する。絶対パスはそのまま、相対パスはパッケージ基準。
     private func resolvedURL(_ path: String, packageURL: URL) -> URL {
