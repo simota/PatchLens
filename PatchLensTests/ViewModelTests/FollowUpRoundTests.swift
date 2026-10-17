@@ -215,6 +215,56 @@ final class FollowUpRoundTests: XCTestCase {
                        "after 目標は据え置く")
     }
 
+    @MainActor
+    func testBeforeAfterFollowUpClearsOldDiffGroupsAndUndoRestoresTheOriginalPair() {
+        let vm = ProjectViewModel(project: .empty(mode: .beforeAfter), featureFlags: flags(on: true))
+        let rect = RectValue(x: 0, y: 0, width: 10, height: 10)
+        vm.project.images = [
+            ImageAsset(id: "before", role: .before, path: "/synthetic/before.png",
+                       width: 100, height: 100, scale: 1, alignmentOffset: nil),
+            ImageAsset(id: "after", role: .after, path: "/synthetic/after.png",
+                       width: 100, height: 100, scale: 1, alignmentOffset: nil)
+        ]
+        vm.project.annotations = ["A1", "A2"].map { id in
+            var annotation = change(id)
+            annotation.mode = .beforeAfter
+            annotation.targetRect = nil
+            annotation.beforeRect = rect
+            annotation.afterRect = rect
+            return annotation
+        }
+        vm.project.annotationSeq = 2
+        vm.project.diffGroups = [AnnotationStatus.candidate, .confirmed, .ignored].enumerated().map { index, status in
+            DiffGroup(id: "D\(index + 1)", status: status, beforeRect: rect, afterRect: rect,
+                      diffPixels: 100, classification: "changed", confidence: 1)
+        }
+        vm.project.verifyImageRef = dummyVerifyAsset()
+        vm.project.verdicts = [
+            ConformanceVerdict(annotationID: "A1", verdict: .satisfied, changedPixelRatio: 0, source: .auto),
+            ConformanceVerdict(annotationID: "A2", verdict: .violated, changedPixelRatio: 0.3, source: .human)
+        ]
+        vm.commitUndoCheckpoint()
+        let original = vm.project
+
+        vm.startFollowUpRound()
+
+        XCTAssertEqual(vm.project.images.first { $0.role == .before }?.id, "verify")
+        XCTAssertEqual(vm.project.images.first { $0.role == .after }, original.images.first { $0.role == .after })
+        XCTAssertTrue(vm.project.diffGroups.isEmpty, "旧画像対の候補・採用・除外状態は新 before に持ち越さない")
+        XCTAssertEqual(vm.project.roundHistory.last?.verdicts, original.verdicts,
+                       "制約への昇格で現在の判定が失効しても、昇格前の全判定を履歴に記録する")
+        XCTAssertEqual(vm.project.roundHistory.last?.resolvedCount, 1)
+        XCTAssertEqual(vm.project.roundHistory.last?.residualIDs, ["A2"])
+        XCTAssertTrue(vm.project.annotations[0].doNotChange)
+        let followUp = vm.project
+
+        vm.undo()
+        XCTAssertEqual(vm.project, original, "Undo は旧 before と旧候補・判定を一緒に復元する")
+        vm.redo()
+        XCTAssertEqual(vm.project, followUp)
+        XCTAssertTrue(vm.project.diffGroups.isEmpty)
+    }
+
     // MARK: - Re-projection moves ALL source-coordinate geometry together
 
     /// 確信できるアライメントでの再投影は、注釈 rect だけでなく描画実体（callout / pathPoints）・

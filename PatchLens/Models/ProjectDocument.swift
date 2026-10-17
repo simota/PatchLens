@@ -18,7 +18,19 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     var preparedBy: String
     var mode: ProjectMode
     var images: [ImageAsset]
-    var annotations: [Annotation]
+    /// 編集した注釈の判定だけを失効させる。初期化・デコードや文書全体の置換では observer が
+    /// 呼ばれないため、Open / Undo / Redo はその時点の注釈と判定を一緒に復元できる。
+    var annotations: [Annotation] {
+        didSet {
+            guard !verdicts.isEmpty, oldValue != annotations else { return }
+            // 判定は採点時の注釈に対するもの。直接の配列編集・入れ子の矩形編集も同じ境界で
+            // 失効させる。ID ごとに比べ、並べ替えや別注釈の変更で有効な判定まで失わない。
+            // 重複 ID は decode 時に拒否するが、編集途中の値でも辞書生成を trap させない。
+            let previousByID = Dictionary(grouping: oldValue, by: \.id)
+            let currentByID = Dictionary(grouping: annotations, by: \.id)
+            verdicts.removeAll { previousByID[$0.annotationID] != currentByID[$0.annotationID] }
+        }
+    }
     /// 注釈 ID（`A1`, `A2` …）採番の単調増加カウンタ（高水位マーク）。削除済み番号を再利用しないため、
     /// 外部ドキュメント（Issue / PR）が `A3` を参照しても、同じ番号が別注釈に振り直されない（ID 安定性）。
     /// decode 時に `max(永続値, 既存注釈の最大番号)` へ自己修復するので旧プロジェクトも安全（docs/spec/07）。

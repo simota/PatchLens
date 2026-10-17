@@ -233,6 +233,9 @@ extension ProjectViewModel {
             project.images.removeAll { $0.role == .before }
             project.images.append(promoted)
             imageCache[ImageAsset.Role.before.rawValue] = promotedImage
+            // 差分候補と採用・除外状態は旧 before/after の組だけに有効。通常の画像取込みと
+            // 同じく破棄し、新しい画像対へ引き継がない。旧候補はラウンド全体の Undo で戻る。
+            project.diffGroups = []
         case .variants:
             // Conformance Pass は variants モード未対応(docs/spec/16)。画像昇格は行わない。
             break
