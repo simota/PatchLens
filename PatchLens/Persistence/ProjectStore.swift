@@ -56,7 +56,8 @@ struct ProjectStore {
         // 今回の project から外れた画像でも、同名の外部ソースで上書きすると、
         // 後続のコピー・encode・write 失敗時に旧パッケージを壊してしまう。
         let existingEntries = try fileManager.contentsOfDirectory(
-            at: imagesDir, includingPropertiesForKeys: nil)
+            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey, .fileResourceIdentifierKey])
+            .sorted { $0.lastPathComponent.utf8.lexicographicallyPrecedes($1.lastPathComponent.utf8) }
         var usedNames = Set(existingEntries.map(\.lastPathComponent))
         usedNames.formUnion(reservedPackageNames(in: project, additionalImages: historyImages,
                                                 packageURL: url, imagesDir: imagesDir))
@@ -68,7 +69,8 @@ struct ProjectStore {
                 copy.path = path
                 return copy
             }
-            let copy = try copyIntoPackage(asset, packageURL: url, imagesDir: imagesDir, usedNames: &usedNames)
+            let copy = try copyIntoPackage(asset, packageURL: url, imagesDir: imagesDir,
+                                           existingEntries: existingEntries, usedNames: &usedNames)
             packagedPathsBySourcePath[asset.path] = copy.path
             return copy
         }
@@ -118,6 +120,7 @@ struct ProjectStore {
         _ asset: ImageAsset,
         packageURL: URL,
         imagesDir: URL,
+        existingEntries: [URL],
         usedNames: inout Set<String>
     ) throws -> ImageAsset {
         let requestedSourceURL = resolvedURL(asset.path, packageURL: packageURL)
@@ -147,10 +150,11 @@ struct ProjectStore {
             throw PatchLensError.fileWriteFailed(sourceURL)
         }
 
-        // ソースが既にパッケージ内 images/ にある場合はその名前を維持する（save() 冒頭で予約済み）。
-        // uniqueName を通すと自分自身の予約名と衝突して不要なリネームコピーが発生する。
-        if sourceURL.standardizedFileURL.deletingLastPathComponent() == resolvedImagesDir {
-            let name = sourceURL.lastPathComponent
+        // 既存画像は実ファイルの同一性とディレクトリ上の実名を確認して再利用する。
+        // 大小文字を区別しない volume では SHOT.PNG が shot.png を指せるが、参照表記を
+        // そのまま保存すると prune が実エントリを削除する。実名は可搬性のためにも必要。
+        if sourceURL.standardizedFileURL.deletingLastPathComponent() == resolvedImagesDir,
+           let name = existingPackageFileName(for: sourceURL, entries: existingEntries) {
             usedNames.insert(name)
             var copy = asset
             copy.path = "images/\(name)"
@@ -168,6 +172,25 @@ struct ProjectStore {
         var copy = asset
         copy.path = "images/\(destName)"
         return copy
+    }
+
+    /// 同一 inode の通常ファイルだけを再利用する。文字列の case folding では、
+    /// 大小文字を区別する volume の別画像を混同してしまう。識別子を取得できない場合は
+    /// nil を返し、呼び出し側で既存画像を上書きしない通常コピーへ進む。
+    private func existingPackageFileName(for sourceURL: URL, entries: [URL]) -> String? {
+        guard let sourceValues = try? sourceURL.resourceValues(forKeys: [.fileResourceIdentifierKey]),
+              let sourceID = sourceValues.fileResourceIdentifier else { return nil }
+        // Hard link が複数ある場合も、実際に存在する現在の名前を優先する。
+        let exactEntry = entries.first { $0.lastPathComponent.utf8.elementsEqual(sourceURL.lastPathComponent.utf8) }
+        let candidates = exactEntry.map { [$0] + entries } ?? entries
+        for entry in candidates {
+            guard let values = try? entry.resourceValues(forKeys: [.isRegularFileKey, .fileResourceIdentifierKey]),
+                  values.isRegularFile == true,
+                  let entryID = values.fileResourceIdentifier,
+                  sourceID.isEqual(entryID) else { continue }
+            return entry.lastPathComponent
+        }
+        return nil
     }
 
     /// `images/` 内の、今回の保存で使われなかった旧ファイルを削除する（上書き再保存時の孤児画像対策）。
