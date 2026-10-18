@@ -131,10 +131,11 @@ final class ReadabilityDiagnosticsTextLayoutTests: XCTestCase {
     }
 
     func testSmallText_InstructionColumnHeightCanTriggerCapWithoutATallImage() throws {
-        let annotations = (1...120).map { index in
-            makeAnnotation(id: "A\(index)", rect: RectValue(
-                x: CGFloat((index - 1) % 12 * 80), y: CGFloat((index - 1) / 12 * 90), width: 40, height: 40
-            ))
+        let annotations: [Annotation] = (1...120).map { (index: Int) -> Annotation in
+            let column = (index - 1) % 12
+            let row = (index - 1) / 12
+            let rect = RectValue(x: CGFloat(column * 80), y: CGFloat(row * 90), width: 40, height: 40)
+            return makeAnnotation(id: "A\(index)", rect: rect)
         }
         let project = makeProject(annotations: annotations)
         let config = highQualityConfig()
