@@ -228,7 +228,11 @@ extension InspectorView {
     }
 
     private func splitLines(_ value: String) -> [String] {
-        value.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // "\r\n" は Swift では 1 文字のため "\n" で split しても分かれない。貼り付けた CRLF や
+        // U+2028 も行区切りとして扱い、1 項目に改行を残さない。
+        value.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     private func currentDirective(for id: String) -> ProjectDirective? {

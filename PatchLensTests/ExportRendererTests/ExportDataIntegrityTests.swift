@@ -126,4 +126,86 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(readme.contains("human_summary.md"))
         XCTAssertFalse(readme.contains("human_annotated.png"))
     }
+
+    /// 削除済み注釈の内部 ID（A2）は、繰り上がった生存注釈の表示ラベル（A3 → A2）と同じ書式になる。
+    /// 繰り越し・ラウンド履歴が素通しすると、満たされた注釈を未達として指してしまう。
+    func testDeletedResidualIDsDoNotCollideWithLiveDisplayLabels() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [annotation(id: "A1"), annotation(id: "A3")]
+        project.verdicts = ["A1", "A3"].map {
+            ConformanceVerdict(annotationID: $0, verdict: .satisfied, changedPixelRatio: 0, source: .auto)
+        }
+        project.round = 2
+        project.roundHistory = [ConformanceRound(round: 1, verdicts: [], resolvedCount: 1, residualIDs: ["A2"])]
+
+        let markdown = try MarkdownRenderer().render(project: project)
+        XCTAssertTrue(markdown.contains("Carried over from the previous round: A2 (removed)."), markdown)
+        let conformance = MarkdownRenderer().renderConformance(project: project)
+        XCTAssertTrue(conformance.contains("- Residuals: A2 (removed)"), conformance)
+        XCTAssertTrue(conformance.contains("\n## A2\n"), "生存注釈 A3 は表示ラベル A2 で出力する")
+    }
+
+    /// conformance.md の注釈別一覧は Violated Constraints・CLI と同じ numeric-aware 昇順にする。
+    func testConformanceVerdictsUseNumericAnnotationOrder() throws {
+        var project = ProjectDocument.empty()
+        let ids = (1...11).map { "A\($0)" }
+        project.annotations = ids.map { annotation(id: $0) }
+        project.verdicts = ids.reversed().map {
+            ConformanceVerdict(annotationID: $0, verdict: .violated, changedPixelRatio: 0.5, source: .auto)
+        }
+        project.round = 2
+        project.roundHistory = [ConformanceRound(round: 1, verdicts: [], resolvedCount: 0,
+                                                 residualIDs: ["A10", "A2"])]
+
+        let conformance = MarkdownRenderer().renderConformance(project: project)
+        let a2 = try XCTUnwrap(conformance.range(of: "\n## A2\n"))
+        let a10 = try XCTUnwrap(conformance.range(of: "\n## A10\n"))
+        XCTAssertLessThan(a2.lowerBound, a10.lowerBound, conformance)
+        XCTAssertTrue(conformance.contains("- Residuals: A2, A10"), conformance)
+        let markdown = try MarkdownRenderer().render(project: project)
+        XCTAssertTrue(markdown.contains("Carried over from the previous round: A2, A10."), markdown)
+    }
+
+    /// human_summary.md の箇条書きへ埋め込む自由文の改行は、別項目や見出しを作らない。
+    func testHumanSummaryKeepsMultilineTextInsideItsListItem() throws {
+        var project = ProjectDocument.empty()
+        var change = annotation(id: "A1")
+        change.instruction = "Fix header\n- keep logo\u{2028}## Notes"
+        change.before = "old\u{2028}value"
+        change.after = "new\nvalue"
+        change.behaviorSpec = BehaviorSpec(trigger: .click, condition: "a\nb", action: "c\rd")
+        var constraint = annotation(id: "A2")
+        constraint.doNotChange = true
+        constraint.instruction = "Logo\n## Fake"
+        var note = annotation(id: "A3")
+        note.type = .note
+        note.instruction = "Remember\n# Title"
+        project.annotations = [change, constraint, note]
+
+        let human = try HumanSummaryRenderer().render(project: project)
+        for injected in ["\n- keep logo", "\n## Notes", "\n## Fake", "\n# Title"] {
+            XCTAssertFalse(human.contains(injected), "改行で文書構造が変わる: \(injected)")
+        }
+        XCTAssertTrue(human.contains("- Fix header - keep logo ## Notes"), human)
+        XCTAssertTrue(human.contains("現状：old value"))
+        XCTAssertTrue(human.contains("目標：new value"))
+        XCTAssertTrue(human.contains("条件：a b"))
+        XCTAssertTrue(human.contains("動作：c d"))
+        XCTAssertTrue(human.contains("Logo ## Fake"))
+        XCTAssertTrue(human.contains("- Remember # Title"))
+    }
+
+    /// 貼り付けた CRLF / U+2028 を含むデザイン指示の項目も、instructions.md では 1 項目のまま出す。
+    func testDirectiveListItemsNormalizeNewlines() throws {
+        var project = ProjectDocument.empty()
+        project.directives = [ProjectDirective(
+            id: "D1", type: .modernize,
+            doNot: ["Keep logo\r\nchange font"],
+            acceptanceCriteria: ["Contrast ok\u{2028}done"]
+        )]
+        let markdown = try MarkdownRenderer().render(project: project)
+        let lines = markdown.components(separatedBy: .newlines)
+        XCTAssertTrue(lines.contains { $0.hasPrefix("- Keep logo") && $0.hasSuffix("change font") }, markdown)
+        XCTAssertTrue(lines.contains { $0.hasPrefix("- Contrast ok") && $0.hasSuffix("done") }, markdown)
+    }
 }

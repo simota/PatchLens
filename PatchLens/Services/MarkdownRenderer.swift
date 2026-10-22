@@ -88,7 +88,10 @@ struct MarkdownRenderer {
             lines.append("This is a follow-up to a previous request. Apply only the changes below; "
                 + "areas already correct are marked under \"Do not change\" and must not regress.")
             if !lastResidual.isEmpty {
-                let residualLabels = lastResidual.map { labels[$0] ?? $0 }
+                // 削除済み注釈の内部 ID は生存注釈の表示ラベルと同じ書式になり得るため、
+                // 素通しせず `(removed)` 付きで区別する。
+                let residualLabels = VerifyContract.sortedAnnotationIDs(lastResidual)
+                    .map(project.annotationDisplayLabel(for:))
                 lines.append("Carried over from the previous round: \(residualLabels.joined(separator: ", ")).")
             }
             lines.append("")
@@ -352,7 +355,7 @@ struct MarkdownRenderer {
                     lines.append("Reference image: \(imageId)")
                 }
                 if let note = ref.note, !note.isEmpty {
-                    lines.append("Reference note: \(note)")
+                    lines.append("Reference note: \(oneLine(note))")
                 }
             }
 
@@ -374,11 +377,11 @@ struct MarkdownRenderer {
 
             if !d.doNot.isEmpty {
                 lines.append("Do not:")
-                for item in d.doNot { lines.append("- \(item)") }
+                for item in d.doNot { lines.append("- \(oneLine(item))") }
             }
             if !d.acceptanceCriteria.isEmpty {
                 lines.append("Acceptance:")
-                for item in d.acceptanceCriteria { lines.append("- \(item)") }
+                for item in d.acceptanceCriteria { lines.append("- \(oneLine(item))") }
             }
             lines.append("Priority: \(d.priority.rawValue.capitalized)")
         }
@@ -471,11 +474,10 @@ struct MarkdownRenderer {
 
         appendViolatedConstraints(project: project, to: &lines)
 
-        // 表示ラベル（A1..An）昇順で安定出力する。内部 ID は参照キーとしてのみ使う。
-        let labels = project.annotationDisplayLabels
-        func label(_ id: String) -> String { labels[id] ?? id }
-        let sorted = project.verdicts.sorted { label($0.annotationID) < label($1.annotationID) }
-        for verdict in sorted {
+        // Violated Constraints と同じ numeric-aware の注釈 ID 昇順で安定出力する（文字列順では
+        // A10 が A2 より前に来る）。見出しには表示ラベルを使い、削除済みの参照は `(removed)` で区別する。
+        let label = project.annotationDisplayLabel(for:)
+        for verdict in VerifyContract.sortedAscending(project.verdicts) {
             let ratioPercent = Int((verdict.changedPixelRatio * 100).rounded())
             lines.append("## \(label(verdict.annotationID))")
             lines.append("- Verdict: \(verdict.verdict.rawValue)")
@@ -492,7 +494,9 @@ struct MarkdownRenderer {
             // ラウンド番号昇順で安定出力する。
             let rounds = project.roundHistory.sorted { $0.round < $1.round }
             for r in rounds {
-                let residuals = r.residualIDs.isEmpty ? "none" : r.residualIDs.map(label).joined(separator: ", ")
+                let residuals = r.residualIDs.isEmpty
+                    ? "none"
+                    : VerifyContract.sortedAnnotationIDs(r.residualIDs).map(label).joined(separator: ", ")
                 lines.append("### Round \(r.round)")
                 lines.append("- Resolved: \(r.resolvedCount)")
                 lines.append("- Residuals: \(residuals)")

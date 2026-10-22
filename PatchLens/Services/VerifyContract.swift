@@ -60,14 +60,21 @@ enum VerifyContract {
     /// 数値接尾辞を比較する。数値化できない ID（想定外の採番方式）は数値 ID より後ろへ回し、
     /// 同格同士は文字列順で安定させる。
     static func sortedAscending(_ verdicts: [ConformanceVerdict]) -> [ConformanceVerdict] {
-        verdicts.sorted { lhs, rhs in
-            let l = numericSuffix(lhs.annotationID)
-            let r = numericSuffix(rhs.annotationID)
-            if let l, let r, l != r { return l < r }
-            if l != nil, r == nil { return true }
-            if l == nil, r != nil { return false }
-            return lhs.annotationID < rhs.annotationID
-        }
+        verdicts.sorted { annotationIDPrecedes($0.annotationID, $1.annotationID) }
+    }
+
+    /// `sortedAscending` と同じ規則で注釈 ID そのもの（`roundHistory.residualIDs` 等）を整列する。
+    static func sortedAnnotationIDs(_ annotationIDs: [String]) -> [String] {
+        annotationIDs.sorted(by: annotationIDPrecedes)
+    }
+
+    private static func annotationIDPrecedes(_ lhs: String, _ rhs: String) -> Bool {
+        let l = numericSuffix(lhs)
+        let r = numericSuffix(rhs)
+        if let l, let r, l != r { return l < r }
+        if l != nil, r == nil { return true }
+        if l == nil, r != nil { return false }
+        return lhs < rhs
     }
 
     /// `"A12"` → `12`。`"A"` 接頭辞 + 整数の形でなければ nil。

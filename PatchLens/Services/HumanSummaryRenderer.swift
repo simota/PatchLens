@@ -181,7 +181,7 @@ struct HumanSummaryRenderer {
 
         // 本文（自由文。空なら type ベースのプレースホルダ）。
         if !trimmedBody.isEmpty {
-            lines.append("- \(trimmedBody)")
+            lines.append("- \(oneLine(trimmedBody))")
         } else {
             lines.append("- _(指示文が未入力)_")
         }
@@ -195,18 +195,18 @@ struct HumanSummaryRenderer {
 
         // before / after が埋まっている場合のみ「現状：」「目標：」の 2 行。
         if let before = annotation.before, !before.isEmpty {
-            lines.append("- 現状：\(before)")
+            lines.append("- 現状：\(oneLine(before))")
         }
         if let after = annotation.after, !after.isEmpty {
-            lines.append("- 目標：\(after)")
+            lines.append("- 目標：\(oneLine(after))")
         }
 
         if let behavior = annotation.behaviorSpec {
             lines.append("- イベント：\(behavior.trigger.rawValue)")
             if let condition = behavior.condition, !condition.isEmpty {
-                lines.append("- 条件：\(condition)")
+                lines.append("- 条件：\(oneLine(condition))")
             }
-            lines.append("- 動作：\(behavior.action)")
+            lines.append("- 動作：\(oneLine(behavior.action))")
         }
 
         // numericDelta（spacing/style/resize 等で共用）。
@@ -296,6 +296,13 @@ struct HumanSummaryRenderer {
         Int(exactly: value).map { String($0) } ?? String(value)
     }
 
+    /// 箇条書きの 1 項目へ埋め込む自由文の改行（CR / U+2028 等を含む）を空白へ畳む。
+    /// 改行が残ると後続行が別の箇条書きや見出しとして解釈され、文書構造が崩れる
+    /// （instructions.md の `MarkdownRenderer.oneLine` と同じ規則）。
+    private func oneLine(_ text: String) -> String {
+        text.components(separatedBy: .newlines).joined(separator: " ")
+    }
+
     private func firstLineOf(_ text: String) -> String {
         text.split(whereSeparator: { $0.isNewline }).first.map(String.init) ?? text
     }
@@ -317,7 +324,7 @@ struct HumanSummaryRenderer {
             if body.isEmpty {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason)")
             } else {
-                lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(body)")
+                lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(oneLine(body))")
             }
         }
         lines.append("")
@@ -357,7 +364,7 @@ struct HumanSummaryRenderer {
             let body = n.instruction
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if body.isEmpty { continue }
-            lines.append("- \(body)")
+            lines.append("- \(oneLine(body))")
         }
 
         if hasConformance {
