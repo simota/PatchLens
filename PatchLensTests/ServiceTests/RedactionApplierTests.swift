@@ -174,6 +174,25 @@ final class RedactionApplierTests: XCTestCase {
         XCTAssertGreaterThan(after, Int(pixel(of: weakOnly, x: 52, y: 40).r) + 20)
     }
 
+    /// 透明背景上の文字等は、ぼかした α が低くなる。マスクを重ねる（source-over）だけだと
+    /// 原画素が `1 - α` の割合で透けて読めてしまうため、領域をぼかした結果で置換する。
+    func testBlurOnTransparentImageDoesNotRevealOriginalPixels() throws {
+        let ctx = makeContext(width: 41, height: 41)  // 初期状態は全面透明
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(x: 19, y: 19, width: 3, height: 3))  // 中央の不透明な「インク」
+        let original = try XCTUnwrap(ctx.makeImage())
+        XCTAssertEqual(pixel(of: original, x: 20, y: 20).a, 255)
+
+        let redaction = Redaction(id: "M1", rect: RectValue(x: 8, y: 8, width: 25, height: 25),
+                                  style: .blur, radius: 12)
+        let result = try RedactionApplier().redacted(original, redactions: [redaction])
+
+        // 3×3 のインクを σ=12 でぼかすと中央の α は数 % 程度になる。原画素が透けると約 100% のまま。
+        XCTAssertLessThan(pixel(of: result, x: 20, y: 20).a, 64, "マスク下の原画素が透けている")
+        // 矩形外の透明領域は変えない。
+        XCTAssertEqual(pixel(of: result, x: 2, y: 2).a, 0)
+    }
+
     // MARK: - C-4: Empty redactions returns pixel-identical image
 
     func testEmptyRedactions_ReturnsInputUnchanged() throws {

@@ -53,8 +53,15 @@ struct RedactionApplier {
                     .cropped(to: cgRect)
             }
 
-            // マスク済みパッチをベース画像へ重ねる。
-            composite = masked.composited(over: composite)
+            // マスク済みパッチで領域を置換する。`composited(over:)` は source-over 合成のため、
+            // 透過画像ではパッチの α が 1 未満の画素で原画素が `1 - α` の割合で透け、透明背景上の
+            // 文字等がほぼそのまま読めてしまう。矩形内は mask=1 でパッチだけを採用する。
+            let regionMask = CIImage(color: .white).cropped(to: cgRect)
+                .composited(over: CIImage(color: .black))
+            composite = masked.applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: composite,
+                kCIInputMaskImageKey: regionMask,
+            ])
         }
 
         guard let result = ciContext.createCGImage(
