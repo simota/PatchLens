@@ -52,6 +52,54 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertTrue(name.hasPrefix("Untitled_"), "空タイトルは Untitled にフォールバック: \(name)")
     }
 
+    /// ファイル名の上限（255）を超える長いタイトルでも、Export 先フォルダを作成できる。
+    /// 分解形で長くなる濁音や、複数スカラーの絵文字も文字の途中で切らない。
+    @MainActor
+    func testLongTitleProducesCreatableFolderName() throws {
+        let parent = try tempDir()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let vm = ProjectViewModel()
+        let titles = [
+            String(repeating: "あ", count: 300),
+            String(repeating: "が", count: 300),
+            String(repeating: "👨‍👩‍👧", count: 100),
+            String(repeating: "a", count: 1_000),
+        ]
+        let date = Date(timeIntervalSince1970: 0)
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd_HHmm"
+        let stamp = "_\(fmt.string(from: date))"
+        for title in titles {
+            var project = ProjectDocument.empty()
+            project.title = title
+            let name = ExportRenderer.exportFolderName(for: project, date: date)
+            XCTAssertTrue(name.hasSuffix(stamp), name)
+            let base = String(name.dropLast(stamp.count))
+            XCTAssertFalse(base.isEmpty)
+            XCTAssertLessThanOrEqual(
+                base.decomposedStringWithCanonicalMapping.utf8.count, ExportRenderer.maxFolderBaseBytes)
+            // 文字（書記素）の途中で切ると、元タイトルの接頭辞として一致しない。
+            XCTAssertTrue(title.hasPrefix(base), "文字境界で切り詰める: \(base)")
+            // 同じ分の再出力で付く連番込みでも作成できる。
+            let first = try vm.createExportDirectory(in: parent, folderName: name)
+            let second = try vm.createExportDirectory(in: parent, folderName: name)
+            XCTAssertNotEqual(first, second)
+        }
+    }
+
+    /// 先頭の `.` は Finder で不可視のフォルダになるため除く。制御文字もフォルダ名に残さない。
+    func testFolderNameIsVisibleAndFreeOfControlCharacters() {
+        var project = ProjectDocument.empty()
+        project.title = "..hidden\u{0}\u{7}name"
+        let name = ExportRenderer.exportFolderName(for: project, date: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(name.hasPrefix("hidden-name_"), name)
+
+        project.title = ". ."
+        let fallback = ExportRenderer.exportFolderName(for: project, date: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(fallback.hasPrefix("Untitled_"), fallback)
+    }
+
     @MainActor
     func testExportDirectoryReservationAvoidsExistingFilesAndFolders() throws {
         let parent = try tempDir()

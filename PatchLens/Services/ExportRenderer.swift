@@ -421,15 +421,35 @@ struct ExportRenderer: ExportRendererProtocol {
         return collapsed.isEmpty ? "unnamed" : collapsed
     }
 
-    /// フォルダ名に使えない文字（パス区切り・予約文字・空白）を `-` に置換し、連続をまとめる。
+    /// タイトル由来部分の上限（分解形 UTF-8 のバイト数）。ファイル名の上限 255 に対し、
+    /// `_yyyy-MM-dd_HHmm` と再出力時の `_<n>` 接尾辞を足しても収まる余裕を残す。
+    static let maxFolderBaseBytes = 200
+
+    /// フォルダ名に使えない文字（パス区切り・予約文字・空白・制御文字）を `-` に置換し、連続をまとめる。
+    /// 先頭の `.` は Finder で不可視のフォルダになるため除き、長いタイトルは文字境界で切り詰める。
     private static func sanitizeFolderBase(_ s: String) -> String {
         let fallback = "Untitled"
         guard !s.isEmpty else { return fallback }
-        let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.whitespacesAndNewlines)
+        // `.controlCharacters` は ZWJ 等の書式文字も含み、絵文字を分断するため C0/C1 だけを置換する。
+        let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+            .union(.whitespacesAndNewlines)
+            .union(CharacterSet(charactersIn: Unicode.Scalar(UInt8(0x00))...Unicode.Scalar(UInt8(0x1F))))
+            .union(CharacterSet(charactersIn: Unicode.Scalar(UInt8(0x7F))...Unicode.Scalar(UInt8(0x9F))))
         let mapped = String(String.UnicodeScalarView(
             s.unicodeScalars.map { invalid.contains($0) ? Unicode.Scalar("-") : $0 }))
         let collapsed = mapped.split(separator: "-", omittingEmptySubsequences: true).joined(separator: "-")
-        return collapsed.isEmpty ? fallback : collapsed
+            .drop(while: { $0 == "." || $0 == "-" })
+        // HFS+ は分解形で保存するため、分解形の長さで測る（APFS の UTF-8 上限より厳しい側）。
+        var truncated = ""
+        var byteCount = 0
+        for character in collapsed {
+            let bytes = String(character).decomposedStringWithCanonicalMapping.utf8.count
+            guard byteCount + bytes <= maxFolderBaseBytes else { break }
+            truncated.append(character)
+            byteCount += bytes
+        }
+        let trimmed = truncated.hasSuffix("-") ? String(truncated.dropLast()) : truncated
+        return trimmed.isEmpty ? fallback : trimmed
     }
 
     /// 入口 README.md の本文。エージェントが最初に読む前提で、読む順序と各ファイルの役割を英語で記す。
