@@ -34,8 +34,9 @@ final class RedactionApplierTests: XCTestCase {
         guard let data = ctx.data else {
             return (0, 0, 0, 0)
         }
-        let ptr = data.bindMemory(to: UInt8.self, capacity: image.width * image.height * 4)
-        let idx = (y * image.width + x) * 4
+        // bytesPerRow: 0 では CoreGraphics が行長を揃えるため、幅 × 4 と一致するとは限らない。
+        let ptr = data.bindMemory(to: UInt8.self, capacity: ctx.bytesPerRow * image.height)
+        let idx = y * ctx.bytesPerRow + x * 4
         return (ptr[idx], ptr[idx + 1], ptr[idx + 2], ptr[idx + 3])
     }
 
