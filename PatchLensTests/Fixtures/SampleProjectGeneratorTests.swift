@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 /// 実行し、その値を出力ディレクトリとして 3 パッケージを書き出す。手書き JSON ではなく実モデルを
 /// 経由するため、型・必須フィールド・自己完結性（images 同梱・相対パス化）が保証される。
 ///
-/// 再生成: `make samples`（= `PATCHLENS_SAMPLE_OUT=$(PWD)/samples` を設定して本テストのみ実行）。
+/// 再生成: `make samples`（= `PATCHLENS_SAMPLE_OUT=$(CURDIR)/samples` を設定して本テストのみ実行）。
 final class SampleProjectGeneratorTests: XCTestCase {
 
     // MARK: - Skip gate

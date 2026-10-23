@@ -37,13 +37,19 @@ SAMPLE_STAGING = $(HOME)/Library/Containers/com.patchlens.PatchLens/Data/Library
 samples: project ## samples/ に確認用 .patchlens を再生成（SampleProjectGeneratorTests のみ実行）
 	# App Sandbox 下のテストホストはコンテナ内 Caches にのみ書ける。そこへ生成させた後、
 	# サンドボックス外の make がリポジトリの samples/ へコピーする。
-	PATCHLENS_SAMPLE_OUT="$(PWD)/samples" xcodebuild test \
+	# 生成テストが skip された場合に、前回の staging でコミット対象を置き換えない。
+	rm -rf "$(SAMPLE_STAGING)"
+	PATCHLENS_SAMPLE_OUT="$(CURDIR)/samples" xcodebuild test \
 		-project PatchLens.xcodeproj -scheme $(SCHEME) -destination '$(DESTINATION)' \
 		-only-testing:PatchLensTests/SampleProjectGeneratorTests
-	rm -rf "$(PWD)/samples/AllAnnotations-Single.patchlens" \
-		"$(PWD)/samples/BeforeAfter.patchlens" "$(PWD)/samples/Variants.patchlens"
-	cp -R "$(SAMPLE_STAGING)/." "$(PWD)/samples/"
-	@echo "Samples written to: $(PWD)/samples"
+	@for sample in AllAnnotations-Single BeforeAfter Variants; do \
+		test -f "$(SAMPLE_STAGING)/$$sample.patchlens/project.json" || \
+			{ echo "Sample was not generated: $$sample.patchlens" >&2; exit 1; }; \
+	done
+	rm -rf "$(CURDIR)/samples/AllAnnotations-Single.patchlens" \
+		"$(CURDIR)/samples/BeforeAfter.patchlens" "$(CURDIR)/samples/Variants.patchlens"
+	cp -R "$(SAMPLE_STAGING)/." "$(CURDIR)/samples/"
+	@echo "Samples written to: $(CURDIR)/samples"
 
 FIXTURE_STAGING = $(HOME)/Library/Containers/com.patchlens.PatchLens/Data/Library/Caches/patchlens-verify-fixtures
 
@@ -57,12 +63,12 @@ verify-fixture-staging: project
 
 verify-fixtures: verify-fixture-staging ## patchlens verify の golden fixture（PatchLensTests/Fixtures/VerifyGoldenFixtures）を再生成し、手動検証用の実パッケージを fixtures/verify に書き出す
 	# 明示的な再生成時だけ、staging の golden JSON をコミット対象へ反映する。
-	cp -R "$(FIXTURE_STAGING)/golden/." "$(PWD)/PatchLensTests/Fixtures/VerifyGoldenFixtures/"
-	rm -rf "$(PWD)/fixtures/verify"
-	mkdir -p "$(PWD)/fixtures/verify"
-	cp -R "$(FIXTURE_STAGING)/packages/." "$(PWD)/fixtures/verify/"
-	@echo "Golden JSON synced to: $(PWD)/PatchLensTests/Fixtures/VerifyGoldenFixtures"
-	@echo "Runnable reference packages (git-ignored) written to: $(PWD)/fixtures/verify"
+	cp -R "$(FIXTURE_STAGING)/golden/." "$(CURDIR)/PatchLensTests/Fixtures/VerifyGoldenFixtures/"
+	rm -rf "$(CURDIR)/fixtures/verify"
+	mkdir -p "$(CURDIR)/fixtures/verify"
+	cp -R "$(FIXTURE_STAGING)/packages/." "$(CURDIR)/fixtures/verify/"
+	@echo "Golden JSON synced to: $(CURDIR)/PatchLensTests/Fixtures/VerifyGoldenFixtures"
+	@echo "Runnable reference packages (git-ignored) written to: $(CURDIR)/fixtures/verify"
 
 cli: project ## ヘッドレス verify CLI（patchlens）をビルドしてバイナリパスを表示
 	xcodebuild build -project PatchLens.xcodeproj -scheme PatchLensVerifyCLI \
