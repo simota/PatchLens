@@ -60,6 +60,23 @@ struct AnnotatedCanvasView: View {
             annotationCreationErrorMessage = viewModel.annotationCapacityMessage
         }
     }
+
+    /// キャンバスの Esc（全モード共通）。relation / correspondence の 1 点目と選択を解除し、
+    /// 途中のドラッグ状態も捨てる。correspondence は before/after・variants で使うため、
+    /// single だけに付けると複数パネルでは 1 点目を取り消せない。
+    func handleCanvasEscape() -> KeyPress.Result {
+        viewModel.cancelCanvasInteraction()
+        dragStart = nil
+        dragTargetID = nil
+        dragStartAnnotationRect = nil
+        dragInitialSelectionIDs = []
+        dragRedactionID = nil
+        lastDragLocation = nil
+        dragCurrent = nil
+        dragRectRole = nil
+        freehandPoints = []
+        return .handled
+    }
 }
 
 /// 画像の役割を文字で示す専用ヘッダー。画像や注釈に重ねず、座標空間の外側に配置する。

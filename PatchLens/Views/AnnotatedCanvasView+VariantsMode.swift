@@ -20,6 +20,7 @@ extension AnnotatedCanvasView {
             .contentShape(Rectangle())
             .focusable()
             .focused($isCanvasFocused)
+            .onKeyPress(.escape) { handleCanvasEscape() }
             .onDeleteCommand(perform: deleteSelectedAnnotation)
             .environmentObject(viewModel)
         } else {
@@ -48,6 +49,7 @@ extension AnnotatedCanvasView {
             }
             .focusable()
             .focused($isCanvasFocused)
+            .onKeyPress(.escape) { handleCanvasEscape() }
             .onDeleteCommand(perform: deleteSelectedAnnotation)
             .environmentObject(viewModel)
         }

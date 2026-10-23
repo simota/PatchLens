@@ -72,12 +72,7 @@ extension AnnotatedCanvasView {
                                imageRef: viewModel.imageRef(forRole: .source)))
         .onKeyPress(keys: [.return, .space, .escape]) { keyPress in
             if keyPress.key == .escape {
-                viewModel.cancelCanvasInteraction()
-                dragStart = nil
-                dragTargetID = nil
-                dragRedactionID = nil
-                freehandPoints = []
-                return .handled
+                return handleCanvasEscape()
             }
             guard image != nil, viewModel.canvasState.tool == .rectangle else { return .ignored }
             let width = min(imageSize.width * 0.25, 240)
