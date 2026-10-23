@@ -9,6 +9,7 @@ enum PatchLensError: LocalizedError {
     case invalidAnnotation(String)
     case fileWriteFailed(URL)
     case projectLoadFailed(URL)
+    case unsupportedSchemaVersion(String)
 
     // UI 文言は全編英語のため、アラート内でタイトル（英語）と本文の言語が混在しないよう英語に揃える。
     var errorDescription: String? {
@@ -21,6 +22,8 @@ enum PatchLensError: LocalizedError {
         case .invalidAnnotation(let reason): return "Invalid annotation: \(reason)"
         case .fileWriteFailed(let url): return "Failed to write file: \(url.path)"
         case .projectLoadFailed(let url): return "Failed to load project: \(url.path)"
+        case .unsupportedSchemaVersion(let version):
+            return "This project uses schema version \(version), which this version of PatchLens cannot open."
         }
     }
 }

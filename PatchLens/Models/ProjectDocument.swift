@@ -71,6 +71,11 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id             = try c.decode(UUID.self, forKey: .id)
         schemaVersion  = try c.decode(String.self, forKey: .schemaVersion)
+        // 新しい版のキーや enum 値は解釈できず、保存時に現行版へ正規化すると黙って失われる。
+        // 他フィールドの decode 失敗より先に判定し、理由の分かるエラーにする。
+        guard Self.canRead(schemaVersion: schemaVersion) else {
+            throw PatchLensError.unsupportedSchemaVersion(schemaVersion)
+        }
         title          = try c.decode(String.self, forKey: .title)
         goal           = try c.decodeIfPresent(String.self, forKey: .goal) ?? ""
         screenName     = try c.decodeIfPresent(String.self, forKey: .screenName) ?? ""
@@ -94,9 +99,17 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
         // 不在時は既存注釈の最大番号から導出する。永続値があってもそれと既存最大の大きい方を採り、
         // 「カウンタ < 既存最大」という不整合（番号再利用の余地）を load 時点で排除する（ID 安定性の保証）。
         let decodedSeq = try c.decodeIfPresent(Int.self, forKey: .annotationSeq) ?? 0
-        let maxExisting = annotations.compactMap { annotation -> Int? in
-            guard annotation.id.first == "A" else { return nil }
-            return Int(annotation.id.dropFirst())
+        // 削除済み注釈の内部 ID も roundHistory / verdicts に残る。それらを再採番すると、
+        // 過去ラウンドの参照が無関係な新しい注釈を指してしまう。
+        var referencedIDs: [String] = annotations.map(\.id)
+        referencedIDs += verdicts.map(\.annotationID)
+        for history in roundHistory {
+            referencedIDs += history.residualIDs
+            referencedIDs += history.verdicts.map(\.annotationID)
+        }
+        let maxExisting = referencedIDs.compactMap { id -> Int? in
+            guard id.first == "A" else { return nil }
+            return Int(id.dropFirst())
         }.max() ?? 0
         annotationSeq = max(decodedSeq, maxExisting)
 
@@ -187,6 +200,24 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     /// このアプリが書き出すドキュメントのスキーマ版。保存時に必ずこの値へ正規化される
     /// （旧版ファイルを再保存すると新世代キーを含むため、旧 schemaVersion のままでは嘘になる）。
     static let currentSchemaVersion = "1.5.0"
+
+    /// 読み込める schemaVersion か。`MAJOR.MINOR.PATCH` 形式で、現行版以下のものだけを受け付ける。
+    /// minor 版でもキーが追加されてきたため、現行より新しい版は minor / patch 差でも拒否する。
+    static func canRead(schemaVersion: String) -> Bool {
+        guard let version = numericVersion(schemaVersion),
+              let current = numericVersion(currentSchemaVersion) else { return false }
+        return !current.lexicographicallyPrecedes(version)
+    }
+
+    private static func numericVersion(_ string: String) -> [Int]? {
+        let parts = string.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return nil }
+        let numbers = parts.compactMap { part -> Int? in
+            guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+            return Int(part)
+        }
+        return numbers.count == 3 ? numbers : nil
+    }
 
     static func empty(mode: ProjectMode = .single) -> ProjectDocument {
         ProjectDocument(

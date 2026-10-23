@@ -14,7 +14,9 @@
   ],
   "properties": {
     "schemaVersion": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "MAJOR.MINOR.PATCH. The app saves its current version (1.5.0) and refuses to open newer versions so their fields are not silently dropped."
     },
     "id": {
       "type": "string",

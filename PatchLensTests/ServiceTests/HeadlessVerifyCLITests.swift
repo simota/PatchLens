@@ -407,6 +407,26 @@ final class HeadlessVerifyCLITests: XCTestCase {
         }
     }
 
+    func testRun_NewerSchemaVersion_ThrowsProjectLoadFailed() async throws {
+        let (options, _) = try makeFixture(doNotChange: true, screenshotChanged: false)
+        // 将来版が書いた project.json を模倣する。解釈できないキーを無視して採点してはならない。
+        let jsonURL = URL(fileURLWithPath: options.projectPath).appendingPathComponent("project.json")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: jsonURL)) as? [String: Any])
+        json["schemaVersion"] = "2.0.0"
+        try JSONSerialization.data(withJSONObject: json).write(to: jsonURL)
+
+        do {
+            _ = try await HeadlessVerifyCLI.run(options: options)
+            XCTFail("expected projectLoadFailed to be thrown")
+        } catch let error as HeadlessVerifyError {
+            // main.swift はすべての HeadlessVerifyError を exit 3 に写像する（schema/version 不一致）。
+            guard case .projectLoadFailed(let detail) = error else {
+                return XCTFail("expected .projectLoadFailed, got \(error)")
+            }
+            XCTAssertTrue(detail.contains("2.0.0"), detail)
+        }
+    }
+
     func testRun_MissingScreenshotFile_ThrowsImageLoadFailed() async throws {
         let (options, root) = try makeFixture(doNotChange: false, screenshotChanged: true)
         // 実在しないスクリーンショットパスに差し替える。

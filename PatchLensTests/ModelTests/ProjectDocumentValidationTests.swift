@@ -21,6 +21,42 @@ final class ProjectDocumentValidationTests: XCTestCase {
         }
     }
 
+    func testDecodeAcceptsCurrentAndOlderSchemaVersions() throws {
+        for version in [ProjectDocument.currentSchemaVersion, "1.0.0", "1.4.9", "0.9.0"] {
+            var project = ProjectDocument.empty()
+            project.schemaVersion = version
+            let decoded = try JSONDecoder().decode(ProjectDocument.self, from: JSONEncoder().encode(project))
+            XCTAssertEqual(decoded.schemaVersion, version)
+        }
+    }
+
+    func testDecodeRejectsNewerOrMalformedSchemaVersions() throws {
+        // 新しい版のキーを捨てたまま現行版として再保存させない。
+        for version in ["1.5.1", "1.6.0", "2.0.0", "1.10.0", "1.5", "1.5.0-beta", "v1.5.0", "", "1..0"] {
+            var project = ProjectDocument.empty()
+            project.schemaVersion = version
+            let data = try JSONEncoder().encode(project)
+            XCTAssertThrowsError(try JSONDecoder().decode(ProjectDocument.self, from: data), version) { error in
+                guard case PatchLensError.unsupportedSchemaVersion(let rejected) = error else {
+                    return XCTFail("Expected unsupportedSchemaVersion for \(version), got \(error)")
+                }
+                XCTAssertEqual(rejected, version)
+            }
+        }
+    }
+
+    func testSaveNormalizesOlderSchemaVersionToCurrent() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("schema-version-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var project = ProjectDocument.empty()
+        project.schemaVersion = "1.0.0"
+        let package = root.appendingPathComponent("Legacy.patchlens", isDirectory: true)
+        try ProjectStore().save(project, to: package)
+
+        XCTAssertEqual(try ProjectStore().load(from: package).schemaVersion, ProjectDocument.currentSchemaVersion)
+    }
+
     func testDecodeStillRepairsLegacyAnnotationSequence() throws {
         var project = ProjectDocument.empty()
         project.annotationSeq = 2
@@ -30,6 +66,28 @@ final class ProjectDocumentValidationTests: XCTestCase {
 
         XCTAssertEqual(decoded.annotationSeq, 12)
         XCTAssertEqual(decoded.annotations.map(\.id), ["A12", "A3"])
+    }
+
+    func testLegacySequenceRepairDoesNotReuseIDsReferencedByRoundHistory() throws {
+        // annotationSeq を持たない旧ファイルで、A3 は削除済みだが過去ラウンドの残差として参照されている。
+        var project = ProjectDocument.empty()
+        project.annotations = [annotation(id: "A1"), annotation(id: "A2")]
+        project.round = 3
+        project.roundHistory = [
+            ConformanceRound(round: 1, verdicts: [
+                ConformanceVerdict(annotationID: "A4", verdict: .satisfied, changedPixelRatio: 0.2, source: .auto)
+            ], resolvedCount: 1, residualIDs: ["A3"])
+        ]
+        project.verdicts = [
+            ConformanceVerdict(annotationID: "A5", verdict: .unclear, changedPixelRatio: 0, source: .auto)
+        ]
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(project)) as? [String: Any])
+        json.removeValue(forKey: "annotationSeq")
+
+        let decoded = try JSONDecoder().decode(
+            ProjectDocument.self, from: JSONSerialization.data(withJSONObject: json))
+
+        XCTAssertEqual(decoded.annotationSeq, 5)
     }
 
     func testDecodePreservesRepresentableCounterValues() throws {
