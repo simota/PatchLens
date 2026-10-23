@@ -3,6 +3,14 @@
   "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/export_config.schema.json",
   "title": "PatchLens Export Config",
   "type": "object",
+  "required": [
+    "template",
+    "outputWidth",
+    "outputScale",
+    "includeSourceImages",
+    "includeZoomedDetails",
+    "showLegend"
+  ],
   "properties": {
     "template": {
       "type": "string",

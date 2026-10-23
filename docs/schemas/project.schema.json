@@ -54,7 +54,8 @@
           "role",
           "path",
           "width",
-          "height"
+          "height",
+          "scale"
         ],
         "properties": {
           "id": {
@@ -89,6 +90,10 @@
           },
           "alignmentOffset": {
             "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
             "properties": {
               "x": {
                 "type": "number"
@@ -121,17 +126,32 @@
     },
     "annotations": {
       "type": "array",
-      "description": "Annotation IDs must be unique within the project; this key-level uniqueness is checked by the loader.",
+      "description": "Annotation IDs must be unique within the project; this key-level uniqueness is checked by the loader. Drafts may have an empty instruction or an ignored status without exclusionReason; the export readiness gate blocks those, and exported annotations follow the root of annotation.schema.json.",
       "items": {
-        "$ref": "annotation.schema.json"
+        "$ref": "annotation.schema.json#/$defs/annotationFields",
+        "required": [
+          "mode"
+        ]
       }
     },
     "diffGroups": {
       "type": "array",
       "items": {
         "type": "object",
+        "required": [
+          "id",
+          "status",
+          "diffPixels",
+          "classification",
+          "confidence"
+        ],
         "properties": {
+          "id": { "type": "string" },
+          "status": { "type": "string", "enum": ["candidate", "confirmed", "ignored"] },
+          "beforeRect": { "$ref": "annotation.schema.json#/$defs/rect" },
+          "afterRect": { "$ref": "annotation.schema.json#/$defs/rect" },
           "diffPixels": { "type": "integer", "minimum": 0 },
+          "classification": { "type": "string" },
           "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
         }
       }
@@ -140,7 +160,30 @@
       "type": "array",
       "items": {
         "type": "object",
+        "required": [
+          "id",
+          "annotationId",
+          "title",
+          "magnification"
+        ],
         "properties": {
+          "id": { "type": "string" },
+          "annotationId": { "type": "string" },
+          "title": { "type": "string" },
+          "beforeCropRect": { "$ref": "annotation.schema.json#/$defs/rect" },
+          "afterCropRect": { "$ref": "annotation.schema.json#/$defs/rect" },
+          "variantCropRects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["variantKey", "cropRect"],
+              "properties": {
+                "variantKey": { "type": "string" },
+                "cropRect": { "$ref": "annotation.schema.json#/$defs/rect" }
+              }
+            }
+          },
+          "caption": { "type": "string" },
           "magnification": {
             "type": "number",
             "exclusiveMinimum": 0,
@@ -214,7 +257,8 @@
           "reference",
           "target",
           "parity",
-          "instruction"
+          "instruction",
+          "priority"
         ],
         "properties": {
           "id": {
@@ -261,7 +305,7 @@
           },
           "instruction": {
             "type": "string",
-            "minLength": 1
+            "description": "Optional free-text detail appended to the sentence derived from parity. May be empty; the readability diagnostics warn about it separately."
           },
           "priority": {
             "type": "string",
@@ -362,7 +406,10 @@
           },
           "appliesTo": {
             "type": "object",
-            "description": "Scope of the directive. Defaults to the whole image.",
+            "description": "Scope of the directive. Defaults to the whole image when absent.",
+            "required": [
+              "scope"
+            ],
             "properties": {
               "scope": {
                 "type": "string",
@@ -423,7 +470,8 @@
         "role",
         "path",
         "width",
-        "height"
+        "height",
+        "scale"
       ],
       "properties": {
         "id": {
@@ -458,6 +506,10 @@
         },
         "alignmentOffset": {
           "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
           "properties": {
             "x": {
               "type": "number"
