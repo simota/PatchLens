@@ -33,7 +33,6 @@
       "after": "The primary button should have more comfortable spacing below the password field.",
       "priority": "high",
       "doNotChange": false,
-      "status": "confirmed",
       "tags": [
         "button",
         "spacing"
