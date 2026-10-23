@@ -385,8 +385,13 @@ struct VerifyPanelView: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         isImporting = true
         Task {
-            do { try await viewModel.importVerifyImage(at: url) }
-            catch { importErrorMessage = error.localizedDescription }
+            do {
+                try await viewModel.importVerifyImage(at: url)
+                // 手動オフセットは直前の検証画像に合わせた値。新しい画像へ持ち越すと、
+                // 正しく揃った画像でも古いずれで採点してしまう。
+                manualOffset = .zero
+                manualOffsetBase = .zero
+            } catch { importErrorMessage = error.localizedDescription }
             isImporting = false
         }
     }

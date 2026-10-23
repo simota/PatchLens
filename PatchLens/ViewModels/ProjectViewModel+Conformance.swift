@@ -40,9 +40,8 @@ extension ProjectViewModel {
     ///
     /// - Parameter manualOffset: 自動アライメントが不安定な場合にユーザーがドラッグで指定した
     ///   手動オフセット（Image Coordinate, 画像 px 相当）。`.zero` のときは自動推定のみ使用。
-    ///   非ゼロの場合は自動推定の `offset` をこの値で上書きし（アライメント fallback）、
-    ///   `confidence` を `AlignmentEstimator.minimumConfidence`（採点可能下限）に固定する。
-    ///   これにより手動オフセットが確実に採点パイプラインへ届く。
+    ///   非ゼロの場合は自動推定の `offset` をこの値で上書きする（アライメント fallback）。
+    ///   scale と confidence の扱いは `ConformancePassRunner.applyingManualOffset` を参照。
     func runConformancePass(manualOffset: CGPoint = .zero) async throws {
         guard conformancePassAvailable else { return }
         guard let baseline = conformanceBaselineImage,
@@ -61,12 +60,15 @@ extension ProjectViewModel {
         var alignment = try await Task.detached(priority: .userInitiated) {
             try ConformancePassRunner.estimateAlignment(baseline: baseline, verify: verify)
         }.value
-        // 手動オフセット fallback: 非ゼロのときは自動推定の offset を上書きし、
-        // confidence を採点可能下限に固定してガードレールをすり抜けさせる。
-        // scale は自動推定値をそのまま引き継ぐ（Retina 不一致のガードレールは維持する）。
+        // 手動オフセット fallback: 非ゼロのときは自動推定の offset を上書きする。
+        // 信頼できない推定の scale は使わない（偽 violated を防ぐ）。
         if manualOffset != .zero {
-            alignment.offset = PointValue(x: manualOffset.x, y: manualOffset.y)
-            alignment.confidence = AlignmentEstimator.minimumConfidence
+            alignment = ConformancePassRunner.applyingManualOffset(
+                PointValue(x: manualOffset.x, y: manualOffset.y),
+                to: alignment,
+                baselineSize: CGSize(width: baseline.width, height: baseline.height),
+                verifySize: CGSize(width: verify.width, height: verify.height)
+            )
         }
 
         // 採点コア（確定済み注釈の絞り込み + ConformanceEngine）も CLI と共有する。

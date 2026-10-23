@@ -27,6 +27,31 @@ enum ConformancePassRunner {
         try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
     }
 
+    /// 手動オフセット fallback（GUI の Verify パネル）を自動推定へ適用した登録を返す。
+    /// offset は手動値で置き換える。scale は自動推定が信頼できる場合だけ引き継ぐ。
+    /// 信頼できない推定の scale は平坦な相関面の偶然の勝者、または異方性で棄却された値で、
+    /// それで resample すると未変更の doNotChange 領域が偽 `violated` になる。その場合は
+    /// 画像寸法から等方な密度比 m = verify幅 / baseline幅 が 1px 以内で高さとも整合するときだけ
+    /// m を使って採点可能下限の confidence を与え、整合しなければ confidence を据え置く
+    /// （全領域 `unclear`）。
+    static func applyingManualOffset(
+        _ manualOffset: PointValue,
+        to automatic: AlignmentResult,
+        baselineSize: CGSize,
+        verifySize: CGSize
+    ) -> AlignmentResult {
+        var alignment = automatic
+        alignment.offset = manualOffset
+        guard !AlignmentEstimator.isConfident(automatic) else { return alignment }
+        guard baselineSize.width > 0, baselineSize.height > 0,
+              verifySize.width > 0, verifySize.height > 0 else { return alignment }
+        let density = verifySize.width / baselineSize.width
+        guard abs(density * baselineSize.height - verifySize.height) <= 1 else { return alignment }
+        alignment.scale = Double(density)
+        alignment.confidence = AlignmentEstimator.minimumConfidence
+        return alignment
+    }
+
     /// 非同期採点の開始後に入力や手動判定が変わっていないか。
     /// 同じドキュメント内の画像差し替え・注釈編集も、旧座標系の判定を無効にする。
     static func canApplyResult(from snapshot: ProjectDocument, to current: ProjectDocument) -> Bool {

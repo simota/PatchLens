@@ -416,4 +416,53 @@ final class ConformanceGuardrailTests: XCTestCase {
         )
         XCTAssertTrue(verdicts.isEmpty, "rect-less annotations are unscorable and must be skipped")
     }
+
+    // MARK: - Manual offset fallback
+
+    /// 信頼できない自動推定の scale を手動オフセットで採点に流さない。高さが違う（異方的な）
+    /// ペアでは等方な密度比を決められないため、confidence を据え置いて全領域 unclear にする。
+    func testManualOffset_DoesNotTrustScaleOfUnconfidentEstimate() {
+        let automatic = AlignmentResult(offset: PointValue(x: 0, y: 0), scale: 1.83, confidence: 0)
+        let result = ConformancePassRunner.applyingManualOffset(
+            PointValue(x: 0, y: 1), to: automatic,
+            baselineSize: CGSize(width: 1440, height: 900),
+            verifySize: CGSize(width: 1440, height: 2400)
+        )
+        XCTAssertFalse(AlignmentEstimator.isConfident(result),
+                       "an anisotropic pair has no trustworthy scale, so the pass must stay unclear")
+        XCTAssertEqual(result.offset, PointValue(x: 0, y: 1))
+    }
+
+    /// 同寸・等倍密度のペアでは、自動推定が不安定でも寸法から m を決めて手動オフセットで採点できる。
+    func testManualOffset_UsesFrameDensityWhenEstimateIsUnconfident() {
+        let sameSize = ConformancePassRunner.applyingManualOffset(
+            PointValue(x: -12, y: 0),
+            to: AlignmentResult(offset: PointValue(x: 0, y: 0), scale: 0.909, confidence: 0.1),
+            baselineSize: CGSize(width: 1440, height: 900),
+            verifySize: CGSize(width: 1440, height: 900)
+        )
+        XCTAssertEqual(sameSize.scale, 1.0, "the scale of the losing estimate must not be reused")
+        XCTAssertEqual(sameSize.confidence, AlignmentEstimator.minimumConfidence)
+        XCTAssertEqual(sameSize.offset, PointValue(x: -12, y: 0))
+
+        let retina = ConformancePassRunner.applyingManualOffset(
+            PointValue(x: 3, y: 0),
+            to: AlignmentResult(offset: PointValue(x: 0, y: 0), scale: 1.5, confidence: 0.2),
+            baselineSize: CGSize(width: 1440, height: 900),
+            verifySize: CGSize(width: 2880, height: 1800)
+        )
+        XCTAssertEqual(retina.scale, 2.0)
+        XCTAssertTrue(AlignmentEstimator.isConfident(retina))
+    }
+
+    /// 信頼できる自動推定では scale と confidence を引き継ぎ、offset だけを置き換える。
+    func testManualOffset_KeepsConfidentEstimateScale() {
+        let automatic = AlignmentResult(offset: PointValue(x: -37, y: 0), scale: 2.0, confidence: 0.9)
+        let result = ConformancePassRunner.applyingManualOffset(
+            PointValue(x: -36, y: 0), to: automatic,
+            baselineSize: CGSize(width: 1440, height: 900),
+            verifySize: CGSize(width: 2900, height: 1800)
+        )
+        XCTAssertEqual(result, AlignmentResult(offset: PointValue(x: -36, y: 0), scale: 2.0, confidence: 0.9))
+    }
 }
