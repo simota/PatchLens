@@ -72,15 +72,11 @@ extension AnnotatedCanvasView {
                                imageRef: viewModel.imageRef(forRole: .source)))
         .onKeyPress(keys: [.return, .space, .escape]) { keyPress in
             if keyPress.key == .escape {
-                viewModel.selectedAnnotationID = nil
-                viewModel.selectedAnnotationIDs.removeAll()
-                viewModel.selectedRedactionID = nil
+                viewModel.cancelCanvasInteraction()
                 dragStart = nil
                 dragTargetID = nil
                 dragRedactionID = nil
                 freehandPoints = []
-                viewModel.activeSnapGuides.removeAll()
-                viewModel.marqueeRect = nil
                 return .handled
             }
             guard image != nil, viewModel.canvasState.tool == .rectangle else { return .ignored }

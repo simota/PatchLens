@@ -75,6 +75,18 @@ extension ProjectViewModel {
         pendingCorrespondenceReference = nil
     }
 
+    /// キャンバスの Esc（取り消し）。選択に加えて relation / correspondence の 1 点目も解除する。
+    /// 1 点目が残ると、Esc 後の次のクリックが取り消したはずの操作を完成させてしまう。
+    func cancelCanvasInteraction() {
+        selectedAnnotationID = nil
+        selectedAnnotationIDs.removeAll()
+        selectedRedactionID = nil
+        pendingRelationFromID = nil
+        pendingCorrespondenceReference = nil
+        activeSnapGuides.removeAll()
+        marqueeRect = nil
+    }
+
     /// editorMode を切り替える唯一の経路。`+Images` / `+Variants` / `+ProjectIO` の editorMode
     /// 代入はすべてここを経由し、切替先で現在ツールが使用不可（`canSelectTool`）なら
     /// `.select` へ自動フォールバックする。例えば single で `arrow` を選んだまま before/after
