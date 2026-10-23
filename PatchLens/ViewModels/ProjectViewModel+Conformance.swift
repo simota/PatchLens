@@ -249,48 +249,60 @@ extension ProjectViewModel {
     }
 
     /// single モードの幾何再投影。旧 baseline(source)→verify の NCC アライメントが
-    /// 信頼できる（confidence 十分 + scale≈1.0 + 非ゼロ offset）ときだけ、source 画像座標系に
-    /// 載っている**すべての幾何**を新座標系へ平行移動する。rect（注釈・拡大・マスク・対応）だけ
-    /// でなく、描画実体（callout / pathPoints）も bbox と一緒に動かす（moveAnnotation と同じ
-    /// 不変条件: bbox だけ動かすと画面上の矢印・曲線は旧位置のままデータが壊れる）。
-    /// 登録規約 baseline(x,y) ≡ verify(x − offset) より、新座標(=verify)では −offset 平行移動する。
+    /// 信頼できる（confidence 十分）ときだけ、source 画像座標系に載っている**すべての幾何**を
+    /// 新座標系（= verify）へ写す。rect（注釈・拡大・マスク・対応）だけでなく、描画実体
+    /// （callout / pathPoints）も bbox と一緒に動かす（moveAnnotation と同じ不変条件:
+    /// bbox だけ動かすと画面上の矢印・曲線は旧位置のままデータが壊れる）。
+    /// 登録規約 baseline(x,y) ≡ verify(m·(x − offset.x), m·(y − offset.y)) をそのまま使う。
+    /// 密度比 m ≠ 1（Retina の verify など）では寸法も m 倍にする。平行移動だけでは
+    /// 昇格後の source（verify 実寸）と注釈の座標系が食い違い、次ラウンドの指示と採点が
+    /// 別の要素を指すため。
     /// 信頼できない場合は何もしない（据え置き = 同寸再スクショ前提のフォールバック）。
     /// テストから直接検証できるよう internal（@testable 経由でのみ呼ぶこと）。
     func reprojectGeometryIfConfident(_ alignment: AlignmentResult?) {
         guard let alignment,
               AlignmentEstimator.isConfident(alignment),
-              abs(alignment.scale - 1.0) <= 0.01 else { return }
-        let dx = -alignment.offset.x
-        let dy = -alignment.offset.y
-        guard dx != 0 || dy != 0 else { return }
+              alignment.scale.isFinite, alignment.scale > 0,
+              alignment.offset.x.isFinite, alignment.offset.y.isFinite else { return }
+        let transform = GeometryReprojection(
+            offsetX: alignment.offset.x,
+            offsetY: alignment.offset.y,
+            scale: CGFloat(alignment.scale)
+        )
+        guard !transform.isIdentity else { return }
 
-        // 注釈: rect 系 + callout（矢印）+ pathPoints（freehand）。
+        // 注釈: rect 系 + callout（矢印）+ pathPoints（freehand）+ 移動量。
         for index in project.annotations.indices {
-            project.annotations[index].targetRect = Self.offsetRect(project.annotations[index].targetRect, dx: dx, dy: dy)
-            project.annotations[index].beforeRect = Self.offsetRect(project.annotations[index].beforeRect, dx: dx, dy: dy)
-            project.annotations[index].afterRect = Self.offsetRect(project.annotations[index].afterRect, dx: dx, dy: dy)
-            project.annotations[index].destinationRect = Self.offsetRect(project.annotations[index].destinationRect, dx: dx, dy: dy)
+            project.annotations[index].targetRect = transform.rectIfPresent(project.annotations[index].targetRect)
+            project.annotations[index].beforeRect = transform.rectIfPresent(project.annotations[index].beforeRect)
+            project.annotations[index].afterRect = transform.rectIfPresent(project.annotations[index].afterRect)
+            project.annotations[index].destinationRect = transform.rectIfPresent(project.annotations[index].destinationRect)
+            if let delta = project.annotations[index].moveDelta {
+                // 移動元・移動先の中心差分なので、平行移動では不変、拡縮では m 倍になる。
+                project.annotations[index].moveDelta = MoveDelta(dx: delta.dx * transform.scale,
+                                                                 dy: delta.dy * transform.scale)
+            }
             if var callout = project.annotations[index].callout {
-                callout.labelPosition = Self.offsetPoint(callout.labelPosition, dx: dx, dy: dy)
-                callout.arrowStart = Self.offsetPoint(callout.arrowStart, dx: dx, dy: dy)
-                callout.arrowEnd = Self.offsetPoint(callout.arrowEnd, dx: dx, dy: dy)
+                callout.labelPosition = transform.point(callout.labelPosition)
+                callout.arrowStart = transform.point(callout.arrowStart)
+                callout.arrowEnd = transform.point(callout.arrowEnd)
                 project.annotations[index].callout = callout
             }
             if let points = project.annotations[index].pathPoints {
-                project.annotations[index].pathPoints = points.map { Self.offsetPoint($0, dx: dx, dy: dy) }
+                project.annotations[index].pathPoints = points.map { transform.point($0) }
             }
         }
 
         // ZoomInset の切り出し矩形（single の格納先は afterCropRect だが、両方とも source 座標系）。
         for index in project.zoomInsets.indices {
-            project.zoomInsets[index].beforeCropRect = Self.offsetRect(project.zoomInsets[index].beforeCropRect, dx: dx, dy: dy)
-            project.zoomInsets[index].afterCropRect = Self.offsetRect(project.zoomInsets[index].afterCropRect, dx: dx, dy: dy)
+            project.zoomInsets[index].beforeCropRect = transform.rectIfPresent(project.zoomInsets[index].beforeCropRect)
+            project.zoomInsets[index].afterCropRect = transform.rectIfPresent(project.zoomInsets[index].afterCropRect)
         }
 
-        // Redaction のマスク領域（Image Coordinate）。
+        // Redaction のマスク領域（Image Coordinate）。ぼかし・モザイクの強さも画素単位なので揃える。
         for index in project.redactions.indices {
-            let rect = project.redactions[index].rect
-            project.redactions[index].rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+            project.redactions[index].rect = transform.rect(project.redactions[index].rect)
+            project.redactions[index].radius *= Double(transform.scale)
         }
 
         // Correspondence のうち source 画像を指すエンドポイントのみ動かす
@@ -298,24 +310,34 @@ extension ProjectViewModel {
         let sourceRef = ImageRef(kind: .role, value: ImageAsset.Role.source.rawValue)
         for index in project.correspondences.indices {
             if project.correspondences[index].reference.imageRef == sourceRef {
-                let rect = project.correspondences[index].reference.rect
-                project.correspondences[index].reference.rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+                project.correspondences[index].reference.rect = transform.rect(project.correspondences[index].reference.rect)
             }
             if project.correspondences[index].target.imageRef == sourceRef {
-                let rect = project.correspondences[index].target.rect
-                project.correspondences[index].target.rect = RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+                project.correspondences[index].target.rect = transform.rect(project.correspondences[index].target.rect)
             }
         }
     }
+}
 
-    /// rect を (dx, dy) 平行移動する。寸法は不変。nil はそのまま nil。
-    private static func offsetRect(_ rect: RectValue?, dx: CGFloat, dy: CGFloat) -> RectValue? {
-        guard let rect else { return nil }
-        return RectValue(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+/// 旧 source 座標 → 新 source（verify）座標の写像 `p' = m·(p − offset)`。
+private struct GeometryReprojection {
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+    let scale: CGFloat
+
+    var isIdentity: Bool { offsetX == 0 && offsetY == 0 && scale == 1 }
+
+    func point(_ point: PointValue) -> PointValue {
+        PointValue(x: scale * (point.x - offsetX), y: scale * (point.y - offsetY))
     }
 
-    /// point を (dx, dy) 平行移動する。
-    private static func offsetPoint(_ point: PointValue, dx: CGFloat, dy: CGFloat) -> PointValue {
-        PointValue(x: point.x + dx, y: point.y + dy)
+    func rect(_ rect: RectValue) -> RectValue {
+        RectValue(x: scale * (rect.x - offsetX), y: scale * (rect.y - offsetY),
+                  width: scale * rect.width, height: scale * rect.height)
+    }
+
+    /// nil はそのまま nil。
+    func rectIfPresent(_ rect: RectValue?) -> RectValue? {
+        rect.map { self.rect($0) }
     }
 }

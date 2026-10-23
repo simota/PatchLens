@@ -324,6 +324,35 @@ final class FollowUpRoundTests: XCTestCase {
                        "source 以外を指すエンドポイントは据え置く")
     }
 
+    /// 密度比 m ≠ 1（Retina の verify）では、平行移動に加えて寸法・移動量・マスク半径も m 倍する。
+    /// 平行移動だけだと、昇格後の 2× source 上で注釈が 1× 座標のまま別の要素を指す。
+    @MainActor
+    func testReprojectGeometry_ScalesGeometryForDensityRatio() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        var ann = change("A1")
+        ann.targetRect = RectValue(x: 10, y: 20, width: 30, height: 40)
+        ann.destinationRect = RectValue(x: 110, y: 20, width: 30, height: 40)
+        ann.moveDelta = MoveDelta(dx: 100, dy: 0)
+        ann.pathPoints = [PointValue(x: 7, y: 8)]
+        vm.project.annotations = [ann]
+        vm.project.redactions = [
+            Redaction(id: "M1", rect: RectValue(x: 15, y: 16, width: 5, height: 5),
+                      style: .blur, radius: 12)
+        ]
+
+        vm.reprojectGeometryIfConfident(
+            AlignmentResult(offset: PointValue(x: -3, y: -5), scale: 2.0, confidence: 0.9)
+        )
+
+        let moved = vm.project.annotations[0]
+        XCTAssertEqual(moved.targetRect, RectValue(x: 26, y: 50, width: 60, height: 80))
+        XCTAssertEqual(moved.destinationRect, RectValue(x: 226, y: 50, width: 60, height: 80))
+        XCTAssertEqual(moved.moveDelta, MoveDelta(dx: 200, dy: 0))
+        XCTAssertEqual(moved.pathPoints, [PointValue(x: 20, y: 26)])
+        XCTAssertEqual(vm.project.redactions[0].rect, RectValue(x: 36, y: 42, width: 10, height: 10))
+        XCTAssertEqual(vm.project.redactions[0].radius, 24)
+    }
+
     /// 低 confidence のアライメントでは何も動かさない（据え置きフォールバック）。
     @MainActor
     func testReprojectGeometry_LowConfidence_IsNoOp() {
