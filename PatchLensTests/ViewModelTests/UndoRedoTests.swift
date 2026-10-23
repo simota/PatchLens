@@ -124,6 +124,50 @@ final class UndoRedoTests: XCTestCase {
         XCTAssertFalse(vm.canUndo, "新規ドキュメントで履歴が破棄される")
     }
 
+    /// debounce 前の編集（ドラッグ直後など）と削除は別の Undo ステップになる。
+    /// 1 回目の Undo で削除だけが戻り、編集後の位置に注釈が復元される。
+    @MainActor
+    func testDeleteRightAfterEditKeepsEditAsSeparateUndoStep() throws {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        let created = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()))
+        vm.commitUndoCheckpoint()
+        let originalRect = try XCTUnwrap(created.targetRect)
+
+        // ドラッグ相当の移動を、debounce の確定前のまま削除する。
+        vm.project.annotations[0].targetRect?.x += 30
+        let movedRect = try XCTUnwrap(vm.project.annotations[0].targetRect)
+        vm.selectedAnnotationIDs = [created.id]
+        vm.selectedAnnotationID = created.id
+        vm.deleteSelectedAnnotations()
+        XCTAssertTrue(vm.project.annotations.isEmpty)
+
+        vm.undo()
+        XCTAssertEqual(vm.project.annotations.first?.targetRect, movedRect, "1 回目の Undo は削除だけを戻す")
+        vm.undo()
+        XCTAssertEqual(vm.project.annotations.first?.targetRect, originalRect, "2 回目の Undo で移動が戻る")
+    }
+
+    /// 単一選択（selectedAnnotationIDs が空）でも同じ規則で削除する。
+    @MainActor
+    func testDeletingSingleSelectionRightAfterEditKeepsEditAsSeparateUndoStep() throws {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        let created = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()))
+        vm.commitUndoCheckpoint()
+
+        vm.project.annotations[0].targetRect?.y += 25
+        let movedRect = try XCTUnwrap(vm.project.annotations[0].targetRect)
+        // selectedAnnotationID の didSet は集合も同調させるため、集合を後から空にして単一経路を通す。
+        vm.selectedAnnotationID = created.id
+        vm.selectedAnnotationIDs = []
+        vm.deleteSelectedAnnotations()
+        XCTAssertTrue(vm.project.annotations.isEmpty)
+
+        vm.undo()
+        XCTAssertEqual(vm.project.annotations.first?.targetRect, movedRect)
+    }
+
     private func makeFixturePNG(width: Int = 16, height: Int = 16) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("patchlens-undo-tests", isDirectory: true)

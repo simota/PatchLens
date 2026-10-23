@@ -380,10 +380,7 @@ extension AnnotatedCanvasView {
     }
 
     func deleteSelectedAnnotation() {
-        if !viewModel.selectedAnnotationIDs.isEmpty {
-            viewModel.deleteSelectedAnnotations()
-        } else if let id = viewModel.selectedAnnotationID {
-            viewModel.deleteAnnotation(id: id)
-        }
+        // 複数選択・単一選択とも ViewModel 側で直前の編集を Undo ステップとして確定してから削除する。
+        viewModel.deleteSelectedAnnotations()
     }
 }

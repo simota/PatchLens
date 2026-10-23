@@ -744,10 +744,14 @@ extension ProjectViewModel {
 
     /// 選択中のアノテーション（単一または複数）を一括削除する
     func deleteSelectedAnnotations() {
+        // debounce（350ms）待ちの直前の編集（ドラッグ等）を先に確定する。確定しないと削除と同じ
+        // Undo ステップにまとまり、Undo で編集前の状態まで戻って編集後の状態へ戻れなくなる（undo() と同じ理由）。
+        commitUndoCheckpoint()
         let targets = selectedAnnotationIDs
         guard !targets.isEmpty else {
             if let singleID = selectedAnnotationID {
                 deleteAnnotation(id: singleID)
+                commitUndoCheckpoint()
             }
             return
         }
