@@ -30,6 +30,9 @@ struct VerifyPanelView: View {
             followUpFooter
         }
         .frame(minWidth: 620, idealWidth: 720, minHeight: 580, idealHeight: 700)
+        // 手動オフセットは検証画像に固有。Undo / 次ラウンド / 別プロジェクトで検証画像が
+        // 変わったら持ち越さない（正しく揃った画像でも古いずれで採点してしまう）。
+        .onChange(of: viewModel.project.verifyImageRef) { _, _ in resetManualOffset() }
         .alert("Import Verify Image Failed", isPresented: alertBinding($importErrorMessage)) {
             Button("OK", role: .cancel) { importErrorMessage = nil }
         } message: { Text(importErrorMessage ?? "") }
@@ -166,10 +169,7 @@ struct VerifyPanelView: View {
                     .help("Drag to nudge the verify image onto the baseline, or use the X and Y controls")
                     .accessibilityHidden(true)
                 Spacer(minLength: 8)
-                Button("Reset") {
-                    manualOffset = .zero
-                    manualOffsetBase = .zero
-                }
+                Button("Reset") { resetManualOffset() }
                 .disabled(manualOffset == .zero)
                 .help("Reset the manual offset to zero")
                 Button("Apply & re-run") { runPassWithManualOffset() }
@@ -387,10 +387,8 @@ struct VerifyPanelView: View {
         Task {
             do {
                 try await viewModel.importVerifyImage(at: url)
-                // 手動オフセットは直前の検証画像に合わせた値。新しい画像へ持ち越すと、
-                // 正しく揃った画像でも古いずれで採点してしまう。
-                manualOffset = .zero
-                manualOffsetBase = .zero
+                // 同じファイルの再取り込みでは verifyImageRef が変わらないため、ここでも戻す。
+                resetManualOffset()
             } catch { importErrorMessage = error.localizedDescription }
             isImporting = false
         }
@@ -413,6 +411,11 @@ struct VerifyPanelView: View {
             catch { runErrorMessage = error.localizedDescription }
             isRunning = false
         }
+    }
+
+    private func resetManualOffset() {
+        manualOffset = .zero
+        manualOffsetBase = .zero
     }
 
     private func alertBinding(_ message: Binding<String?>) -> Binding<Bool> {

@@ -307,6 +307,11 @@ extension ProjectViewModel {
             project.redactions[index].radius *= Double(transform.scale)
         }
 
+        // 領域スコープのデザイン指示（appliesTo.regionRect）も source 画像座標。
+        for index in project.directives.indices {
+            project.directives[index].appliesTo.regionRect = transform.rectIfPresent(project.directives[index].appliesTo.regionRect)
+        }
+
         // Correspondence のうち source 画像を指すエンドポイントのみ動かす
         // （他画像の座標系は今回の昇格で動いていない）。
         let sourceRef = ImageRef(kind: .role, value: ImageAsset.Role.source.rawValue)

@@ -356,6 +356,12 @@ final class FollowUpRoundTests: XCTestCase {
                       style: .blur, radius: 12)
         ]
 
+        var directive = ProjectDirective(id: "D1", type: .modernize)
+        directive.appliesTo = DirectiveScope(scope: .region,
+                                             regionRect: RectValue(x: 1, y: 2, width: 3, height: 4),
+                                             componentClass: nil)
+        vm.project.directives = [directive]
+
         vm.reprojectGeometryIfConfident(
             AlignmentResult(offset: PointValue(x: -3, y: -5), scale: 2.0, confidence: 0.9)
         )
@@ -367,6 +373,7 @@ final class FollowUpRoundTests: XCTestCase {
         XCTAssertEqual(moved.pathPoints, [PointValue(x: 20, y: 26)])
         XCTAssertEqual(vm.project.redactions[0].rect, RectValue(x: 36, y: 42, width: 10, height: 10))
         XCTAssertEqual(vm.project.redactions[0].radius, 24)
+        XCTAssertEqual(vm.project.directives[0].appliesTo.regionRect, RectValue(x: 8, y: 14, width: 6, height: 8))
     }
 
     /// 低 confidence のアライメントでは何も動かさない（据え置きフォールバック）。

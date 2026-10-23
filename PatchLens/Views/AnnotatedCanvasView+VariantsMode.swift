@@ -280,11 +280,12 @@ extension AnnotatedCanvasView {
                     // 始点が既存注釈上ならその variantRect を移動元として move 化し、
                     // 空白からならこの variant パネル用の新規 move 注釈を作る。
                     if !isTap {
+                        // single / beforeAfter と同じく、移動先を持てるのは rect 形状だけ。
                         if let id = viewModel.variantAnnotationID(
                             atViewPoint: start,
                             variantKey: variantKey,
                             mapper: mapper
-                        ) {
+                        ), viewModel.project.annotations.first(where: { $0.id == id })?.shape == .rect {
                             viewModel.setMoveDestination(
                                 toViewPoint: value.location,
                                 for: id,
