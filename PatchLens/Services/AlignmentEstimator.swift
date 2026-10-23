@@ -53,7 +53,9 @@ struct AlignmentEstimator {
     /// 探索するスケール候補（verify に掛ける倍率）。
     private let scaleCandidates: [Double]
     /// オフセット精密化の最終解像度の長辺（px）。baseline がこれ以下なら実寸まで詰める。
-    /// 超える場合の残差は `長辺 / refinementMaxDimension / 2` px 以内（8000px でも 1px 未満）。
+    /// 超える場合の残差は `長辺 / refinementMaxDimension / 2` px 以内（4K の 3840px で 1px 未満、
+    /// 5K で約 1.25px）。最終段の計算量（約 25 × 2048×1152 画素）と作業バッファ（各約 19MB）を
+    /// 粗探索と同程度に抑えるための上限で、Retina / 4K の全画素を毎回走査しない。
     private let refinementMaxDimension: Int
     /// 精密化の各段で、前段の解の周囲を探索するセル数（上下左右）。
     /// 前段の丸め（±0.5 セル）は 2 倍解像度で ±1 セルになるため、補間の揺れを含めて 2 とする。
@@ -63,7 +65,7 @@ struct AlignmentEstimator {
         workingMaxDimension: Int = 96,
         searchRadius: Int = 24,
         scaleCandidates: [Double] = [0.9, 0.95, 1.0, 1.05, 1.1],
-        refinementMaxDimension: Int = 4096
+        refinementMaxDimension: Int = 2048
     ) {
         self.workingMaxDimension = max(8, workingMaxDimension)
         self.searchRadius = max(1, searchRadius)
@@ -189,6 +191,8 @@ struct AlignmentEstimator {
             let radius = Self.refinementRadius
             for dy in (centerY - radius)...(centerY + radius) {
                 for dx in (centerX - radius)...(centerX + radius) {
+                    // 中心は上で評価済み。
+                    if dx == centerX && dy == centerY { continue }
                     guard let ncc = normalizedCrossCorrelation(
                         base: baseGray, baseW: baseW, baseH: baseH,
                         moving: verifyGray, movingW: vW, movingH: vH,
