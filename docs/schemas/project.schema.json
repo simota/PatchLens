@@ -89,19 +89,7 @@
             "minimum": 1
           },
           "alignmentOffset": {
-            "type": "object",
-            "required": [
-              "x",
-              "y"
-            ],
-            "properties": {
-              "x": {
-                "type": "number"
-              },
-              "y": {
-                "type": "number"
-              }
-            }
+            "$ref": "annotation.schema.json#/$defs/point"
           },
           "variant": {
             "type": "object",
@@ -505,19 +493,7 @@
           "minimum": 1
         },
         "alignmentOffset": {
-          "type": "object",
-          "required": [
-            "x",
-            "y"
-          ],
-          "properties": {
-            "x": {
-              "type": "number"
-            },
-            "y": {
-              "type": "number"
-            }
-          }
+          "$ref": "annotation.schema.json#/$defs/point"
         }
       }
     },

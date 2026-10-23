@@ -7,6 +7,14 @@
   "properties": {
     "instruction": {
       "minLength": 1
+    },
+    "rect": {
+      "$ref": "#/$defs/rect",
+      "description": "Export key for the annotation's targetRect (single mode). Omitted in variants mode, which uses variantRects; before/after rects keep their own keys."
+    },
+    "reason": {
+      "$ref": "#/$defs/annotationFields/properties/constraintReason",
+      "description": "Export key for constraintReason. Present only when doNotChange is true and a reason is set."
     }
   },
   "allOf": [
