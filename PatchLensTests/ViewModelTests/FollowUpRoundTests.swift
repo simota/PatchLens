@@ -44,6 +44,22 @@ final class FollowUpRoundTests: XCTestCase {
 
     // MARK: - Core transition
 
+    /// 保存する residualIDs も出力と同じ numeric-aware 順にする（辞書順だと A10 が A2 より前）。
+    @MainActor
+    func testStartFollowUpRound_StoresResidualIDsInNumericOrder() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.annotations = [change("A2"), change("A10")]
+        vm.project.verdicts = [
+            ConformanceVerdict(annotationID: "A10", verdict: .violated, changedPixelRatio: 0, source: .auto),
+            ConformanceVerdict(annotationID: "A2", verdict: .unclear, changedPixelRatio: 0.05, source: .auto)
+        ]
+        vm.project.verifyImageRef = dummyVerifyAsset()
+
+        vm.startFollowUpRound()
+
+        XCTAssertEqual(vm.project.roundHistory.first?.residualIDs, ["A2", "A10"])
+    }
+
     @MainActor
     func testStartFollowUpRound_PromotesSatisfied_CarriesResidual_AdvancesRound() {
         let vm = ProjectViewModel(featureFlags: flags(on: true))

@@ -198,10 +198,10 @@ extension ProjectViewModel {
 
         // 1. 現ラウンドをスナップショット（解決/残差の集計付き）。
         let resolvedCount = project.verdicts.filter { $0.verdict == .satisfied }.count
-        let residualIDs = project.verdicts
+        // 保存値も出力と同じ numeric-aware 順（A2 → A10）にする（schema / spec 15）。
+        let residualIDs = VerifyContract.sortedAnnotationIDs(project.verdicts
             .filter { $0.verdict == .violated || $0.verdict == .unclear }
-            .map(\.annotationID)
-            .sorted()
+            .map(\.annotationID))
         project.roundHistory.append(ConformanceRound(
             round: project.round,
             verdicts: project.verdicts,
