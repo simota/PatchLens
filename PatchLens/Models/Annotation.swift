@@ -224,7 +224,9 @@ struct Annotation: Codable, Identifiable, Equatable {
         behaviorSpec = try container.decodeIfPresent(BehaviorSpec.self, forKey: .behaviorSpec)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         status = try container.decodeIfPresent(AnnotationStatus.self, forKey: .status) ?? .confirmed
+        // 旧版が保存した空白だけの理由は未入力と同じ扱い。nil にしておけば再保存でキーが省かれ schema に適合する。
         exclusionReason = try container.decodeIfPresent(String.self, forKey: .exclusionReason)
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         shape = try container.decodeIfPresent(AnnotationShape.self, forKey: .shape) ?? .rect
         pathPoints = try container.decodeIfPresent([PointValue].self, forKey: .pathPoints)
     }

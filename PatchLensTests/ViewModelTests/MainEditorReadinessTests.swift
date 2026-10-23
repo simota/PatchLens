@@ -66,6 +66,35 @@ final class MainEditorReadinessTests: XCTestCase {
         XCTAssertEqual(vm.exportReadiness.excludedCount, 1)
     }
 
+    /// 理由を消した・空白だけにした状態を保存しても、schema 違反の空文字を書かない。
+    @MainActor
+    func testBlankExclusionReasonIsStoredAsMissing() throws {
+        let vm = ProjectViewModel()
+        vm.project.annotations = [annotation(id: "A1", status: .ignored, exclusionReason: "Out of scope")]
+
+        for blank in ["", "   ", " \n\t"] {
+            vm.updateExclusionReason(blank, for: "A1")
+            XCTAssertNil(vm.project.annotations[0].exclusionReason)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(vm.project.annotations[0])) as? [String: Any])
+            XCTAssertNil(json["exclusionReason"])
+            XCTAssertEqual(vm.exportReadiness.invalidExclusionCount, 1)
+        }
+
+        vm.updateExclusionReason(" Duplicate of A2\n", for: "A1")
+        XCTAssertEqual(vm.project.annotations[0].exclusionReason, " Duplicate of A2\n")
+    }
+
+    func testBlankExclusionReasonFromOlderFileDecodesAsMissing() throws {
+        let saved = """
+        {
+          "id":"A2", "type":"layout", "mode":"single", "instruction":"Keep",
+          "priority":"medium", "status":"ignored", "exclusionReason":"  "
+        }
+        """.data(using: .utf8)!
+        XCTAssertNil(try JSONDecoder().decode(Annotation.self, from: saved).exclusionReason)
+    }
+
     func testExclusionReasonRoundTripsAndLegacyDecodeDefaultsToNil() throws {
         let original = annotation(id: "A1", status: .ignored, exclusionReason: "Intentional legacy element")
         let decoded = try JSONDecoder().decode(Annotation.self, from: JSONEncoder().encode(original))

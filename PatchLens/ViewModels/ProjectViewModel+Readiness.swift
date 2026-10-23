@@ -60,8 +60,11 @@ extension ProjectViewModel {
         }
     }
 
+    /// 空白だけの理由は未入力（nil）として保持する。空文字を残すと project.json が
+    /// schema（`exclusionReason` は非空白必須、未入力ならキー省略）に違反する。
     func updateExclusionReason(_ reason: String, for id: Annotation.ID) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
-        project.annotations[index].exclusionReason = reason
+        let isBlank = reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        project.annotations[index].exclusionReason = isBlank ? nil : reason
     }
 }
