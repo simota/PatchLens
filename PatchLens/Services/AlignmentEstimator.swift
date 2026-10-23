@@ -24,9 +24,10 @@ struct AlignmentResult: Equatable {
 /// 方針: 依存なしで決定的・単体テスト可能な粗い正規化相互相関（NCC）。
 /// 1. 両画像を固定の作業解像度のグレースケールへダウンサンプル。
 /// 2. スケール候補 × 整数オフセット格子を全探索し、重なり画素の NCC を最大化する解を選ぶ。
-/// 3. 作業解像度のオフセットを実ピクセルへ逆写像する。
-/// 4. confidence = ピーク NCC を、最良ピークと次点ピークのマージンで鋭くした値。
+/// 3. confidence = ピーク NCC を、最良ピークと次点ピークのマージンで鋭くした値。
 ///    ノイズ/無関係ペアは相関面が平坦になりピークが立たないため低 confidence になる。
+/// 4. confident な登録だけ、解像度を 2 倍ずつ上げてオフセットを詰め、実ピクセルへ逆写像する。
+///    作業解像度のセルは長辺 1440px で 15px 相当あり、その丸め誤差がそのまま採点領域のずれになるため。
 struct AlignmentEstimator {
 
     // MARK: - Threshold contract
@@ -51,15 +52,23 @@ struct AlignmentEstimator {
     private let searchRadius: Int
     /// 探索するスケール候補（verify に掛ける倍率）。
     private let scaleCandidates: [Double]
+    /// オフセット精密化の最終解像度の長辺（px）。baseline がこれ以下なら実寸まで詰める。
+    /// 超える場合の残差は `長辺 / refinementMaxDimension / 2` px 以内（8000px でも 1px 未満）。
+    private let refinementMaxDimension: Int
+    /// 精密化の各段で、前段の解の周囲を探索するセル数（上下左右）。
+    /// 前段の丸め（±0.5 セル）は 2 倍解像度で ±1 セルになるため、補間の揺れを含めて 2 とする。
+    private static let refinementRadius = 2
 
     init(
         workingMaxDimension: Int = 96,
         searchRadius: Int = 24,
-        scaleCandidates: [Double] = [0.9, 0.95, 1.0, 1.05, 1.1]
+        scaleCandidates: [Double] = [0.9, 0.95, 1.0, 1.05, 1.1],
+        refinementMaxDimension: Int = 4096
     ) {
         self.workingMaxDimension = max(8, workingMaxDimension)
         self.searchRadius = max(1, searchRadius)
         self.scaleCandidates = scaleCandidates.isEmpty ? [1.0] : scaleCandidates
+        self.refinementMaxDimension = max(self.workingMaxDimension, refinementMaxDimension)
     }
 
     // MARK: - API
@@ -103,11 +112,6 @@ struct AlignmentEstimator {
             return AlignmentResult(offset: PointValue(x: 0, y: 0), scale: 1.0, confidence: 0)
         }
 
-        // 作業解像度のオフセット → baseline 実ピクセルへ逆写像。
-        // （規約 baseline(x) ↔ verify(m·(x − offset)) における offset はこの値で整合する。）
-        let realDX = Double(winner.offset.0) / downscale
-        let realDY = Double(winner.offset.1) / downscale
-
         // 候補 s（フレーム正規化後の伸縮率）を実画素の密度比 m に変換する。
         // verify は「baseline 作業解像度 × s」のバッファへ**全体を**描かれるため、
         // working 1px が表す verify 実画素は verify実寸/(baseline実寸·s)。これが m。
@@ -124,11 +128,82 @@ struct AlignmentEstimator {
         let anisotropy = abs(mX - mY) / max(mX, mY)
         confidence *= max(0, 1 - anisotropy * 5)
 
+        // 作業解像度のオフセット → baseline 実ピクセルへ逆写像。
+        // （規約 baseline(x) ↔ verify(m·(x − offset)) における offset はこの値で整合する。）
+        // 採点に使われる confident な登録だけ精密化する。低 confidence は全領域 unclear になり
+        // offset を使わないため、粗い解のまま返して計算を省く。
+        var realDX = Double(winner.offset.0) / downscale
+        var realDY = Double(winner.offset.1) / downscale
+        if confidence >= Self.minimumConfidence {
+            (realDX, realDY) = try refineOffset(
+                baseline: baseline, verify: verify, scale: winner.scale,
+                coarseDownscale: downscale, coarseOffset: winner.offset
+            )
+        }
+
         return AlignmentResult(
             offset: PointValue(x: CGFloat(realDX), y: CGFloat(realDY)),
             scale: (mX + mY) / 2,
             confidence: confidence
         )
+    }
+
+    // MARK: - Offset refinement
+
+    /// 粗探索のオフセットを、解像度を 2 倍ずつ上げながら前段の解の近傍だけ再探索して詰める
+    /// （coarse-to-fine）。スケール候補 s と confidence は粗探索の結果を維持する。
+    /// 返り値は baseline 実ピクセル単位の offset。
+    private func refineOffset(
+        baseline: CGImage,
+        verify: CGImage,
+        scale: Double,
+        coarseDownscale: Double,
+        coarseOffset: (Int, Int)
+    ) throws -> (Double, Double) {
+        let longSide = max(baseline.width, baseline.height)
+        let finalDownscale = min(1.0, Double(refinementMaxDimension) / Double(longSide))
+        var downscale = coarseDownscale
+        var offset = coarseOffset
+
+        while downscale < finalDownscale {
+            let next = min(finalDownscale, downscale * 2)
+            let ratio = next / downscale
+            let baseW = max(1, Int((Double(baseline.width) * next).rounded()))
+            let baseH = max(1, Int((Double(baseline.height) * next).rounded()))
+            let vW = max(1, Int((Double(baseW) * scale).rounded()))
+            let vH = max(1, Int((Double(baseH) * scale).rounded()))
+            let baseGray = try grayscale(from: baseline, width: baseW, height: baseH)
+            let verifyGray = try grayscale(from: verify, width: vW, height: vH)
+
+            let centerX = Int((Double(offset.0) * ratio).rounded())
+            let centerY = Int((Double(offset.1) * ratio).rounded())
+            // 同値のピークでは前段の解（中心）を優先し、探索順による偏りを持ち込まない。
+            var best = (offset: (centerX, centerY), ncc: -Double.infinity)
+            if let centerNCC = normalizedCrossCorrelation(
+                base: baseGray, baseW: baseW, baseH: baseH,
+                moving: verifyGray, movingW: vW, movingH: vH,
+                offsetX: centerX, offsetY: centerY
+            ) {
+                best.ncc = centerNCC
+            }
+            let radius = Self.refinementRadius
+            for dy in (centerY - radius)...(centerY + radius) {
+                for dx in (centerX - radius)...(centerX + radius) {
+                    guard let ncc = normalizedCrossCorrelation(
+                        base: baseGray, baseW: baseW, baseH: baseH,
+                        moving: verifyGray, movingW: vW, movingH: vH,
+                        offsetX: dx, offsetY: dy
+                    ) else { continue }
+                    if ncc > best.ncc {
+                        best = (offset: (dx, dy), ncc: ncc)
+                    }
+                }
+            }
+            offset = best.offset
+            downscale = next
+        }
+
+        return (Double(offset.0) / downscale, Double(offset.1) / downscale)
     }
 
     // MARK: - Confidence calibration

@@ -92,6 +92,41 @@ final class AlignmentEstimatorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(result.confidence, AlignmentEstimator.minimumConfidence)
     }
 
+    // MARK: - Sub-cell offsets at screenshot resolution
+
+    /// 作業解像度（長辺 96px）では 1 セルが 15px に当たる 1440×900 でも、セル未満のずれを
+    /// 実ピクセル精度で復元する。粗い解のままだと 7px のずれが 0 か 15px に丸められ、
+    /// 採点領域がずれて未変更の doNotChange まで `violated` になる。
+    func testRecoversSubCellOffsetOnScreenshotSizedImages() throws {
+        let w = 1440, h = 900
+        let shiftDX = 7, shiftDY = -5
+        let baseline = makeGray(width: w, height: h) { x, y in texture(x / 4, y / 4) }
+        let verify = makeGray(width: w, height: h) { x, y in
+            texture((x - shiftDX) / 4, (y - shiftDY) / 4)
+        }
+
+        let result = try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
+
+        XCTAssertTrue(AlignmentEstimator.isConfident(result))
+        XCTAssertEqual(result.scale, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(result.offset.x, CGFloat(-shiftDX), accuracy: 1,
+                       "offset must not be quantized to the 15px working cell")
+        XCTAssertEqual(result.offset.y, CGFloat(-shiftDY), accuracy: 1,
+                       "offset must not be quantized to the 15px working cell")
+    }
+
+    /// 同一の大きな画像では精密化後も厳密に 0 を返す（既存の等寸採点を変えない）。
+    func testIdenticalScreenshotSizedImagesKeepZeroOffset() throws {
+        let image = makeGray(width: 1440, height: 900) { x, y in texture(x / 4, y / 4) }
+
+        let result = try AlignmentEstimator().estimate(baseline: image, verify: image)
+
+        XCTAssertEqual(result.offset.x, 0)
+        XCTAssertEqual(result.offset.y, 0)
+        XCTAssertEqual(result.scale, 1.0, accuracy: 0.0001)
+        XCTAssertTrue(AlignmentEstimator.isConfident(result))
+    }
+
     // MARK: - Low confidence on garbage
 
     func testNoisePairYieldsLowConfidence() throws {
