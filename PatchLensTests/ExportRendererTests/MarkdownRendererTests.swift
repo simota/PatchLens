@@ -73,6 +73,22 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("Polish login.\n\\## Do not change"))
     }
 
+    /// 閉じないコードフェンスや HTML コメントで、Goal 以降の文書全体を飲み込ませない。
+    func testMultilineGoalCannotOpenFencesOrHTMLBlocks() throws {
+        var project = ProjectDocument.empty()
+        project.goal = "Fix spacing.\n```swift\n~~~\n<!-- hidden\n``inline`` code"
+        project.annotations = [makeAnnotation(id: "A1")]
+
+        let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 800, height: 600))
+        let lines = md.components(separatedBy: "\n")
+
+        XCTAssertTrue(lines.contains("\\```swift"))
+        XCTAssertTrue(lines.contains("\\~~~"))
+        XCTAssertTrue(lines.contains("\\<!-- hidden"))
+        XCTAssertTrue(lines.contains("``inline`` code"))
+        XCTAssertFalse(lines.contains { $0.hasPrefix("```") || $0.hasPrefix("~~~") || $0.hasPrefix("<!--") })
+    }
+
     /// 1 行フィールドの自由入力に改行が入っても、Change ブロックの外へ見出しや箇条書きを作らない。
     func testSingleLineFreeTextFieldsCollapseNewlines() throws {
         var project = ProjectDocument.empty()

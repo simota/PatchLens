@@ -166,4 +166,19 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("- English instruction only."), "instruction はそのまま表示される")
         XCTAssertTrue(md.contains("English goal only"), "goal はそのまま表示される")
     }
+
+    /// 人間向けサマリーの概要も同じ規則で、目的の改行を保ちつつ見出しを作らせない。
+    func testMultilineGoalKeepsLinesButCannotInjectHeadings() throws {
+        var project = ProjectDocument.empty()
+        project.goal = "ログイン画面を整える。\n## 変更しない\n```"
+        project.annotations = [makeAnnotation(id: "A1")]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+        let lines = md.components(separatedBy: "\n")
+
+        XCTAssertTrue(lines.contains("ログイン画面を整える。"))
+        XCTAssertTrue(lines.contains("\\## 変更しない"))
+        XCTAssertTrue(lines.contains("\\```"))
+        XCTAssertFalse(lines.contains("## 変更しない"))
+    }
 }

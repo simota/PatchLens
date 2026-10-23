@@ -35,30 +35,35 @@ struct MarkdownRenderer {
         text.components(separatedBy: .newlines).joined(separator: " ")
     }
 
-    /// 複数行を許すユーザー入力（goal）を段落として埋め込む。改行は保持し、行頭の見出し構文
-    /// （`## …` や setext の `---` / `===`）だけをエスケープして、偽のセクションを作らせない。
+    /// 複数行を許すユーザー入力（goal）を段落として埋め込む。改行は保持し、後続のセクションを
+    /// 乗っ取る行頭構文（`## …`・setext の `---` / `===`・コードフェンス・HTML ブロック）だけを
+    /// エスケープする。閉じないフェンスや `<!--` は以降の文書全体をコードやコメントにしてしまう。
     static func markdownBlock(_ text: String) -> String {
         text.replacingOccurrences(of: "\r\n", with: "\n")
             .components(separatedBy: .newlines)
-            .map(escapingHeadingSyntax)
+            .map(escapingBlockSyntax)
             .joined(separator: "\n")
     }
 
-    private static func escapingHeadingSyntax(_ line: String) -> String {
+    private static func escapingBlockSyntax(_ line: String) -> String {
         let indent = line.prefix { $0 == " " }
         // 4 桁以上のインデントはコードブロックになり、見出しとしては解釈されない。
         guard indent.count <= 3 else { return line }
         let body = line.dropFirst(indent.count)
         guard let first = body.first else { return line }
-        var isHeading = false
+        var opensBlock = false
         if first == "#" {
             let hashes = body.prefix { $0 == "#" }
             let rest = body.dropFirst(hashes.count)
-            isHeading = hashes.count <= 6 && (rest.first.map { $0 == " " || $0 == "\t" } ?? true)
+            opensBlock = hashes.count <= 6 && (rest.first.map { $0 == " " || $0 == "\t" } ?? true)
         } else if first == "=" || first == "-" {
-            isHeading = body.trimmingCharacters(in: .whitespaces).allSatisfy { $0 == first }
+            opensBlock = body.trimmingCharacters(in: .whitespaces).allSatisfy { $0 == first }
+        } else if first == "`" || first == "~" {
+            opensBlock = body.prefix { $0 == first }.count >= 3
+        } else if first == "<" {
+            opensBlock = true
         }
-        return isHeading ? String(indent) + "\\" + String(body) : line
+        return opensBlock ? String(indent) + "\\" + String(body) : line
     }
 
     /// 座標値をピクセル整数で出力する（切り捨てではなく四捨五入）。
