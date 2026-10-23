@@ -114,12 +114,20 @@ extension ProjectViewModel {
     func export(to directory: URL) async throws -> ExportResult {
         let folderName = ExportRenderer.exportFolderName(for: project)
         let exportDir = try createExportDirectory(in: directory, folderName: folderName)
-        // featureFlags を渡し、フラグ ON かつ verdict ありのとき conformance.md も出力する。
-        return try await ExportRenderer(featureFlags: featureFlags).exportPackage(
-            project: project,
-            config: project.exportConfig,
-            to: exportDir
-        )
+        do {
+            // featureFlags を渡し、フラグ ON かつ verdict ありのとき conformance.md も出力する。
+            return try await ExportRenderer(featureFlags: featureFlags).exportPackage(
+                project: project,
+                config: project.exportConfig,
+                to: exportDir
+            )
+        } catch {
+            // 各ファイルは先頭から順に書くため、途中で失敗すると instructions.md 等だけがあり
+            // manifest.json / README.md の無いフォルダが残る。エージェントは完成品と区別できない。
+            // このフォルダは今回の Export 専用に新規作成したものなので、丸ごと取り除く。
+            try? FileManager.default.removeItem(at: exportDir)
+            throw error
+        }
     }
 
     /// 同じ分に同名プロジェクトを再出力しても、過去の成果物を上書きしない。

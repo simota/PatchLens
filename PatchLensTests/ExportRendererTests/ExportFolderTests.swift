@@ -199,6 +199,30 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertEqual(img["height"] as? Int, 30)
     }
 
+    /// Export が途中で失敗したら、manifest.json / README.md の無い不完全なフォルダを残さない。
+    @MainActor
+    func testFailedExportLeavesNoPartialFolder() async throws {
+        let parent = try tempDir()
+        let src = parent.appendingPathComponent("broken.png")
+        try Data("not an image".utf8).write(to: src)
+
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        vm.project.title = "Broken"
+        vm.project.images = [
+            ImageAsset(id: "source", role: .source, path: src.path,
+                       width: 40, height: 30, scale: 1, alignmentOffset: nil)
+        ]
+
+        do {
+            _ = try await vm.export(to: parent)
+            XCTFail("an undecodable source image must fail the export")
+        } catch {}
+
+        let entries = try FileManager.default.contentsOfDirectory(atPath: parent.path)
+        XCTAssertEqual(entries, ["broken.png"], "the export folder must be removed after a failure")
+    }
+
     /// 同一親へ2回エクスポートしても上書きされず、別フォルダになる（非破壊）。
     @MainActor
     func testReExportIsNonDestructive() async throws {
