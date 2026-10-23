@@ -61,20 +61,13 @@ struct AnnotatedCanvasView: View {
         }
     }
 
-    /// キャンバスの Esc（全モード共通）。relation / correspondence の 1 点目と選択を解除し、
-    /// 途中のドラッグ状態も捨てる。correspondence は before/after・variants で使うため、
-    /// single だけに付けると複数パネルでは 1 点目を取り消せない。
+    /// キャンバスの Esc（全モード共通）。relation / correspondence の 1 点目と選択を解除する。
+    /// correspondence は before/after・variants で使うため、single だけに付けると複数パネルでは
+    /// 1 点目を取り消せない。進行中のドラッグ状態（dragStart 等）はここで消さない。ジェスチャは
+    /// 続いており、次の onChanged が移動済みの位置から再初期化して移動量を二重に適用するため。
+    /// ドラッグ状態は onEnded が必ず片付ける。
     func handleCanvasEscape() -> KeyPress.Result {
         viewModel.cancelCanvasInteraction()
-        dragStart = nil
-        dragTargetID = nil
-        dragStartAnnotationRect = nil
-        dragInitialSelectionIDs = []
-        dragRedactionID = nil
-        lastDragLocation = nil
-        dragCurrent = nil
-        dragRectRole = nil
-        freehandPoints = []
         return .handled
     }
 }
