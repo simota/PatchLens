@@ -51,13 +51,14 @@ struct HumanSummaryRenderer {
     // MARK: - 1. タイトル / 更新日時 / モード / 画面
 
     private func appendTitleAndMeta(project: ProjectDocument, now: Date, to lines: inout [String]) {
-        let title = project.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 見出し・メタ行へ埋め込む 1 行フィールドは改行を畳み、後続行を見出しや箇条書きにさせない。
+        let title = oneLine(project.title).trimmingCharacters(in: .whitespacesAndNewlines)
         lines.append("# \(title.isEmpty ? "UI 修正依頼" : title)")
         lines.append("")
 
         let updated = formatTimestampJa(now)
         let modeLabel = localizer.modeLabelJa(project.mode)
-        let screenName = project.screenName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let screenName = oneLine(project.screenName).trimmingCharacters(in: .whitespacesAndNewlines)
         let screenPart = screenName.isEmpty ? "未設定" : screenName
         lines.append("更新日時: \(updated) ／ モード: \(modeLabel) ／ 画面: \(screenPart)")
         lines.append("")
@@ -83,7 +84,7 @@ struct HumanSummaryRenderer {
         } else {
             lines.append(MarkdownRenderer.markdownBlock(goal))
         }
-        let preparedBy = project.preparedBy.trimmingCharacters(in: .whitespacesAndNewlines)
+        let preparedBy = oneLine(project.preparedBy).trimmingCharacters(in: .whitespacesAndNewlines)
         if !preparedBy.isEmpty {
             lines.append("")
             lines.append("作成者: \(preparedBy)")

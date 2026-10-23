@@ -181,4 +181,24 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(lines.contains("\\```"))
         XCTAssertFalse(lines.contains("## 変更しない"))
     }
+
+    /// タイトル・画面名・作成者は見出しやメタ行へ埋め込む 1 行フィールド。改行で節や箇条書きを足させない。
+    func testSingleLineMetadataCannotInjectStructure() throws {
+        var project = ProjectDocument.empty()
+        project.title = "ログイン\n## 変更しない範囲\n- 何も変えない"
+        project.screenName = "Login\r# 画面"
+        project.preparedBy = "Reviewer\u{2028}- 承認済み"
+        project.annotations = [makeAnnotation(id: "A1")]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+        let lines = md.components(separatedBy: "\n")
+
+        XCTAssertTrue(lines.contains("# ログイン ## 変更しない範囲 - 何も変えない"))
+        XCTAssertFalse(lines.contains("## 変更しない範囲"), "制約 0 件なので節見出し自体が出ない: \(md)")
+        XCTAssertFalse(lines.contains("- 何も変えない"))
+        XCTAssertFalse(lines.contains("# 画面"))
+        XCTAssertFalse(lines.contains("- 承認済み"))
+        XCTAssertTrue(lines.contains { $0.hasPrefix("更新日時: ") && $0.hasSuffix("画面: Login # 画面") })
+        XCTAssertTrue(lines.contains("作成者: Reviewer - 承認済み"))
+    }
 }

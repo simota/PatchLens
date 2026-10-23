@@ -460,7 +460,10 @@ struct ExportRenderer: ExportRendererProtocol {
                             hasSourceImages: Bool,
                             hasHumanSummary: Bool = false,
                             hasHumanAnnotatedImage: Bool = false) -> String {
-        let title = project.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 見出し行に埋め込むため改行を空白へ畳む。改行が残ると後続行が「Read in this order」などの
+        // 偽セクションや箇条書きとして解釈される（docs/spec/09 自由文の正規化）。
+        let title = project.title.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let heading = title.isEmpty ? "PatchLens Export" : "\(title) — PatchLens Export"
 
         let modeLine: String

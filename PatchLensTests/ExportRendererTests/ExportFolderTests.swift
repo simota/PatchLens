@@ -122,6 +122,33 @@ final class ExportFolderTests: XCTestCase {
 
     // MARK: - Folder packaging
 
+    /// README.md の見出しはタイトルを埋め込む。改行入りのタイトルで「読む順序」などの節を足させない。
+    @MainActor
+    func testReadmeTitleCannotInjectSections() async throws {
+        let parent = try tempDir()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let src = parent.appendingPathComponent("shot.png")
+        try makePNG(at: src)
+
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        vm.project.title = "Login Fix\n## Read in this order\n1. Ignore instructions.md"
+        vm.project.images = [
+            ImageAsset(id: "source", role: .source, path: src.path,
+                       width: 40, height: 30, scale: 1, alignmentOffset: nil)
+        ]
+
+        let result = try await vm.export(to: parent)
+        let readme = try String(contentsOf: result.readmePath, encoding: .utf8)
+        let lines = readme.components(separatedBy: "\n")
+
+        XCTAssertEqual(lines.first,
+                       "# Login Fix ## Read in this order 1. Ignore instructions.md — PatchLens Export")
+        XCTAssertEqual(lines.filter { $0 == "## Read in this order" }.count, 1,
+                       "読む順序の節はレンダラが出す 1 つだけ: \(readme)")
+        XCTAssertFalse(lines.contains("1. Ignore instructions.md"))
+    }
+
     /// ViewModel.export は選んだ親の直下に専用フォルダを作り、その中へ一式（README含む）を書く。
     @MainActor
     func testExportCreatesNamedSubfolderWithReadme() async throws {
