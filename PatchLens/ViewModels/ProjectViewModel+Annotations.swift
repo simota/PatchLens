@@ -742,6 +742,13 @@ extension ProjectViewModel {
         }
     }
 
+    /// ユーザー操作としての単体削除（Inspector のゴミ箱など）。直前の編集と削除を別の Undo ステップにする。
+    func deleteAnnotationAsUndoStep(id: Annotation.ID) {
+        commitUndoCheckpoint()
+        deleteAnnotation(id: id)
+        commitUndoCheckpoint()
+    }
+
     /// 選択中のアノテーション（単一または複数）を一括削除する
     func deleteSelectedAnnotations() {
         // debounce（350ms）待ちの直前の編集（ドラッグ等）を先に確定する。確定しないと削除と同じ
@@ -750,8 +757,7 @@ extension ProjectViewModel {
         let targets = selectedAnnotationIDs
         guard !targets.isEmpty else {
             if let singleID = selectedAnnotationID {
-                deleteAnnotation(id: singleID)
-                commitUndoCheckpoint()
+                deleteAnnotationAsUndoStep(id: singleID)
             }
             return
         }

@@ -47,7 +47,7 @@ struct InspectorView: View {
                             .lineLimit(2)
                         Spacer()
                         Button(role: .destructive) {
-                            viewModel.deleteAnnotation(id: annotation.id)
+                            viewModel.deleteAnnotationAsUndoStep(id: annotation.id)
                         } label: {
                             Image(systemName: "trash")
                         }

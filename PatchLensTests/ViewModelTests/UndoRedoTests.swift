@@ -168,6 +168,23 @@ final class UndoRedoTests: XCTestCase {
         XCTAssertEqual(vm.project.annotations.first?.targetRect, movedRect)
     }
 
+    /// Inspector のゴミ箱（選択と無関係な単体削除）も直前の編集とは別ステップになる。
+    @MainActor
+    func testInspectorDeleteRightAfterEditKeepsEditAsSeparateUndoStep() throws {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        let created = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 40, y: 40), mapper: CoordinateMapper()))
+        vm.commitUndoCheckpoint()
+
+        vm.project.annotations[0].targetRect?.x -= 12
+        let movedRect = try XCTUnwrap(vm.project.annotations[0].targetRect)
+        vm.deleteAnnotationAsUndoStep(id: created.id)
+        XCTAssertTrue(vm.project.annotations.isEmpty)
+
+        vm.undo()
+        XCTAssertEqual(vm.project.annotations.first?.targetRect, movedRect)
+    }
+
     private func makeFixturePNG(width: Int = 16, height: Int = 16) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("patchlens-undo-tests", isDirectory: true)
