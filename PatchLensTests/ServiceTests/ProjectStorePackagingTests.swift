@@ -153,6 +153,30 @@ final class ProjectStorePackagingTests: XCTestCase {
         XCTAssertTrue(json.contains("images/keep.png"), "パスは相対化されて保存される")
     }
 
+    /// 旧形式の絶対パスが、移動前のパッケージ内 images/ を指したまま開いて保存しても、
+    /// 現在のパッケージに残る同名の実体を prune で削除しない（参照は書き換えない）。
+    func testSaveKeepsImageNamedByStaleAbsolutePathFromMovedPackage() throws {
+        let root = try tempDir()
+        let pkg = root.appendingPathComponent("Moved.patchlens", isDirectory: true)
+        let imagesDir = pkg.appendingPathComponent("images", isDirectory: true)
+        try FileManager.default.createDirectory(at: imagesDir, withIntermediateDirectories: true)
+        let onlyCopy = imagesDir.appendingPathComponent("shot.png")
+        try makePNG(at: onlyCopy)
+
+        let stalePath = root.appendingPathComponent("Old.patchlens/images/shot.png").path
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stalePath))
+        var project = ProjectDocument.empty()
+        project.images = [imageAsset(id: "source", path: stalePath)]
+
+        let store = ProjectStore()
+        try store.save(project, to: pkg)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: onlyCopy.path),
+                      "the only copy of the image must survive the save")
+        XCTAssertEqual(try store.load(from: pkg).images.first?.path, stalePath,
+                       "a missing absolute path is kept as is, not relinked to a same-named file")
+    }
+
     /// 同一パッケージへ画像を差し替えて再保存すると、旧画像が孤児として残らず prune される。
     /// かつ load→save の往復後もパッケージ内画像（ソースが自分自身）を失わない。
     func testResaveReplacingImagePrunesOrphan() throws {

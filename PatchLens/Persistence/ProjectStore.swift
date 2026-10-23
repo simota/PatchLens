@@ -224,6 +224,12 @@ struct ProjectStore {
             let source = resolvedURL(asset.path, packageURL: packageURL)
             if source.standardizedFileURL.deletingLastPathComponent() == imagesDir.standardizedFileURL {
                 names.insert(source.lastPathComponent)
+            } else if isAbsolute(asset.path), !fileManager.fileExists(atPath: source.path) {
+                // 旧形式の絶対パスが、移動・改名前のこのパッケージの images/ を指している場合、
+                // 実体は同名で現在の images/ に残っている。保存はパスを温存するため、ここで
+                // 予約しないと prune が唯一の実体を削除する。同名の別画像だった場合も、
+                // 孤児が 1 枚残るだけで参照は書き換えない。
+                names.insert(source.lastPathComponent)
             }
         }
         return names
