@@ -555,6 +555,9 @@ extension ProjectViewModel {
     /// 数値デルタを更新する。nil を渡すと削除する。
     func updateNumericDelta(_ delta: NumericDelta?, for id: Annotation.ID) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
+        // 桁あふれした入力（例: 1e400）は ±inf になる。JSON に書けないため保存と Export の
+        // annotations.json 生成が失敗し、Export は途中までのファイルを残してしまう。
+        if let delta, !(delta.beforeValue.isFinite && delta.afterValue.isFinite) { return }
         project.annotations[index].numericDelta = delta
     }
 

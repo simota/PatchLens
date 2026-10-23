@@ -171,6 +171,22 @@ final class NumericDeltaTests: XCTestCase {
     }
 
     @MainActor
+    func testUpdateNumericDelta_NonFiniteValuesAreRejected() throws {
+        let existing = NumericDelta(property: "gap", beforeValue: 4.0, afterValue: 8.0, unit: "px")
+        let vm = ProjectViewModel()
+        vm.project.annotations = [makeAnnotation(id: "A1", numericDelta: existing)]
+
+        for value in [Double.infinity, -Double.infinity, Double.nan] {
+            vm.updateNumericDelta(NumericDelta(property: "gap", beforeValue: value, afterValue: 8, unit: "px"), for: "A1")
+            vm.updateNumericDelta(NumericDelta(property: "gap", beforeValue: 4, afterValue: value, unit: "px"), for: "A1")
+        }
+
+        XCTAssertEqual(vm.project.annotations.first?.numericDelta, existing)
+        // 受理された値は annotations.json として書ける。
+        XCTAssertNoThrow(try JSONEncoder().encode(vm.project))
+    }
+
+    @MainActor
     func testUpdateNumericDelta_UnknownIDIsNoOp() {
         let vm = ProjectViewModel()
         vm.project.annotations = [makeAnnotation(id: "A1")]
