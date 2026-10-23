@@ -97,7 +97,9 @@ struct ProjectStore {
         // 旧 project.json が削除済みファイルを参照する壊れたパッケージが残る。
         let retainedNames = reservedPackageNames(in: packaged, additionalImages: packagedHistoryImages,
                                                 packageURL: url, imagesDir: imagesDir)
-        try pruneOrphanImages(in: imagesDir, keeping: retainedNames)
+        // project.json は書き込み済みなので、ここでの失敗は保存失敗として扱わない。
+        // 失敗を投げると Save As の付け替えが行われず、画面の状態が保存先と食い違う。
+        pruneOrphanImages(in: imagesDir, keeping: retainedNames)
         return SaveResult(project: packaged, absolutePathsBySourcePath: packagedPathsBySourcePath.mapValues {
             resolvedURL($0, packageURL: url).path
         })
@@ -195,9 +197,9 @@ struct ProjectStore {
 
     /// `images/` 内の、今回の保存で使われなかった旧ファイルを削除する（上書き再保存時の孤児画像対策）。
     /// `keeping` はこの保存で書き込んだ有効なファイル名の集合。サブディレクトリは対象外。
-    private func pruneOrphanImages(in imagesDir: URL, keeping: Set<String>) throws {
-        let entries = try fileManager.contentsOfDirectory(
-            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
+    private func pruneOrphanImages(in imagesDir: URL, keeping: Set<String>) {
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return }
         for entry in entries where !keeping.contains(entry.lastPathComponent) {
             guard (try? entry.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
                 continue
@@ -283,7 +285,9 @@ struct ProjectStore {
 
     /// コピー先のベースファイル名。ソースの拡張子を尊重し、無ければ asset.id を使う。
     private func fileName(for asset: ImageAsset, sourceURL: URL) -> String {
-        let last = sourceURL.lastPathComponent
+        // `.shot.png` のような隠しファイル名は Finder でも prune でも見えない孤児になるため、
+        // 先頭のドットを外して通常の名前で取り込む。
+        let last = String(sourceURL.lastPathComponent.drop { $0 == "." })
         if !last.isEmpty && last != "/" { return last }
         let ext = sourceURL.pathExtension
         return ext.isEmpty ? "\(asset.id).png" : "\(asset.id).\(ext)"
