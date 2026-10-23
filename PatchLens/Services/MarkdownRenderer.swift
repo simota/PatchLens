@@ -35,6 +35,32 @@ struct MarkdownRenderer {
         text.components(separatedBy: .newlines).joined(separator: " ")
     }
 
+    /// 複数行を許すユーザー入力（goal）を段落として埋め込む。改行は保持し、行頭の見出し構文
+    /// （`## …` や setext の `---` / `===`）だけをエスケープして、偽のセクションを作らせない。
+    static func markdownBlock(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: .newlines)
+            .map(escapingHeadingSyntax)
+            .joined(separator: "\n")
+    }
+
+    private static func escapingHeadingSyntax(_ line: String) -> String {
+        let indent = line.prefix { $0 == " " }
+        // 4 桁以上のインデントはコードブロックになり、見出しとしては解釈されない。
+        guard indent.count <= 3 else { return line }
+        let body = line.dropFirst(indent.count)
+        guard let first = body.first else { return line }
+        var isHeading = false
+        if first == "#" {
+            let hashes = body.prefix { $0 == "#" }
+            let rest = body.dropFirst(hashes.count)
+            isHeading = hashes.count <= 6 && (rest.first.map { $0 == " " || $0 == "\t" } ?? true)
+        } else if first == "=" || first == "-" {
+            isHeading = body.trimmingCharacters(in: .whitespaces).allSatisfy { $0 == first }
+        }
+        return isHeading ? String(indent) + "\\" + String(body) : line
+    }
+
     /// 座標値をピクセル整数で出力する（切り捨てではなく四捨五入）。
     private func px(_ value: CGFloat) -> Int {
         Int(value.rounded())
@@ -58,7 +84,7 @@ struct MarkdownRenderer {
             lines.append("Move to: x=\(px(dest.x)), y=\(px(dest.y)), w=\(px(dest.width)), h=\(px(dest.height))")
         }
         if let anchor = annotation.destinationAnchor {
-            lines.append("Move to: \(anchor.relativeTo) (\(anchor.placement.rawValue))")
+            lines.append("Move to: \(oneLine(anchor.relativeTo)) (\(anchor.placement.rawValue))")
         }
         if let delta = annotation.moveDelta {
             lines.append("Delta: dx=\(px(delta.dx)), dy=\(px(delta.dy))")
@@ -77,7 +103,7 @@ struct MarkdownRenderer {
         lines.append("# UI Change Request")
         lines.append("")
         lines.append("## Goal")
-        lines.append(project.goal.isEmpty ? "_(not set)_" : project.goal)
+        lines.append(project.goal.isEmpty ? "_(not set)_" : Self.markdownBlock(project.goal))
         lines.append("")
 
         // Conformance-Driven Re-Request: 2 ラウンド目以降のみ収束コンテキストを明示する。
@@ -129,7 +155,7 @@ struct MarkdownRenderer {
             // variants モード: 版別の指示文 + Applies to + 版別箇条書き（docs/spec/16 Change List 出力）。
             if project.mode == .variants, let variantRects = annotation.variantRects, !variantRects.isEmpty {
                 // 有効な variantKey からラベルを解決（images 配列から引く）。
-                let variantLabelMap = project.variantLabelsByKey
+                let variantLabelMap = project.variantLabelsByKey.mapValues(oneLine)
                 let appliesLabels = variantRects
                     .map { variantLabelMap[$0.variantKey] ?? $0.variantKey }
                     .joined(separator: ", ")
@@ -180,7 +206,8 @@ struct MarkdownRenderer {
             if let d = annotation.numericDelta {
                 let before = Int(exactly: d.beforeValue).map { String($0) } ?? String(d.beforeValue)
                 let after = Int(exactly: d.afterValue).map { String($0) } ?? String(d.afterValue)
-                lines.append("Delta: \(d.property) \(before)\(d.unit) -> \(after)\(d.unit)")
+                let unit = oneLine(d.unit)
+                lines.append("Delta: \(oneLine(d.property)) \(before)\(unit) -> \(after)\(unit)")
             }
             lines.append("Priority: \(annotation.priority.rawValue.capitalized)")
         }
@@ -225,9 +252,9 @@ struct MarkdownRenderer {
             lines.append("## Relations")
             for r in relations {
                 if let note = r.note, !note.isEmpty {
-                    lines.append("- \(r.id): \(r.humanInstruction(labels: labels)) — \(oneLine(note))")
+                    lines.append("- \(r.id): \(oneLine(r.humanInstruction(labels: labels))) — \(oneLine(note))")
                 } else {
-                    lines.append("- \(r.id): \(r.humanInstruction(labels: labels))")
+                    lines.append("- \(r.id): \(oneLine(r.humanInstruction(labels: labels)))")
                 }
             }
         }
@@ -237,7 +264,7 @@ struct MarkdownRenderer {
         // 基底文と自由文は連結せず分離することで、機械抽出と人間読解の両方を最適化する。
         if !project.correspondences.isEmpty {
             // variant キー → ユーザー設定ラベル。エンドポイント表示・基底文に焼き込む（内部キーを見せない）。
-            let variantLabels = project.variantLabelsByKey
+            let variantLabels = project.variantLabelsByKey.mapValues(oneLine)
             lines.append("")
             lines.append("## Correspondences")
             for c in project.correspondences {
@@ -362,9 +389,9 @@ struct MarkdownRenderer {
             if !d.tokenIntents.isEmpty {
                 lines.append("Token intents:")
                 for t in d.tokenIntents {
-                    var line = "- \(t.token): \(t.direction)"
-                    if let target = t.target { line += " -> \(target)" }
-                    if let scale = t.scale { line += " (\(scale))" }
+                    var line = "- \(oneLine(t.token)): \(oneLine(t.direction))"
+                    if let target = t.target { line += " -> \(oneLine(target))" }
+                    if let scale = t.scale { line += " (\(oneLine(scale)))" }
                     lines.append(line)
                 }
             }
@@ -400,7 +427,7 @@ struct MarkdownRenderer {
                 base = "region"
             }
         case .componentClass:
-            base = "component class: \(scope.componentClass ?? "unspecified")"
+            base = "component class: \(scope.componentClass.map(oneLine) ?? "unspecified")"
         }
         if !excludes.isEmpty {
             base += " (except \(excludes.joined(separator: ", ")))"

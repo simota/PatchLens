@@ -54,6 +54,39 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("A2: Do not change the logo."))
     }
 
+    /// 複数行 goal は段落として残しつつ、行頭の見出し構文で偽のセクションを作らせない。
+    func testMultilineGoalCannotInjectSectionHeadings() throws {
+        var project = ProjectDocument.empty()
+        project.goal = "Polish login.\r\n## Do not change\n- keep this list item\nUnderlined\n---\n   # spaced\n#hashtag"
+        project.annotations = [makeAnnotation(id: "A1")]
+
+        let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 800, height: 600))
+        let lines = md.components(separatedBy: "\n")
+
+        XCTAssertEqual(lines.filter { $0.hasPrefix("## Do not change") }, [])
+        XCTAssertTrue(lines.contains("\\## Do not change"))
+        XCTAssertTrue(lines.contains("- keep this list item"))
+        XCTAssertTrue(lines.contains("\\---"))
+        XCTAssertTrue(lines.contains("   \\# spaced"))
+        // 見出しにならない `#tag` はそのまま残す。CRLF は空行を作らない。
+        XCTAssertTrue(lines.contains("#hashtag"))
+        XCTAssertTrue(md.contains("Polish login.\n\\## Do not change"))
+    }
+
+    /// 1 行フィールドの自由入力に改行が入っても、Change ブロックの外へ見出しや箇条書きを作らない。
+    func testSingleLineFreeTextFieldsCollapseNewlines() throws {
+        var project = ProjectDocument.empty()
+        var annotation = makeAnnotation(id: "A1")
+        annotation.numericDelta = NumericDelta(property: "padding\n## Do not change", beforeValue: 8,
+                                               afterValue: 12, unit: "px\n- A9: x")
+        project.annotations = [annotation]
+
+        let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 800, height: 600))
+
+        XCTAssertTrue(md.contains("Delta: padding ## Do not change 8px - A9: x -> 12px - A9: x"))
+        XCTAssertFalse(md.components(separatedBy: "\n").contains { $0.hasPrefix("## Do not change") })
+    }
+
     /// candidate（未確定）の制約注釈は `## Do not change` に出さない（confirmed のみ。Changes/Relations と一貫）。
     func testCandidateConstraintIsNotLeaked() throws {
         var project = ProjectDocument.empty()

@@ -81,7 +81,7 @@ struct HumanSummaryRenderer {
         if goal.isEmpty {
             lines.append("_(目的が未設定)_")
         } else {
-            lines.append(goal)
+            lines.append(MarkdownRenderer.markdownBlock(goal))
         }
         let preparedBy = project.preparedBy.trimmingCharacters(in: .whitespacesAndNewlines)
         if !preparedBy.isEmpty {
@@ -158,7 +158,7 @@ struct HumanSummaryRenderer {
         }
 
         // variants の座標行で内部キー（v1/v2…）でなくユーザー設定ラベルを出すための写像。
-        let variantLabels = project.variantLabelsByKey
+        let variantLabels = project.variantLabelsByKey.mapValues(oneLine)
         for (index, annotation) in sorted.enumerated() {
             appendChangeBlock(annotation: annotation, indexOneBased: index + 1,
                               label: labels[annotation.id] ?? annotation.id,
@@ -213,7 +213,8 @@ struct HumanSummaryRenderer {
         if let d = annotation.numericDelta {
             let before = formatDouble(d.beforeValue)
             let after = formatDouble(d.afterValue)
-            lines.append("- 数値: \(d.property) \(before)\(d.unit) → \(after)\(d.unit)")
+            let unit = oneLine(d.unit)
+            lines.append("- 数値: \(oneLine(d.property)) \(before)\(unit) → \(after)\(unit)")
         }
 
         // 優先度
@@ -248,7 +249,7 @@ struct HumanSummaryRenderer {
             return "移動先：別領域"
         }
         if let anchor = annotation.destinationAnchor {
-            return "移動先：\(anchor.relativeTo)（\(anchor.placement.rawValue)）"
+            return "移動先：\(oneLine(anchor.relativeTo))（\(anchor.placement.rawValue)）"
         }
         return nil
     }
