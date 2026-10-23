@@ -595,13 +595,7 @@
             "type": "array",
             "description": "The per-annotation verdicts confirmed in that round.",
             "items": {
-              "type": "object",
-              "required": [
-                "annotationID",
-                "verdict",
-                "changedPixelRatio",
-                "source"
-              ]
+              "$ref": "#/properties/verdicts/items"
             }
           },
           "resolvedCount": {
