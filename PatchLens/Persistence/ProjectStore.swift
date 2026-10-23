@@ -197,9 +197,10 @@ struct ProjectStore {
 
     /// `images/` 内の、今回の保存で使われなかった旧ファイルを削除する（上書き再保存時の孤児画像対策）。
     /// `keeping` はこの保存で書き込んだ有効なファイル名の集合。サブディレクトリは対象外。
+    /// `.shot.png` のような隠しファイル名の画像も取り込むため、隠しファイルも整理対象にする。
     private func pruneOrphanImages(in imagesDir: URL, keeping: Set<String>) {
         guard let entries = try? fileManager.contentsOfDirectory(
-            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return }
+            at: imagesDir, includingPropertiesForKeys: [.isRegularFileKey]) else { return }
         for entry in entries where !keeping.contains(entry.lastPathComponent) {
             guard (try? entry.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
                 continue
@@ -285,9 +286,7 @@ struct ProjectStore {
 
     /// コピー先のベースファイル名。ソースの拡張子を尊重し、無ければ asset.id を使う。
     private func fileName(for asset: ImageAsset, sourceURL: URL) -> String {
-        // `.shot.png` のような隠しファイル名は Finder でも prune でも見えない孤児になるため、
-        // 先頭のドットを外して通常の名前で取り込む。
-        let last = String(sourceURL.lastPathComponent.drop { $0 == "." })
+        let last = sourceURL.lastPathComponent
         if !last.isEmpty && last != "/" { return last }
         let ext = sourceURL.pathExtension
         return ext.isEmpty ? "\(asset.id).png" : "\(asset.id).\(ext)"

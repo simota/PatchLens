@@ -122,8 +122,8 @@ final class ProjectStoreFailureTests: XCTestCase {
         XCTAssertEqual(entries.count, 1)
     }
 
-    /// 隠しファイル名の画像は prune の対象外になるため、通常の名前で取り込み、差し替え後に消せるようにする。
-    func testHiddenSourceNameIsPackagedVisiblyAndPrunedAfterReplacement() throws {
+    /// 隠しファイル名の画像も、差し替え後は孤児として整理する。
+    func testHiddenPackageImageIsPrunedAfterReplacement() throws {
         let store = ProjectStore()
         let packageURL = tempRoot.appendingPathComponent("document.patchlens", isDirectory: true)
         let hiddenDir = tempRoot.appendingPathComponent("hidden", isDirectory: true)
@@ -134,12 +134,13 @@ final class ProjectStoreFailureTests: XCTestCase {
         project.images = [ImageAsset(id: "hidden", role: .source, path: hiddenURL.path,
                                      width: 1, height: 1, scale: 1, alignmentOffset: nil)]
         try store.save(project, to: packageURL)
-        XCTAssertEqual(try store.load(from: packageURL).images.first?.path,
-                       packageURL.appendingPathComponent("images/shot.png").path)
+        let packagedPath = try XCTUnwrap(store.load(from: packageURL).images.first).path
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: packagedPath)), Data("hidden pixels".utf8))
 
         project.images = [try makeAsset(directory: "replacement", bytes: "replacement pixels")]
         try store.save(project, to: packageURL)
 
+        XCTAssertFalse(fileManager.fileExists(atPath: packagedPath))
         let entries = try fileManager.contentsOfDirectory(
             at: packageURL.appendingPathComponent("images"), includingPropertiesForKeys: nil)
         XCTAssertEqual(entries.map(\.lastPathComponent), ["screenshot.png"])
