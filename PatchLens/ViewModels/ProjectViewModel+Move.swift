@@ -49,6 +49,8 @@ extension ProjectViewModel {
 
     /// 既存注釈を move 化し、移動先を指定点に同寸で置く。移動元(`targetRect`)は維持し、
     /// `destinationRect` と `moveDelta`（中心差分）を設定する。
+    /// 移動先 ghost はキャンバスでも annotated.png でも rect 形状にしか描かれないため、
+    /// arrow / text / freehand は move 化しない（Markdown / JSON だけが move を名乗るのを防ぐ）。
     func setMoveDestination(
         toViewPoint point: CGPoint,
         for id: Annotation.ID,
@@ -56,6 +58,7 @@ extension ProjectViewModel {
         rectRole: AnnotationRectRole = .target
     ) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }),
+              project.annotations[index].shape == .rect,
               let source = rect(of: project.annotations[index], for: rectRole) else { return }
         let center = mapper.viewToImage(CGRect(origin: point, size: .zero))
         let dest = RectValue(

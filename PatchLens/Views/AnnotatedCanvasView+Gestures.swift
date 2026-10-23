@@ -307,7 +307,10 @@ extension AnnotatedCanvasView {
                         viewModel.adoptSelectToolIfObjectTapped(atViewPoint: value.location, mapper: mapper, rectRole: rectRole)
                         break
                     }
-                    if let id = viewModel.annotationID(atViewPoint: start, mapper: mapper, rectRole: rectRole) {
+                    // 移動先を持てるのは rect 形状だけ。矢印・テキスト・freehand 上からのドラッグは
+                    // 空白からと同じく新規 move 注釈にする（setMoveDestination は rect 以外を無視する）。
+                    if let id = viewModel.annotationID(atViewPoint: start, mapper: mapper, rectRole: rectRole),
+                       viewModel.project.annotations.first(where: { $0.id == id })?.shape == .rect {
                         viewModel.setMoveDestination(
                             toViewPoint: value.location,
                             for: id,

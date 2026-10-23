@@ -224,6 +224,22 @@ final class MoveAnnotationTests: XCTestCase {
         XCTAssertEqual(moved.moveDelta?.dy ?? 0, 0, accuracy: 0.001)
     }
 
+    /// 移動先 ghost は rect 形状にしか描かれない。freehand を move 化すると、画像は変わらないまま
+    /// Markdown / JSON だけが移動先付きの move を出力する。
+    @MainActor
+    func testSetMoveDestination_IgnoresNonRectShapes() throws {
+        let vm = ProjectViewModel()
+        let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
+        let stroke = try XCTUnwrap(vm.addFreehandAnnotation(
+            viewPoints: [CGPoint(x: 100, y: 100), CGPoint(x: 140, y: 120), CGPoint(x: 180, y: 160)],
+            mapper: mapper
+        ))
+
+        vm.setMoveDestination(toViewPoint: CGPoint(x: 300, y: 300), for: stroke.id, mapper: mapper)
+
+        XCTAssertEqual(vm.project.annotations.first { $0.id == stroke.id }, stroke)
+    }
+
     @MainActor
     func testClearMoveDestination_RevertsToLayout() throws {
         let vm = ProjectViewModel()
