@@ -433,6 +433,49 @@ extension ProjectViewModel {
             minimumSize: minimumImageSize,
             bounds: imageBounds
         )
+        setResizedRect(resized, at: index, rectRole: rectRole)
+    }
+
+    /// ハンドルを掴んだ位置からの累積ドラッグ量でリサイズする（キャンバスのハンドル操作用）。
+    /// ハンドルのヒット領域は角より広いため、ポインタの絶対位置を角にすると、ドラッグせずに
+    /// クリックしただけで角がポインタ位置へ跳ぶ。掴んだ時点の角にドラッグ量だけを足す。
+    /// ドラッグ量 0 は元の矩形に戻す（境界外の矩形もクリックだけでは画像内へ詰めない）。
+    func resizeAnnotation(
+        id: Annotation.ID,
+        from original: RectValue,
+        handle: AnnotationResizeHandle,
+        viewTranslation: CGSize,
+        mapper: CoordinateMapper,
+        rectRole: AnnotationRectRole = .target,
+        imageBounds: CGRect
+    ) {
+        guard viewTranslation != .zero else {
+            guard let index = project.annotations.firstIndex(where: { $0.id == id }),
+                  project.annotations[index].shape == .rect,
+                  rect(of: project.annotations[index], for: rectRole) != original else { return }
+            setResizedRect(original, at: index, rectRole: rectRole)
+            return
+        }
+        let viewRect = mapper.imageToView(original)
+        let corner: CGPoint
+        switch handle {
+        case .topLeft: corner = CGPoint(x: viewRect.minX, y: viewRect.minY)
+        case .topRight: corner = CGPoint(x: viewRect.maxX, y: viewRect.minY)
+        case .bottomLeft: corner = CGPoint(x: viewRect.minX, y: viewRect.maxY)
+        case .bottomRight: corner = CGPoint(x: viewRect.maxX, y: viewRect.maxY)
+        }
+        resizeAnnotation(
+            id: id,
+            from: original,
+            handle: handle,
+            toViewPoint: CGPoint(x: corner.x + viewTranslation.width, y: corner.y + viewTranslation.height),
+            mapper: mapper,
+            rectRole: rectRole,
+            imageBounds: imageBounds
+        )
+    }
+
+    private func setResizedRect(_ resized: RectValue, at index: Int, rectRole: AnnotationRectRole) {
         let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: rectRole)
 
         switch rectRole {

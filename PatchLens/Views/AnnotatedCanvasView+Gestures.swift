@@ -32,14 +32,24 @@ extension AnnotatedCanvasView {
         guard viewModel.selectedAnnotationIDs.contains(id),
               let annotation = viewModel.project.annotations.first(where: { $0.id == id }),
               let current = viewModel.rect(of: annotation, for: rectRole) else { return }
-        let total = mapper.scaleDragDelta(viewTranslation)
+        // onEnded がタップとみなす 3pt 未満の揺れでは動かさず、吸着もさせない。
+        // クリック中の 1pt の揺れで近傍の注釈へ最大 6pt 吸着し、選択しただけで位置が変わるのを防ぐ。
+        // 一度離れてから 3pt 未満へ戻した場合は元の位置へ戻す。
+        let isWithinTap = Self.isTapTranslation(viewTranslation)
+        let total = isWithinTap ? .zero : mapper.scaleDragDelta(viewTranslation)
         let delta = CGSize(
             width: (original.x + total.width - current.x) / mapper.imageScale * mapper.zoom,
             height: (original.y + total.height - current.y) / mapper.imageScale * mapper.zoom
         )
-        // 移動していないタップで近傍の注釈へ吸着させない。
         guard delta.width != 0 || delta.height != 0 else { return }
-        viewModel.moveAnnotation(id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole)
+        viewModel.moveAnnotation(
+            id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole, enableSnap: !isWithinTap
+        )
+    }
+
+    /// ドラッグ終了時にタップ（選択）とみなす移動量か。移動中の判定と同じ境界を使う。
+    static func isTapTranslation(_ translation: CGSize) -> Bool {
+        translation.width * translation.width + translation.height * translation.height < 9.0
     }
 
     func updateMarqueeSelection(

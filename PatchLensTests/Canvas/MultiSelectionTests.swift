@@ -165,4 +165,47 @@ final class MultiSelectionTests: XCTestCase {
         XCTAssertEqual(vm.project.annotations.first { $0.id == tapped.id }?.targetRect, original)
         XCTAssertTrue(vm.activeSnapGuides.isEmpty)
     }
+
+    /// トラックパッドのクリックで 1pt 未満揺れても、タップ扱いの範囲では吸着させない。
+    /// 旧実装は 0.5pt の揺れで 2pt 離れた注釈の左端へ吸着し、選択しただけで位置が変わった。
+    func testClickWithJitterDoesNotSnapOrMoveAnnotation() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let tapped = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), mapper: mapper))
+        _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
+        let original = try XCTUnwrap(tapped.targetRect)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(tapped.id, multiSelect: false)
+
+        canvas.moveGrabbedAnnotation(
+            tapped.id, from: original, viewTranslation: CGSize(width: 0.5, height: 0.5),
+            mapper: mapper, rectRole: .target
+        )
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertEqual(vm.project.annotations.first { $0.id == tapped.id }?.targetRect, original)
+        XCTAssertTrue(vm.activeSnapGuides.isEmpty)
+    }
+
+    /// タップ範囲を出てから戻した場合は、吸着先ではなく元の位置へ戻る。
+    func testDragBackWithinTapRangeRestoresOriginalPosition() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .single))
+        let mapper = CoordinateMapper()
+        let dragged = try XCTUnwrap(vm.addRectangleAnnotation(viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), mapper: mapper))
+        _ = vm.addRectangleAnnotation(viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), mapper: mapper)
+        let original = try XCTUnwrap(dragged.targetRect)
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(dragged.id, multiSelect: false)
+
+        canvas.moveGrabbedAnnotation(
+            dragged.id, from: original, viewTranslation: CGSize(width: 20, height: 0),
+            mapper: mapper, rectRole: .target
+        )
+        canvas.moveGrabbedAnnotation(
+            dragged.id, from: original, viewTranslation: CGSize(width: 1, height: 0),
+            mapper: mapper, rectRole: .target
+        )
+
+        XCTAssertEqual(vm.project.annotations.first { $0.id == dragged.id }?.targetRect, original)
+    }
 }

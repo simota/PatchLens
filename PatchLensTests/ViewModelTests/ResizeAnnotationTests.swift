@@ -163,6 +163,58 @@ final class ResizeAnnotationTests: XCTestCase {
         XCTAssertEqual(vm.project.annotations[0].targetRect, RectValue(x: 20, y: 30, width: 70, height: 80))
     }
 
+    /// ハンドルのヒット領域（24pt）は角より広い。角から離れた位置をクリックしただけで
+    /// 角がポインタへ跳ばないよう、ハンドル操作はドラッグ量で角を動かす。
+    @MainActor
+    func testHandleClickWithoutDragKeepsRect() throws {
+        let mapper = CoordinateMapper(viewOrigin: CGPoint(x: 40, y: 25), zoom: 0.25, imageScale: 1)
+        let vm = makeViewModel(targetRect: original)
+
+        vm.resizeAnnotation(
+            id: "A1", from: original, handle: .bottomRight,
+            viewTranslation: .zero, mapper: mapper, imageBounds: bounds
+        )
+
+        XCTAssertEqual(vm.project.annotations[0].targetRect, original)
+    }
+
+    @MainActor
+    func testHandleDragMovesCornerByTranslation() throws {
+        let mapper = CoordinateMapper(viewOrigin: CGPoint(x: 40, y: 25), zoom: 0.5, imageScale: 2)
+        let vm = makeViewModel(targetRect: original)
+
+        // 2.5pt は zoom 0.5・imageScale 2 で画像 10px。
+        vm.resizeAnnotation(
+            id: "A1", from: original, handle: .bottomRight,
+            viewTranslation: CGSize(width: 2.5, height: -1.25), mapper: mapper, imageBounds: bounds
+        )
+
+        let resized = try XCTUnwrap(vm.project.annotations[0].targetRect)
+        XCTAssertEqual(resized.x, original.x, accuracy: 0.001)
+        XCTAssertEqual(resized.y, original.y, accuracy: 0.001)
+        XCTAssertEqual(resized.width, original.width + 10, accuracy: 0.001)
+        XCTAssertEqual(resized.height, original.height - 5, accuracy: 0.001)
+    }
+
+    /// ドラッグして元の位置へ戻した場合は、境界外の矩形でも元の矩形に戻す。
+    @MainActor
+    func testHandleDragBackToStartRestoresRect() throws {
+        let outside = RectValue(x: 180, y: 30, width: 40, height: 50)
+        let vm = makeViewModel(targetRect: outside)
+
+        vm.resizeAnnotation(
+            id: "A1", from: outside, handle: .bottomRight,
+            viewTranslation: CGSize(width: -30, height: 0), mapper: CoordinateMapper(), imageBounds: bounds
+        )
+        XCTAssertNotEqual(vm.project.annotations[0].targetRect, outside)
+        vm.resizeAnnotation(
+            id: "A1", from: outside, handle: .bottomRight,
+            viewTranslation: .zero, mapper: CoordinateMapper(), imageBounds: bounds
+        )
+
+        XCTAssertEqual(vm.project.annotations[0].targetRect, outside)
+    }
+
     @MainActor
     func testResizeIgnoresNonRectShapeAndUnknownID() {
         let vm = makeViewModel(targetRect: original, shape: .arrow)

@@ -134,11 +134,12 @@ struct SelectionLayerView: View {
                         resizeStartRect = viewModel.selectedAnnotation.flatMap(selectedRect(for:))
                     }
                     guard let startRect = resizeStartRect, let imageBounds else { return }
+                    // ヒット領域は角より広い。絶対位置ではなく掴んでからのドラッグ量で角を動かす。
                     viewModel.resizeAnnotation(
                         id: annotationID,
                         from: startRect,
                         handle: handle,
-                        toViewPoint: value.location,
+                        viewTranslation: value.translation,
                         mapper: mapper,
                         rectRole: rectRole,
                         imageBounds: imageBounds
