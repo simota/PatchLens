@@ -129,7 +129,9 @@ struct SelectionLayerView: View {
         .highPriorityGesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.coordinateSpaceName))
                 .onChanged { value in
-                    if activeHandle != handle || hypot(value.translation.width, value.translation.height) < 0.1 {
+                    // 掴んだ時点の矩形を基準に固定する。ドラッグ中に基準を取り直すと、起点へ戻しても
+                    // 元の矩形に戻らず、イベントが間引かれると角がポインタより先へ進む。
+                    if activeHandle != handle {
                         activeHandle = handle
                         resizeStartRect = viewModel.selectedAnnotation.flatMap(selectedRect(for:))
                     }

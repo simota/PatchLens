@@ -36,6 +36,7 @@ extension AnnotatedCanvasView {
         // クリック中の 1pt の揺れで近傍の注釈へ最大 6pt 吸着し、選択しただけで位置が変わるのを防ぐ。
         // 一度離れてから 3pt 未満へ戻した場合は元の位置へ戻す。
         let isWithinTap = Self.isTapTranslation(viewTranslation)
+        if isWithinTap { viewModel.activeSnapGuides.removeAll() }
         let total = isWithinTap ? .zero : mapper.scaleDragDelta(viewTranslation)
         let delta = CGSize(
             width: (original.x + total.width - current.x) / mapper.imageScale * mapper.zoom,
