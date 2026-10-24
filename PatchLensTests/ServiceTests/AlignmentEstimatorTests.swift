@@ -127,6 +127,32 @@ final class AlignmentEstimatorTests: XCTestCase {
         XCTAssertTrue(AlignmentEstimator.isConfident(result))
     }
 
+    // MARK: - Anisotropic pairs
+
+    /// 高さだけ違う（ビューポートが短い）verify は等方な m で表せない。平均の m で採点すると
+    /// 画像端で十数 px ずれ、未変更領域を偽 `violated`、触れていない change を偽 `satisfied` にする。
+    /// 旧実装は異方差 2% で confidence を 1 割しか減らさず、採点に流していた。
+    func testDifferentAspectPairIsNotConfident() throws {
+        let baseline = makeGray(width: 1440, height: 900) { x, y in texture(x / 4, y / 4) }
+        let verify = makeGray(width: 1440, height: 880) { x, y in texture(x / 4, y / 4) }
+
+        let result = try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
+
+        XCTAssertFalse(AlignmentEstimator.isConfident(result),
+                       "an isotropic scale cannot register a pair whose axes need different densities")
+    }
+
+    /// 縮小時の寸法の丸め（641×481 → 321×241）は 1px 未満の異方差なので棄却しない。
+    func testRoundedDownscaleStaysConfident() throws {
+        let baseline = makeGray(width: 641, height: 481) { x, y in texture(x / 2, y / 2) }
+        let verify = makeGray(width: 321, height: 241) { x, y in texture(x, y) }
+
+        let result = try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
+
+        XCTAssertTrue(AlignmentEstimator.isConfident(result))
+        XCTAssertEqual(result.scale, 0.5, accuracy: 0.01)
+    }
+
     // MARK: - Low confidence on garbage
 
     func testNoisePairYieldsLowConfidence() throws {

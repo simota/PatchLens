@@ -44,6 +44,10 @@ struct AlignmentEstimator {
         result.confidence >= minimumConfidence
     }
 
+    /// 軸別の密度比 mX / mY を等方な m で代表させたときに許す、画像端での誤登録の上限（verify px）。
+    /// これを超える登録は confidence 0 にして全領域を `.unclear` に倒す。
+    static let maximumAnisotropicMisregistration: Double = 1
+
     // MARK: - Tunables
 
     /// グレースケール作業バッファの長辺（px）。小さいほど高速・粗い。
@@ -125,10 +129,14 @@ struct AlignmentEstimator {
 
         var confidence = calibrateConfidence(peak: winner.ncc, floor: minNCC)
         // 軸別密度が食い違う（アスペクト比の異なるペアを押し込んだ）登録は等方 m では表現
-        // できず、そのまま採点すると片軸が誤登録になる。異方差に比例して confidence を
-        // 減衰させ、ガードレール（unclear 落ち）に吸収させる。
-        let anisotropy = abs(mX - mY) / max(mX, mY)
-        confidence *= max(0, 1 - anisotropy * 5)
+        // できず、平均の m で採点すると画像端で |mX − mY| / 2 × 長辺 だけ誤登録になる
+        // （1440×900 と 1440×855 なら x 端で約 36px）。そのずれは未変更の doNotChange を偽
+        // `violated` に、触れていない change を偽 `satisfied` にするため、減衰ではなく棄却する。
+        // 許容は手動オフセット fallback と同じ 1px（解像度の丸め誤差は通す）。
+        let misregistration = abs(mX - mY) / 2 * Double(max(baseline.width, baseline.height))
+        if misregistration > Self.maximumAnisotropicMisregistration {
+            confidence = 0
+        }
 
         // 作業解像度のオフセット → baseline 実ピクセルへ逆写像。
         // （規約 baseline(x) ↔ verify(m·(x − offset)) における offset はこの値で整合する。）
