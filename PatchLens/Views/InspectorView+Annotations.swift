@@ -39,9 +39,9 @@ extension InspectorView {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.3)))
         }
 
-        // 案B: confirmed かつ doNotChange でない注釈の instruction が空白のみのとき警告を表示する。
-        // ReadabilityDiagnostics の empty-instruction 判定（status == .confirmed && !doNotChange && trimmed.isEmpty）と整合。
-        if current.status == .confirmed && !current.doNotChange
+        // 案B: confirmed 注釈の instruction が空白のみのとき警告を表示する。
+        // ReadabilityDiagnostics の empty-instruction 判定（status == .confirmed && trimmed.isEmpty）と整合。
+        if current.status == .confirmed
             && current.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Label("Add an instruction before export.", systemImage: "exclamationmark.circle")
                 .font(.caption)

@@ -75,11 +75,15 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
         XCTAssertEqual(result.first?.annotationID, "A1")
     }
 
-    func testEmptyInstruction_DoesNotFireForDoNotChange() {
-        // doNotChange 注釈は指示文を持たなくてよいので検査対象外。
-        let constraint = makeAnnotation(id: "A1", instruction: "", doNotChange: true)
+    /// 保護領域の説明を消して確定のまま書き出すと、annotations.json が `"instruction": ""` になり
+    /// annotation.schema.json（ルートの minLength 1）に違反し、Markdown にも空の "- A1: " 行が出る。
+    /// 書き出しゲートの warning で止める。
+    func testEmptyInstruction_FiresForDoNotChange() {
+        let constraint = makeAnnotation(id: "A1", instruction: "  ", doNotChange: true)
         let result = ReadabilityDiagnostics().run(on: makeProject(annotations: [constraint]))
-        XCTAssertTrue(result.isEmpty, "doNotChange annotation must not raise empty-instruction")
+        XCTAssertEqual(codes(result), ["empty-instruction"])
+        XCTAssertEqual(result.first?.severity, .warning)
+        XCTAssertEqual(result.first?.annotationID, "A1")
     }
 
     func testEmptyInstruction_DoesNotFireForNonConfirmed() {

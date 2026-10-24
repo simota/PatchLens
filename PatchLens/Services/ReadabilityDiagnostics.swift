@@ -59,13 +59,18 @@ struct ReadabilityDiagnostics {
         let labels = project.annotationDisplayLabels
         func label(_ id: String) -> String { labels[id] ?? id }
 
-        // 1. empty-instruction: 確定済み・非 doNotChange の change 注釈に指示文が無い。
-        for annotation in confirmedAnnotations where !annotation.doNotChange {
+        // 1. empty-instruction: 確定済み注釈に指示文が無い。doNotChange も対象にする。
+        // 書き出す annotations.json は instruction を非空必須とし（annotation.schema.json のルート）、
+        // 保護領域でも Markdown の "Do not change" 行が空になり、何を保つかが伝わらないため。
+        for annotation in confirmedAnnotations {
             if annotation.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let message = annotation.doNotChange
+                    ? "\(label(annotation.id)): protected area has no description — say what must stay unchanged."
+                    : "\(label(annotation.id)): change has no instruction text — the agent won't know what to do."
                 diagnostics.append(Diagnostic(
                     severity: .warning,
                     code: "empty-instruction",
-                    message: "\(label(annotation.id)): change has no instruction text — the agent won't know what to do.",
+                    message: message,
                     annotationID: annotation.id
                 ))
             }
