@@ -45,6 +45,13 @@ struct MarkdownRenderer {
             .joined(separator: "\n")
     }
 
+    /// 箇条書き記号の直後に置く自由文を 1 行へ畳み、行頭のブロック構文をエスケープする。
+    /// `- # Hero` は項目内の見出しに、`- ---` は罫線になって本文が消え、行頭のフェンスは
+    /// 項目末までをコードにする。ラベル（`- A1: …` 等）が先に来る行は対象外。
+    static func listItemText(_ text: String) -> String {
+        escapingBlockSyntax(text.components(separatedBy: .newlines).joined(separator: " "))
+    }
+
     private static func escapingBlockSyntax(_ line: String) -> String {
         let indent = line.prefix { $0 == " " }
         // 4 桁以上のインデントはコードブロックになり、見出しとしては解釈されない。
@@ -394,7 +401,7 @@ struct MarkdownRenderer {
             if !d.tokenIntents.isEmpty {
                 lines.append("Token intents:")
                 for t in d.tokenIntents {
-                    var line = "- \(oneLine(t.token)): \(oneLine(t.direction))"
+                    var line = "- \(Self.listItemText(t.token)): \(oneLine(t.direction))"
                     if let target = t.target { line += " -> \(oneLine(target))" }
                     if let scale = t.scale { line += " (\(oneLine(scale)))" }
                     lines.append(line)
@@ -409,11 +416,11 @@ struct MarkdownRenderer {
 
             if !d.doNot.isEmpty {
                 lines.append("Do not:")
-                for item in d.doNot { lines.append("- \(oneLine(item))") }
+                for item in d.doNot { lines.append("- \(Self.listItemText(item))") }
             }
             if !d.acceptanceCriteria.isEmpty {
                 lines.append("Acceptance:")
-                for item in d.acceptanceCriteria { lines.append("- \(oneLine(item))") }
+                for item in d.acceptanceCriteria { lines.append("- \(Self.listItemText(item))") }
             }
             lines.append("Priority: \(d.priority.rawValue.capitalized)")
         }

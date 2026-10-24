@@ -208,4 +208,33 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.hasPrefix("- Keep logo") && $0.hasSuffix("change font") }, markdown)
         XCTAssertTrue(lines.contains { $0.hasPrefix("- Contrast ok") && $0.hasSuffix("done") }, markdown)
     }
+
+    /// 箇条書き記号の直後に来る自由文は、行頭のブロック構文で項目を見出し・罫線・コードに変えない。
+    /// `- ---` は罫線として描画され、項目の文言そのものが消える。
+    func testListItemTextCannotOpenBlocks() throws {
+        var project = ProjectDocument.empty()
+        project.directives = [ProjectDirective(
+            id: "D1", type: .modernize,
+            doNot: ["---", "# Hero"],
+            acceptanceCriteria: ["```", "<!-- hidden"]
+        )]
+        project.annotations = [Annotation(
+            id: "A1", type: .copy, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 10, height: 10),
+            beforeRect: nil, afterRect: nil, callout: nil,
+            instruction: "## Rename the button",
+            before: nil, after: nil, priority: .medium,
+            classification: nil, doNotChange: false, tags: [], status: .confirmed
+        )]
+
+        let markdownLines = try MarkdownRenderer().render(project: project).components(separatedBy: .newlines)
+        for escaped in ["- \\---", "- \\# Hero", "- \\```", "- \\<!-- hidden"] {
+            XCTAssertTrue(markdownLines.contains(escaped), escaped)
+        }
+        XCTAssertFalse(markdownLines.contains("- ---"))
+
+        let humanLines = try HumanSummaryRenderer().render(project: project).components(separatedBy: .newlines)
+        XCTAssertTrue(humanLines.contains("- \\## Rename the button"))
+        XCTAssertFalse(humanLines.contains("- ## Rename the button"))
+    }
 }

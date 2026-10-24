@@ -182,7 +182,7 @@ struct HumanSummaryRenderer {
 
         // 本文（自由文。空なら type ベースのプレースホルダ）。
         if !trimmedBody.isEmpty {
-            lines.append("- \(oneLine(trimmedBody))")
+            lines.append("- \(MarkdownRenderer.listItemText(trimmedBody))")
         } else {
             lines.append("- _(指示文が未入力)_")
         }
@@ -366,7 +366,7 @@ struct HumanSummaryRenderer {
             let body = n.instruction
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if body.isEmpty { continue }
-            lines.append("- \(oneLine(body))")
+            lines.append("- \(MarkdownRenderer.listItemText(body))")
         }
 
         if hasConformance {
