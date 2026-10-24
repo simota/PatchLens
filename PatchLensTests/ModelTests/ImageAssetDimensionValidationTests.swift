@@ -12,6 +12,23 @@ final class ImageAssetDimensionValidationTests: XCTestCase {
         }
     }
 
+    /// schema（`minimum: 1`）が拒否する scale を読み込まない。読み込むと manifest.json に
+    /// `image.scale: 0` が出て、論理座標へ割り戻すエージェントがゼロ除算する。
+    func testDecodeRejectsScaleBelowOne() throws {
+        for scale in [0.0, -2.0, 0.5] {
+            var asset = makeAsset(width: 1440, height: 900)
+            asset.scale = scale
+            let data = try JSONEncoder().encode(asset)
+            XCTAssertThrowsError(try JSONDecoder().decode(ImageAsset.self, from: data), "scale=\(scale)")
+        }
+        for scale in [1.0, 2.0, 3.0] {
+            var asset = makeAsset(width: 1440, height: 900)
+            asset.scale = scale
+            let decoded = try JSONDecoder().decode(ImageAsset.self, from: JSONEncoder().encode(asset))
+            XCTAssertEqual(decoded.scale, scale)
+        }
+    }
+
     func testProjectDecodeRejectsInvalidSourceAndVerifyDimensions() throws {
         let asset = makeAsset(width: Int.max, height: 16)
         for isVerifyImage in [false, true] {

@@ -54,5 +54,13 @@ extension ImageAsset {
                 debugDescription: "Image dimensions must be positive pixel counts representable after image-coordinate conversion."
             ))
         }
+        // schema は scale >= 1（取り込みは 1x/2x/3x）。0 や負値は manifest.json の image.scale へ
+        // そのまま出て、論理座標へ割り戻すエージェントにゼロ除算や反転を起こさせる。
+        guard scale.isFinite, scale >= 1 else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Image scale must be a finite number of at least 1."
+            ))
+        }
     }
 }
