@@ -71,6 +71,24 @@ final class MarkdownRendererVariantsTests: XCTestCase {
                       "per-variant instruction for App must be emitted; got:\n\(md)")
     }
 
+    /// variant ラベルはユーザー入力で箇条書きの先頭に来るため、行頭のブロック構文をエスケープする。
+    /// `- # Web: …` は項目内の見出しに、`- <!-- …` は以降を HTML コメントにしてしまう。
+    func testVariants_PerVariantBulletLabel_EscapesBlockSyntax() throws {
+        let ann = makeVariantAnnotation(
+            id: "A1",
+            variantInstructions: [
+                VariantInstruction(variantKey: "web", instruction: "Full-width."),
+                VariantInstruction(variantKey: "app", instruction: "Full-bleed.")
+            ]
+        )
+        var project = makeVariantsProject(annotations: [ann])
+        project.images[0].variant?.label = "# Web"
+        project.images[1].variant?.label = "<!-- App"
+        let md = try MarkdownRenderer().render(project: project)
+        XCTAssertTrue(md.contains("- \\# Web: Full-width."), "got:\n\(md)")
+        XCTAssertTrue(md.contains("- \\<!-- App: Full-bleed."), "got:\n\(md)")
+    }
+
     /// variantInstructions が nil の場合は版別箇条書きが出力されないこと。
     func testVariants_NoBulletPoints_WhenNoVariantInstructions() throws {
         let project = makeVariantsProject(annotations: [makeVariantAnnotation(id: "A1")])

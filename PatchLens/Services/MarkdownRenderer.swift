@@ -183,7 +183,8 @@ struct MarkdownRenderer {
                 if let vis = annotation.variantInstructions, !vis.isEmpty {
                     for vi in vis {
                         let label = variantLabelMap[vi.variantKey] ?? vi.variantKey
-                        lines.append("- \(label): \(oneLine(vi.instruction))")
+                        // label はユーザー入力で行頭に来るため、見出し・HTML ブロック等の構文をエスケープする。
+                        lines.append("- \(Self.listItemText(label)): \(oneLine(vi.instruction))")
                     }
                 }
                 // move: variants でも JSONRenderer と同様に移動先(To)と変位(Delta)を明示する。

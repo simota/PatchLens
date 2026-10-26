@@ -281,7 +281,7 @@ struct HumanSummaryRenderer {
         if let vrs = annotation.variantRects, !vrs.isEmpty {
             for vr in vrs {
                 let variantLabel = variantLabels[vr.variantKey] ?? vr.variantKey
-                result.append("- \(variantLabel)：\(rectJa(vr.rect))")
+                result.append("- \(MarkdownRenderer.listItemText(variantLabel))：\(rectJa(vr.rect))")
             }
         }
         return result
