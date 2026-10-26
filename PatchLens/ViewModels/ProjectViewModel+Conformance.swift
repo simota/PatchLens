@@ -83,8 +83,12 @@ extension ProjectViewModel {
     }
 
     /// ユーザーによる verdict 手動上書き（source=.human）。既存があれば置換、無ければ追加する。
+    /// 採点対象外の注釈（非アクションの note）には verdict を作らない。満足判定は次ラウンドで
+    /// doNotChange 昇格に使われるため、note が制約へ変わってしまう。
     func overrideVerdict(annotationID: String, to verdict: Verdict) {
-        guard featureFlags.conformancePass else { return }
+        guard featureFlags.conformancePass,
+              project.annotations.first(where: { $0.id == annotationID }).map(ConformanceEngine.isGradable) ?? true
+        else { return }
         if let index = project.verdicts.firstIndex(where: { $0.annotationID == annotationID }) {
             project.verdicts[index].verdict = verdict
             project.verdicts[index].source = .human
@@ -212,7 +216,9 @@ extension ProjectViewModel {
         // 2. satisfied の注釈を doNotChange 制約へ昇格(回帰防止)。
         let satisfiedIDs = Set(project.verdicts.filter { $0.verdict == .satisfied }.map(\.annotationID))
         for index in project.annotations.indices where satisfiedIDs.contains(project.annotations[index].id) {
-            guard !project.annotations[index].doNotChange else { continue }
+            // 旧版が保存した note の verdict でも、非アクションの note は制約に変えない。
+            guard !project.annotations[index].doNotChange,
+                  ConformanceEngine.isGradable(project.annotations[index]) else { continue }
             project.annotations[index].doNotChange = true
             if project.annotations[index].constraintReason == nil {
                 project.annotations[index].constraintReason = .other

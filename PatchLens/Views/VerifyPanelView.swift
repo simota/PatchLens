@@ -105,7 +105,7 @@ struct VerifyPanelView: View {
 
     private var canRunPass: Bool {
         !isRunning && !isImporting && viewModel.project.verifyImageRef != nil
-            && viewModel.project.annotations.contains { $0.status == .confirmed }
+            && viewModel.project.annotations.contains { $0.status == .confirmed && ConformanceEngine.isGradable($0) }
     }
 
     /// ファイル名を折り詰めても、ヘルプと読み上げでは全体を確認できる。
@@ -224,7 +224,8 @@ struct VerifyPanelView: View {
     // MARK: - Verdict list
 
     private var verdictList: some View {
-        let gradable = viewModel.project.annotations.filter { $0.status == .confirmed }
+        // 非アクションの note は採点しないため、結果一覧と手動上書きの対象にも含めない。
+        let gradable = viewModel.project.annotations.filter { $0.status == .confirmed && ConformanceEngine.isGradable($0) }
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Annotation Results")

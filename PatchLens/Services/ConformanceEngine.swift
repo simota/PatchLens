@@ -41,6 +41,10 @@ struct ConformanceEngine {
 
     /// 全注釈を採点する。`change` 注釈と `doNotChange` 注釈の両方を対象にする。
     /// rect を持たない注釈はスキップする（採点できない）。
+    /// `type=note`（`doNotChange=false`）は非アクションの文脈共有で、エージェントの実装対象では
+    /// ない（docs/spec/07）。single で change として採点すると、正しく手を付けなかった領域が
+    /// violated になり、隣接変更で領域が変われば satisfied → 次ラウンドで doNotChange へ昇格して
+    /// しまうため、採点対象から外す。
     /// `mode` は baseline を解決したプロジェクトのモード。単独利用では注釈のモードに従う。
     func grade(
         annotations: [Annotation],
@@ -51,7 +55,7 @@ struct ConformanceEngine {
     ) async throws -> [ConformanceVerdict] {
         var verdicts: [ConformanceVerdict] = []
         for annotation in annotations {
-            guard let region = region(for: annotation) else { continue }
+            guard Self.isGradable(annotation), let region = region(for: annotation) else { continue }
             let verdict = try await gradeOne(
                 annotation: annotation, region: region,
                 baseline: baseline, verify: verify, alignment: alignment,
@@ -60,6 +64,11 @@ struct ConformanceEngine {
             verdicts.append(verdict)
         }
         return verdicts
+    }
+
+    /// 採点対象の種別か。非アクションの note は期待する見た目を持たないため対象外。
+    static func isGradable(_ annotation: Annotation) -> Bool {
+        annotation.doNotChange || annotation.type != .note
     }
 
     // MARK: - Single-region grading

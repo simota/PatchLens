@@ -223,4 +223,37 @@ final class ConformanceEngineTests: XCTestCase {
         XCTAssertEqual(verdicts[0].verdict, .satisfied,
                        "afterRect must take priority over beforeRect when both are present")
     }
+
+    // MARK: - non-action notes are not graded (docs/spec/07, 15)
+
+    /// 非アクションの note は採点しない。change として採点すると、エージェントが正しく
+    /// 手を付けなかった領域が violated（CLI exit 1）になる。
+    func testNoteAnnotation_IsNotGraded() async throws {
+        let region = (100, 100, 120, 80)
+        let img = makeImage(width: 400, height: 300, base: blue)
+        var note = annotation(id: "A1", rect: region, doNotChange: false)
+        note.type = .note
+        let change = annotation(id: "A2", rect: region, doNotChange: false)
+
+        let verdicts = try await ConformanceEngine().grade(
+            annotations: [note, change], baseline: img, verify: img, alignment: highConfidence
+        )
+
+        XCTAssertEqual(verdicts.map(\.annotationID), ["A2"],
+                       "a non-action note must not receive a verdict; other annotations are still graded")
+    }
+
+    /// doNotChange を持つ note は保護領域として従来どおり採点する。
+    func testNoteWithDoNotChange_IsStillGraded() async throws {
+        let region = (100, 100, 120, 80)
+        let img = makeImage(width: 400, height: 300, base: blue)
+        var note = annotation(id: "A1", rect: region, doNotChange: true)
+        note.type = .note
+
+        let verdicts = try await ConformanceEngine().grade(
+            annotations: [note], baseline: img, verify: img, alignment: highConfidence
+        )
+
+        XCTAssertEqual(verdicts.map(\.verdict), [.satisfied])
+    }
 }

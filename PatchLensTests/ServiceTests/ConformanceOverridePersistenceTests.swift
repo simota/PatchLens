@@ -147,6 +147,25 @@ final class ConformanceOverridePersistenceTests: XCTestCase {
         XCTAssertEqual(reopened.verdict(for: "A2")?.source, .human)
     }
 
+    // MARK: - overrideVerdict ignores non-action notes
+
+    /// note に手動 satisfied を付けると、次ラウンドで doNotChange 制約へ昇格してしまう。
+    @MainActor
+    func testOverrideVerdict_OnNote_IsNoOp() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.annotations = [Annotation(
+            id: "A1", type: .note, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 20, height: 20),
+            beforeRect: nil, afterRect: nil, callout: nil, instruction: "Context only.",
+            before: nil, after: nil, priority: .low, classification: nil,
+            doNotChange: false, tags: [], status: .confirmed
+        )]
+
+        vm.overrideVerdict(annotationID: "A1", to: .satisfied)
+
+        XCTAssertTrue(vm.project.verdicts.isEmpty, "a non-action note must not receive a verdict")
+    }
+
     // MARK: - runConformancePass error path: no verify image
 
     @MainActor
