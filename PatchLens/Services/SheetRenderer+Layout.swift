@@ -121,7 +121,7 @@ extension SheetRenderer {
             s: s
         )
         let bodyHeight = max(screenshotHeight, instructionsHeight) + margin * 2
-        let directiveHeight = project.directives.first.map { directiveBandHeight($0, width: width, s: s) } ?? 0
+        let directiveHeight = project.directives.first.map { directiveBandHeight($0, project: project, width: width, s: s) } ?? 0
         let contentTop = headerHeight + directiveHeight
         let zoomInsets = zoomInsetsToRender(project: project, screenshot: screenshot, config: config)
         let zoomHeight = zoomSectionHeight(insets: zoomInsets, contentWidth: bodyWidth, baCapable: baCapable, s: s)

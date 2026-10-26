@@ -359,4 +359,22 @@ final class SheetRendererTests: XCTestCase {
             MarkdownRenderer.sortedChangeAnnotations(changes).map(\.id)
         )
     }
+
+    // MARK: - Design Direction band: excludes use display labels
+
+    /// 先頭注釈を削除した後の状態（内部 ID A2, A3 → 表示ラベル A1, A2）で、バンドの Excludes が
+    /// instructions.md / annotations.json と同じ表示ラベルになる。内部 ID のまま描くと "A3" となり、
+    /// 別の注釈の表示ラベルと一致してしまう。
+    func testDirectiveBandExcludesUseDisplayLabels() {
+        var project = sampleProject(imagePath: "/dev/null/unused.png")
+        project.annotations[0].id = "A2"
+        project.annotations[1].id = "A3"
+        let directive = ProjectDirective(id: "D1", type: .modernize, excludes: ["A3", "A9"])
+        project.directives = [directive]
+
+        let lines = SheetRenderer().directiveBandLines(directive, project: project)
+
+        XCTAssertTrue(lines.body.contains("Excludes: A2, A9 (removed)"),
+                      "excludes must be rendered as display labels; got \(lines.body)")
+    }
 }

@@ -112,7 +112,7 @@ struct SheetRenderer {
 
         // Design Direction バンド（ヘッダ直下、全幅）。
         if let directive {
-            drawDirectiveBand(context, directive: directive,
+            drawDirectiveBand(context, directive: directive, project: project,
                               rect: CGRect(x: 0, y: headerHeight, width: width, height: directiveHeight), s: s)
         }
 

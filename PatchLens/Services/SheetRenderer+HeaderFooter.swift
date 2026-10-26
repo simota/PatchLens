@@ -45,7 +45,9 @@ extension SheetRenderer {
     // MARK: - Design Direction band (docs/spec/14)
 
     /// バンドに描く各行テキストを組み立てる。draw と height で同じソースを使い、レイアウトを一致させる。
-    private func directiveBandLines(_ d: ProjectDirective) -> (header: String, body: [String], caution: String?) {
+    /// excludes は内部 ID のまま描くと、注釈削除後に別注釈の表示ラベルと一致してしまうため、
+    /// instructions.md / annotations.json と同じ表示ラベルへ変換する。
+    func directiveBandLines(_ d: ProjectDirective, project: ProjectDocument) -> (header: String, body: [String], caution: String?) {
         let preset = d.referenceStyle?.named
         let header: String
         if let preset {
@@ -66,13 +68,13 @@ extension SheetRenderer {
             }.joined(separator: "  ·  "))
         }
         if !d.excludes.isEmpty {
-            body.append("Excludes: " + d.excludes.joined(separator: ", "))
+            body.append("Excludes: " + d.excludes.map { project.annotationDisplayLabel(for: $0) }.joined(separator: ", "))
         }
         return (header, body, preset?.accessibilityCaution)
     }
 
-    func directiveBandHeight(_ d: ProjectDirective, width: CGFloat, s: CGFloat) -> CGFloat {
-        let parts = directiveBandLines(d)
+    func directiveBandHeight(_ d: ProjectDirective, project: ProjectDocument, width: CGFloat, s: CGFloat) -> CGFloat {
+        let parts = directiveBandLines(d, project: project)
         let padV: CGFloat = 14 * s
         let titleH: CGFloat = 24 * s
         let bodyFont = NSFont.systemFont(ofSize: 13.5 * s)
@@ -87,11 +89,11 @@ extension SheetRenderer {
     }
 
     /// ヘッダ直下の Design Direction バンド。淡い indigo 地 + 左アクセントバー。
-    func drawDirectiveBand(_ context: CGContext, directive d: ProjectDirective, rect: CGRect, s: CGFloat) {
+    func drawDirectiveBand(_ context: CGContext, directive d: ProjectDirective, project: ProjectDocument, rect: CGRect, s: CGFloat) {
         fill(context, rect: rect, hex: 0xEEF2FF)
         fill(context, rect: CGRect(x: rect.minX, y: rect.minY, width: 6 * s, height: rect.height), hex: 0x6366F1)
 
-        let parts = directiveBandLines(d)
+        let parts = directiveBandLines(d, project: project)
         let x = rect.minX + 32 * s
         let textWidth = rect.width - 64 * s
         var y = rect.minY + 14 * s
