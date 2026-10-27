@@ -117,25 +117,6 @@ final class HumanSummaryRendererTests: XCTestCase {
 
     // MARK: - Type breakdown is sorted and localized
 
-    /// note は「補足」にだけ出し、変更件数・変更詳細には数えない（instructions.md と一致）。
-    func testNoteAppearsOnlyInSupplementarySection() throws {
-        var project = ProjectDocument.empty()
-        project.annotations = [
-            makeAnnotation(id: "A1", instruction: "余白を広げる"),
-            makeAnnotation(id: "A2", type: .note, instruction: "サインアップと共有の画面")
-        ]
-
-        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
-
-        XCTAssertTrue(md.contains("- 変更: 1 件"), md)
-        let occurrences = md.components(separatedBy: "サインアップと共有の画面").count - 1
-        XCTAssertEqual(occurrences, 1, "the note must not be repeated under 変更詳細; got:\n\(md)")
-        let supplement = (md as NSString).range(of: "## 補足").location
-        let noteLine = (md as NSString).range(of: "サインアップと共有の画面").location
-        XCTAssertNotEqual(supplement, NSNotFound, md)
-        XCTAssertGreaterThan(noteLine, supplement)
-    }
-
     func testTypeBreakdownIsLocalized() throws {
         var project = ProjectDocument.empty()
         project.title = "複合"

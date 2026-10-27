@@ -309,28 +309,6 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertLessThan(summaryPos, changesPos, "## Summary must appear before ## Changes")
     }
 
-    /// 非アクションの note（docs/spec/07）は修正指示として ## Changes に並べず、件数にも数えない。
-    /// 文脈として ## Notes に区画化する。
-    func testContextNoteIsSectionedOutOfChanges() throws {
-        var project = ProjectDocument.empty()
-        var note = makeAnnotation(id: "A2", priority: .low)
-        note.type = .note
-        note.instruction = "This screen is shared with the signup flow."
-        project.annotations = [makeAnnotation(id: "A1"), note]
-
-        let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
-
-        XCTAssertFalse(md.contains("### A2"), "a note must not be rendered as a change; got:\n\(md)")
-        XCTAssertTrue(md.contains("Changes: 1 (spacing: 1)"), md)
-        XCTAssertTrue(md.contains("Notes (context only): 1"), md)
-        XCTAssertTrue(md.contains("In plain terms: 1 change requested"), md)
-        let changes = (md as NSString).range(of: "## Changes").location
-        let notes = (md as NSString).range(of: "## Notes (context only)").location
-        XCTAssertNotEqual(notes, NSNotFound, md)
-        XCTAssertGreaterThan(notes, changes)
-        XCTAssertTrue(md.contains("- A2: This screen is shared with the signup flow."), md)
-    }
-
     /// type 別件数・priority 別件数・constraint 件数・"In plain terms:" 行がすべて含まれる。
     func testSummarySection_ContainsTypePriorityConstraintAndPlainTerms() throws {
         var project = ProjectDocument.empty()

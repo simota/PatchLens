@@ -59,12 +59,11 @@ struct SheetRenderer {
 
     /// Change Instructions カラムの表示順を instructions.md（MarkdownRenderer）と同じ
     /// 決定的順序に揃える（M-2）: changes を priority 降順（high→medium→low、同 priority は
-    /// 配列＝表示ラベル順）で並べ、doNotChange constraints、文脈だけの note の順に分離する
-    /// （## Changes → ## Do not change → ## Notes）。画像とテキストの読み順を ID だけでなく順序でも同期させる。
+    /// 配列＝表示ラベル順）で並べ、doNotChange constraints を末尾へ分離する。
+    /// 画像とテキストの読み順を ID だけでなく順序でも同期させる。
     static func orderedInstructionAnnotations(_ confirmed: [Annotation]) -> [Annotation] {
-        MarkdownRenderer.sortedChangeAnnotations(confirmed.filter(MarkdownRenderer.isChangeRequest))
+        MarkdownRenderer.sortedChangeAnnotations(confirmed.filter { !$0.doNotChange })
             + confirmed.filter { $0.doNotChange }
-            + confirmed.filter(MarkdownRenderer.isContextNote)
     }
 
     /// シート全体を描画して CGImage を返す。
