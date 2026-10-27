@@ -6,6 +6,17 @@ struct MarkdownRenderer {
 
     // MARK: - Priority sort (M-2): high → medium → low, stable tiebreak on id
 
+    /// `## Changes` に修正指示として並べる注釈か。非アクションの note（`doNotChange=false`）は
+    /// 文脈共有でエージェントの実装対象ではないため変更から外し、`## Notes` に区画化する（docs/spec/07）。
+    static func isChangeRequest(_ annotation: Annotation) -> Bool {
+        !annotation.doNotChange && annotation.type != .note
+    }
+
+    /// 変更でも保護領域でもない、文脈共有だけの note か。
+    static func isContextNote(_ annotation: Annotation) -> Bool {
+        !annotation.doNotChange && annotation.type == .note
+    }
+
     /// change アノテーションを priority 降順で安定ソートする。同 priority 内は入力（= `annotations`
     /// 配列＝表示ラベル）順を保持する。これにより同 priority の変更は表示ラベル順（A1, A2, A3 …）で並ぶ。
     /// 内部 ID 順ではなく配列順でタイブレークする点に注意（表示ラベルは配列順から導出されるため）。
@@ -157,7 +168,7 @@ struct MarkdownRenderer {
         lines.append("## Changes")
 
         // M-2: deterministic priority order
-        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && Self.isChangeRequest($0) }
         let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
 
         for annotation in sorted {
@@ -241,6 +252,17 @@ struct MarkdownRenderer {
             }
         }
 
+        // 非アクションの note は修正指示と混ぜず、文脈として区画化する（docs/spec/07）。
+        let notes = project.annotations.filter { $0.status == .confirmed && Self.isContextNote($0) }
+        if !notes.isEmpty {
+            lines.append("")
+            lines.append("## Notes (context only)")
+            lines.append("Background for the changes above. Do not implement these as changes.")
+            for n in notes {
+                lines.append("- \(labels[n.id] ?? n.id): \(oneLine(n.instruction))")
+            }
+        }
+
         // ignored は変更指示・PNGには含めないが、理由付き ledger を残して silent omission を防ぐ。
         let excluded = project.annotations.filter { $0.status == .ignored }
         if !excluded.isEmpty {
@@ -310,11 +332,13 @@ struct MarkdownRenderer {
     // MARK: - Summary (機械可読集計 + 人間向け要約)
 
     /// confirmed 注釈の type 別件数・priority 別件数・constraint 件数を出力する。
-    /// change = !doNotChange、constraint = doNotChange==true で数える（## Changes / ## Do not change と一致）。
+    /// change = isChangeRequest、constraint = doNotChange==true、note = isContextNote で数える
+    /// （## Changes / ## Do not change / ## Notes と一致）。
     private func appendSummary(project: ProjectDocument, to lines: inout [String]) {
         let confirmed = project.annotations.filter { $0.status == .confirmed }
-        let changes     = confirmed.filter { !$0.doNotChange }
+        let changes     = confirmed.filter { Self.isChangeRequest($0) }
         let constraints = confirmed.filter {  $0.doNotChange }
+        let notes       = confirmed.filter { Self.isContextNote($0) }
 
         lines.append("## Summary")
 
@@ -346,6 +370,9 @@ struct MarkdownRenderer {
         // constraint 件数
         if constraints.count > 0 {
             lines.append("Constraints (do not change): \(constraints.count)")
+        }
+        if !notes.isEmpty {
+            lines.append("Notes (context only): \(notes.count)")
         }
 
         // 人間向け平易要約

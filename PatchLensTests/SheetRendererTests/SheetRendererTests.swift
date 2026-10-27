@@ -360,6 +360,27 @@ final class SheetRendererTests: XCTestCase {
         )
     }
 
+    /// 文脈だけの note は instructions.md の ## Notes と同じく、constraints の後ろへ並べる。
+    func testOrderedInstructionAnnotations_PutsContextNotesAfterConstraints() {
+        func annotation(_ id: String, type: AnnotationType, doNotChange: Bool = false) -> Annotation {
+            Annotation(
+                id: id, type: type, mode: .single,
+                targetRect: RectValue(x: 0, y: 0, width: 10, height: 10),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "Instruction \(id).",
+                before: nil, after: nil, priority: .high,
+                classification: nil, doNotChange: doNotChange, tags: [], status: .confirmed
+            )
+        }
+        let confirmed = [
+            annotation("A1", type: .note),
+            annotation("A2", type: .constraint, doNotChange: true),
+            annotation("A3", type: .spacing)
+        ]
+
+        XCTAssertEqual(SheetRenderer.orderedInstructionAnnotations(confirmed).map(\.id), ["A3", "A2", "A1"])
+    }
+
     // MARK: - Design Direction band: excludes use display labels
 
     /// 先頭注釈を削除した後の状態（内部 ID A2, A3 → 表示ラベル A1, A2）で、バンドの Excludes が

@@ -96,7 +96,8 @@ struct HumanSummaryRenderer {
 
     private func appendSummary(project: ProjectDocument, to lines: inout [String]) {
         let confirmed = project.annotations.filter { $0.status == .confirmed }
-        let changes = confirmed.filter { !$0.doNotChange }
+        // note は「補足」に出すため変更件数に含めない（instructions.md の Summary と一致）。
+        let changes = confirmed.filter { MarkdownRenderer.isChangeRequest($0) }
         let constraints = confirmed.filter { $0.doNotChange }
 
         lines.append("## サマリー")
@@ -148,7 +149,8 @@ struct HumanSummaryRenderer {
         lines.append("## 変更詳細")
         lines.append("")
 
-        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        // note は「補足」に出す。ここにも並べると修正指示として二重に読まれる。
+        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && MarkdownRenderer.isChangeRequest($0) }
         let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
 
         guard !sorted.isEmpty else {

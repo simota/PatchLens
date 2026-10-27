@@ -220,7 +220,8 @@ extension SheetRenderer {
         h += 24 * s               // legend title
         h += 18 * s * 5           // 5 行の凡例（優先度 高/中/低 + 変更しない + 移動）
         // 変更一覧（P2）: タイトル + 各変更 2 行（見出し + 本文折返し最大1行想定）。
-        let changes = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        // 変更一覧は human_summary.md の「変更詳細」と同じく note を含めない（本文の吹き出しには残す）。
+        let changes = project.annotations.filter { $0.status == .confirmed && MarkdownRenderer.isChangeRequest($0) }
         if !changes.isEmpty {
             h += 16 * s           // gap
             h += 24 * s           // 変更一覧 title
@@ -848,7 +849,7 @@ extension SheetRenderer {
         y += 22 * s
 
         let confirmed = project.annotations.filter { $0.status == .confirmed }
-        let changes = confirmed.filter { !$0.doNotChange }
+        let changes = confirmed.filter { MarkdownRenderer.isChangeRequest($0) }
         let constraints = confirmed.filter { $0.doNotChange }
         let high = changes.filter { $0.priority == .high }.count
         let medium = changes.filter { $0.priority == .medium }.count
