@@ -208,4 +208,65 @@ final class MultiSelectionTests: XCTestCase {
 
         XCTAssertEqual(vm.project.annotations.first { $0.id == dragged.id }?.targetRect, original)
     }
+
+    // MARK: - variants panels share the grab-move rules
+
+    private func variantRect(_ vm: ProjectViewModel, _ id: Annotation.ID, _ key: String) -> RectValue? {
+        vm.project.annotations.first { $0.id == id }?.variantRects?.first { $0.variantKey == key }?.rect
+    }
+
+    /// variants パネルでもクリック中の揺れ（タップ判定内）では矩形を動かさない。
+    /// 旧実装はイベント差分をそのまま加算し、選択しただけで位置が変わった。
+    func testVariantClickWithJitterDoesNotMoveRect() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .variants))
+        let mapper = CoordinateMapper()
+        let tapped = try XCTUnwrap(vm.addVariantRectAnnotation(
+            viewRect: CGRect(x: 100, y: 20, width: 50, height: 50), variantKey: "v1", mapper: mapper))
+        let original = try XCTUnwrap(variantRect(vm, tapped.id, "v1"))
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(tapped.id, multiSelect: false)
+
+        for jitter in [CGSize(width: 1, height: 1), CGSize(width: 2, height: 0), CGSize(width: 1.5, height: 1.5)] {
+            canvas.moveGrabbedAnnotation(
+                tapped.id, from: original, viewTranslation: jitter,
+                mapper: mapper, rectRole: .variant(key: "v1"), enableSnap: false
+            )
+        }
+        canvas.finishAnnotationGrab(isTap: true)
+
+        XCTAssertEqual(variantRect(vm, tapped.id, "v1"), original)
+    }
+
+    /// variants パネルの掴み移動は累積移動量から位置を決め、選択中の注釈のこのパネルの矩形を
+    /// まとめて動かす。他パネルの矩形とスナップ吸着には影響しない。
+    func testVariantDragMovesSelectedRectsOnThatPanelWithoutSnapping() throws {
+        let vm = ProjectViewModel(project: .empty(mode: .variants))
+        let mapper = CoordinateMapper()
+        let first = try XCTUnwrap(vm.addVariantRectAnnotation(
+            viewRect: CGRect(x: 102, y: 20, width: 50, height: 50), variantKey: "v1", mapper: mapper))
+        vm.addOrUpdateVariantRect(
+            annotationID: first.id, variantKey: "v2",
+            viewRect: CGRect(x: 300, y: 300, width: 40, height: 40), mapper: mapper)
+        let second = try XCTUnwrap(vm.addVariantRectAnnotation(
+            viewRect: CGRect(x: 100, y: 200, width: 50, height: 50), variantKey: "v1", mapper: mapper))
+        vm.selectAnnotation(first.id, multiSelect: true)
+        let original = try XCTUnwrap(variantRect(vm, second.id, "v1"))
+        let firstOriginal = try XCTUnwrap(variantRect(vm, first.id, "v1"))
+        let canvas = AnnotatedCanvasView(viewModel: vm)
+        canvas.beginAnnotationGrab(second.id, multiSelect: false)
+
+        for distance in 1...10 {
+            canvas.moveGrabbedAnnotation(
+                second.id, from: original,
+                viewTranslation: CGSize(width: CGFloat(distance), height: 0),
+                mapper: mapper, rectRole: .variant(key: "v1"), enableSnap: false
+            )
+        }
+        canvas.finishAnnotationGrab(isTap: false)
+
+        XCTAssertEqual(variantRect(vm, second.id, "v1")?.x ?? 0, original.x + 10, accuracy: 0.001)
+        XCTAssertEqual(variantRect(vm, first.id, "v1")?.x ?? 0, firstOriginal.x + 10, accuracy: 0.001)
+        XCTAssertEqual(variantRect(vm, first.id, "v2"), RectValue(x: 300, y: 300, width: 40, height: 40))
+        XCTAssertTrue(vm.activeSnapGuides.isEmpty)
+    }
 }

@@ -22,12 +22,14 @@ extension AnnotatedCanvasView {
 
     /// スナップ前の移動先を累積ドラッグから復元し、現在の矩形との差分だけを適用する。
     /// 吸着済み矩形にイベント差分を加えると、閾値未満の小さな移動では吸着から抜けられない。
+    /// `enableSnap`: スナップガイドを描画しないパネル（variants）では吸着させない。
     func moveGrabbedAnnotation(
         _ id: Annotation.ID,
         from original: RectValue,
         viewTranslation: CGSize,
         mapper: CoordinateMapper,
-        rectRole: AnnotationRectRole
+        rectRole: AnnotationRectRole,
+        enableSnap: Bool = true
     ) {
         guard viewModel.selectedAnnotationIDs.contains(id),
               let annotation = viewModel.project.annotations.first(where: { $0.id == id }),
@@ -44,7 +46,7 @@ extension AnnotatedCanvasView {
         )
         guard delta.width != 0 || delta.height != 0 else { return }
         viewModel.moveAnnotation(
-            id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole, enableSnap: !isWithinTap
+            id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole, enableSnap: enableSnap && !isWithinTap
         )
     }
 

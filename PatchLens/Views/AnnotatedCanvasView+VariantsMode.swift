@@ -137,23 +137,27 @@ extension AnnotatedCanvasView {
                         )
                         if let id = dragTargetID {
                             beginAnnotationGrab(id, multiSelect: NSEvent.modifierFlags.contains(.shift))
+                            dragStartAnnotationRect = viewModel.project.annotations
+                                .first(where: { $0.id == id })
+                                .flatMap { viewModel.rect(of: $0, for: .variant(key: variantKey)) }
                         }
                     }
                     lastDragLocation = value.startLocation
                 }
                 dragCurrent = value.location
 
-                // 掴んだ variantRect のドラッグ移動。
-                if let id = dragTargetID, viewModel.selectedAnnotationIDs.contains(id), let last = lastDragLocation {
-                    let delta = CGSize(
-                        width: value.location.x - last.x,
-                        height: value.location.y - last.y
-                    )
-                    viewModel.moveVariantRect(
-                        annotationID: id,
-                        variantKey: variantKey,
-                        viewTranslation: delta,
-                        mapper: mapper
+                // 掴んだ variantRect のドラッグ移動。single / beforeAfter と同じ経路で、掴んだ時点の
+                // 矩形と累積移動量から位置を求める。クリック中の揺れ（タップ判定内）では動かさず、
+                // 複数選択中は選択中の注釈のこのパネルの矩形をまとめて動かす。
+                // variants パネルはスナップガイドを描画しないため、見えない吸着はさせない。
+                if let id = dragTargetID, let original = dragStartAnnotationRect {
+                    moveGrabbedAnnotation(
+                        id,
+                        from: original,
+                        viewTranslation: value.translation,
+                        mapper: mapper,
+                        rectRole: .variant(key: variantKey),
+                        enableSnap: false
                     )
                 }
 
@@ -170,6 +174,7 @@ extension AnnotatedCanvasView {
                 defer {
                     dragStart = nil
                     dragTargetID = nil
+                    dragStartAnnotationRect = nil
                     lastDragLocation = nil
                     dragCurrent = nil
                 }
@@ -178,9 +183,7 @@ extension AnnotatedCanvasView {
 
                 // 掴み操作（移動）は onChanged で完了済み。
                 if dragTargetID != nil {
-                    let isTap = value.translation.width * value.translation.width
-                        + value.translation.height * value.translation.height < 9.0
-                    finishAnnotationGrab(isTap: isTap)
+                    finishAnnotationGrab(isTap: Self.isTapTranslation(value.translation))
                     return
                 }
 
