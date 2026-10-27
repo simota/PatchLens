@@ -126,6 +126,15 @@ enum HeadlessVerifyCLI {
         let (alignment, verdicts) = try await ConformancePassRunner.run(
             project: project, baseline: baseline, verify: verify
         )
-        return VerifyContract.buildResult(alignment: alignment, verdicts: verdicts)
+        // stdout はエクスポート成果物と同じ表示ラベル（A1..An）で注釈を指す（docs/spec/07）。
+        // 内部 ID を素通しすると、削除で繰り上がった後に instructions.md の A2 と verify の A3 が
+        // 同じ注釈を指し、エージェントが別領域の結果として読む。採点対象は生存注釈だけなので必ず引ける。
+        let labels = project.annotationDisplayLabels
+        let labeled = verdicts.map { verdict -> ConformanceVerdict in
+            var copy = verdict
+            copy.annotationID = labels[verdict.annotationID] ?? verdict.annotationID
+            return copy
+        }
+        return VerifyContract.buildResult(alignment: alignment, verdicts: labeled)
     }
 }

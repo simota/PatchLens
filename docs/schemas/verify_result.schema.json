@@ -51,14 +51,14 @@
     },
     "verdicts": {
       "type": "array",
-      "description": "Per-annotation conformance verdicts, ascending by annotationID. Mirrors ProjectDocument.verdicts.",
+      "description": "Per-annotation conformance verdicts, ascending by annotationID. Mirrors ProjectDocument.verdicts, with each internal annotation ID mapped to its export display label.",
       "items": {
         "type": "object",
         "required": ["annotationID", "verdict", "changedPixelRatio", "source"],
         "properties": {
           "annotationID": {
             "type": "string",
-            "description": "Annotation ID (A1/A2 ...) this verdict grades.",
+            "description": "Display label (A1/A2 ...) of the annotation this verdict grades: the same label instructions.md and annotations.json use for it, not the internal ID stored in project.json.",
             "examples": ["A1"]
           },
           "verdict": {

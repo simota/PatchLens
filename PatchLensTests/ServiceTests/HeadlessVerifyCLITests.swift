@@ -375,6 +375,22 @@ final class HeadlessVerifyCLITests: XCTestCase {
         XCTAssertNoThrow(try JSONEncoder().encode(result))
     }
 
+    // MARK: - verdict keys use export display labels (docs/spec/07)
+
+    /// 先頭の注釈を削除した後のプロジェクトでは内部 ID（A2）と表示ラベル（A1）がずれる。
+    /// stdout は instructions.md と同じ表示ラベルで注釈を指さなければならない。
+    func testRun_VerdictIDsUseDisplayLabelsAfterAnEarlierAnnotationWasDeleted() async throws {
+        let (options, _) = try makeFixture(doNotChange: false, screenshotChanged: true)
+        var project = try ProjectStore().load(from: URL(fileURLWithPath: options.projectPath))
+        project.annotations[0].id = "A2"
+        try ProjectStore().save(project, to: URL(fileURLWithPath: options.projectPath))
+
+        let result = try await HeadlessVerifyCLI.run(options: options)
+
+        XCTAssertEqual(result.verdicts.map(\.annotationID), ["A1"])
+        XCTAssertEqual(result.verdicts.first?.verdict, .satisfied)
+    }
+
     /// alignment はゼロシフト・同倍率の実登録結果を素通しする（GUI と同じ AlignmentEstimator）。
     func testRun_AlignmentReflectsRealEstimation() async throws {
         let (options, _) = try makeFixture(doNotChange: false, screenshotChanged: true)
