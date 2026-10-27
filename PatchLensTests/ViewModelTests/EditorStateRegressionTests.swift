@@ -6,6 +6,26 @@ import ImageIO
 /// 画像の取り込みと編集履歴、選択、ストロークの境界条件を検証する。
 @MainActor
 final class EditorStateRegressionTests: XCTestCase {
+    /// single の作業（注釈・マスク）がある状態で 2 枚を開いても beforeAfter へ自動変換しない。
+    /// 変換は Undo 履歴全体へ適用され、targetRect の注釈が before/after パネルで見えなくなる。
+    func testBeforeAfterConversionIsBlockedOnlyWhenSingleProjectHasWork() throws {
+        let vm = ProjectViewModel()
+        XCTAssertNil(vm.beforeAfterConversionBlockMessage, "an empty single project may become before/after")
+
+        _ = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper()))
+        XCTAssertNotNil(vm.beforeAfterConversionBlockMessage)
+
+        vm.project.annotations = []
+        vm.project.redactions = [Redaction(id: "M1", rect: RectValue(x: 0, y: 0, width: 10, height: 10),
+                                           style: .blur, radius: 12)]
+        XCTAssertNotNil(vm.beforeAfterConversionBlockMessage, "redactions are single-panel only")
+
+        let beforeAfter = ProjectViewModel(project: .empty(mode: .beforeAfter))
+        _ = beforeAfter.addRectangleAnnotation(
+            viewRect: CGRect(x: 10, y: 10, width: 40, height: 40), mapper: CoordinateMapper(), rectRole: .before)
+        XCTAssertNil(beforeAfter.beforeAfterConversionBlockMessage, "a before/after project is already in that mode")
+    }
+
     func testReplacingSourceDoesNotUndoWithEarlierAnnotationEdits() async throws {
         let first = try fixturePNG(width: 16)
         let replacement = try fixturePNG(width: 32)

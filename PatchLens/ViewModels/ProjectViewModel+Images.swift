@@ -34,6 +34,16 @@ extension ProjectViewModel {
         }
     }
 
+    /// 複数画像の取り込みで single を beforeAfter へ自動変換できないときの理由。変換できるなら nil。
+    /// single の注釈（targetRect）・マスク・Zoom Inset・source 側の対応は before/after パネルに描かれず、
+    /// 画像取り込みは Undo 履歴全体にも適用されるため、変換すると作業が見えなくなり Undo でも戻せない。
+    var beforeAfterConversionBlockMessage: String? {
+        guard project.mode == .single,
+              !project.annotations.isEmpty || !project.redactions.isEmpty
+                || !project.zoomInsets.isEmpty || !project.correspondences.isEmpty else { return nil }
+        return "This single-image project already has annotations. Open one image to replace the screenshot, or start a new Before/After project to compare two images."
+    }
+
     func importImages(at urls: [URL], as role: ImageAsset.Role) async throws {
         let generation = documentGeneration
         for url in urls {

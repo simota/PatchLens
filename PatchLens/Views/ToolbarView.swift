@@ -424,6 +424,10 @@ struct ToolbarView: View {
                 case .single, .beforeAfter:
                     // single で 2 枚以上選択された場合は before/after として取り込む
                     // （importImages(as: .before/.after) が project.mode を beforeAfter へ自動切替）。
+                    if let message = viewModel.beforeAfterConversionBlockMessage {
+                        imageImportErrorMessage = message
+                        return
+                    }
                     try await importBeforeAfterImages(urls)
                 }
             } catch {

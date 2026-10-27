@@ -80,6 +80,10 @@ struct CanvasEditorView: View {
                 case .single, .beforeAfter:
                     // single に 2 枚以上ドロップされたら before/after として取り込む
                     // （モードを自動的に beforeAfter へ）。
+                    if let message = viewModel.beforeAfterConversionBlockMessage {
+                        imageDropErrorMessage = message
+                        return
+                    }
                     try await importBeforeAfterImages(urls)
                 }
             } catch {
