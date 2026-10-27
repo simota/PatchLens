@@ -15,8 +15,13 @@ extension ProjectViewModel {
         asset.role = role
         applyImageImport { document in
             // baseline または比較モードの変更後に、旧画像の評価を表示・復活させない。
+            // before の画素寸法は beforeRect フォールバックを採点するかの入力なので
+            // （ConformancePassRunner.beforeRectsShareBaselineFrame）、寸法が変わる差し替えも評価を無効にする。
+            let previousBefore = document.images.first(where: { $0.role == .before })
+            let changesBeforeFrame = role == .before
+                && (previousBefore?.width != asset.width || previousBefore?.height != asset.height)
             if (role == .source && document.mode == .single) || role == .after
-                || (role == .before && document.mode != .beforeAfter) {
+                || (role == .before && document.mode != .beforeAfter) || changesBeforeFrame {
                 document.verdicts = []
             }
             document.images.removeAll { $0.role == role }

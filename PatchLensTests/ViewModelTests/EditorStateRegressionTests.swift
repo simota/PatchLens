@@ -26,6 +26,29 @@ final class EditorStateRegressionTests: XCTestCase {
         XCTAssertNil(beforeAfter.beforeAfterConversionBlockMessage, "a before/after project is already in that mode")
     }
 
+    /// before の画素寸法は beforeRect フォールバックを採点するかを決めるので、寸法が変わる差し替えでは
+    /// 旧い判定を残さない（次ラウンドで satisfied が doNotChange へ昇格するのを防ぐ）。同寸なら残す。
+    func testReplacingBeforeWithDifferentSizeClearsVerdicts() async throws {
+        let before = try fixturePNG(width: 16)
+        let sameSize = try fixturePNG(width: 16)
+        let resized = try fixturePNG(width: 32)
+        let after = try fixturePNG(width: 16)
+        defer { removeFixtures(before, sameSize, resized, after) }
+        let vm = ProjectViewModel(project: .empty(mode: .beforeAfter))
+        try await vm.loadImage(at: before, as: .before)
+        try await vm.loadImage(at: after, as: .after)
+        let verdict = ConformanceVerdict(annotationID: "A1", verdict: .satisfied, changedPixelRatio: 0, source: .auto)
+
+        vm.project.verdicts = [verdict]
+        try await vm.loadImage(at: sameSize, as: .before)
+        XCTAssertEqual(vm.project.verdicts, [verdict], "a same-sized before keeps the grading frame")
+
+        try await vm.loadImage(at: resized, as: .before)
+        XCTAssertTrue(vm.project.verdicts.isEmpty)
+        vm.undo()
+        XCTAssertTrue(vm.project.verdicts.isEmpty, "undo must not bring back a verdict graded against the old frame")
+    }
+
     func testReplacingSourceDoesNotUndoWithEarlierAnnotationEdits() async throws {
         let first = try fixturePNG(width: 16)
         let replacement = try fixturePNG(width: 32)
