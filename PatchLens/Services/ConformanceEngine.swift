@@ -437,8 +437,10 @@ struct ConformanceEngine {
     ) -> CGImage? {
         guard outputWidth > 0, outputHeight > 0, cellWidth > 0 else { return nil }
 
-        // DiffEngine の rgbaPixels と整合する RGBA8（premultipliedLast）固定の出力空間。
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        // DiffEngine の rgbaPixels と同じ sRGB の RGBA8（premultipliedLast）出力空間。
+        // DeviceRGB で resample すると verify だけが source → DeviceRGB(8bit) → sRGB と二度変換され、
+        // P3 の高彩度色で baseline クロップ（source → sRGB 一度）と値がずれ、未変更領域に偽差分が出る。
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
         guard let context = CGContext(
             data: nil,

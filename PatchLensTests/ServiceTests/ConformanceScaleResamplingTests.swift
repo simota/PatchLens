@@ -20,6 +20,7 @@ final class ConformanceScaleResamplingTests: XCTestCase {
     /// 各論理ピクセルを `scale`×`scale` ブロックへ複製する（exact nearest-neighbor upscale）。
     /// scale=1 なら baseline 寸法そのもの。scale=2 なら 2× の faithful upscale（Retina 相当）。
     private func makeImage(logicalWidth: Int, logicalHeight: Int, scale: Int,
+                          colorSpaceName: CFString = CGColorSpace.sRGB,
                           paint: (Int, Int) -> (UInt8, UInt8, UInt8)) -> CGImage {
         let width = logicalWidth * scale, height = logicalHeight * scale
         let bpp = 4, bytesPerRow = width * bpp
@@ -33,7 +34,7 @@ final class ConformanceScaleResamplingTests: XCTestCase {
                 buf[i] = c.0; buf[i + 1] = c.1; buf[i + 2] = c.2; buf[i + 3] = 255
             }
         }
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+        let cs = CGColorSpace(name: colorSpaceName)!
         return buf.withUnsafeMutableBytes { ptr -> CGImage in
             CGContext(data: ptr.baseAddress, width: width, height: height, bitsPerComponent: 8,
                       bytesPerRow: bytesPerRow, space: cs,
@@ -157,6 +158,34 @@ final class ConformanceScaleResamplingTests: XCTestCase {
         )
         XCTAssertEqual(verdicts[0].verdict, .satisfied,
                        "uniform-color 2× upscale must be satisfied (ratio=\(verdicts[0].changedPixelRatio)); isolates resample from misalignment")
+    }
+
+    // MARK: - Display P3 content: resample and baseline crop share one colour space
+
+    /// macOS のスクリーンショットは Display P3 タグ付きが標準。sRGB 外の高彩度色を含む同一内容の
+    /// 2× verify でも、resample 経路（verify 側だけ通る）が baseline クロップと別の色空間を経由すると
+    /// 値がずれて未変更の doNotChange が偽差分になる。両経路が DiffEngine と同じ sRGB へ一度だけ
+    /// 変換されることを確認する。
+    func testDoNotChange_DisplayP3Faithful2xUpscale_IsSatisfied() async throws {
+        let region = (40, 40, 120, 100)
+        let p3Red: (UInt8, UInt8, UInt8) = (255, 0, 0)
+        let p3Green: (UInt8, UInt8, UInt8) = (0, 255, 0)
+        let paint: (Int, Int) -> (UInt8, UInt8, UInt8) = { x, y in
+            ((x / 4 + y / 4) % 2 == 0) ? p3Red : p3Green
+        }
+        let baseline = makeImage(logicalWidth: 240, logicalHeight: 200, scale: 1,
+                                 colorSpaceName: CGColorSpace.displayP3, paint: paint)
+        let verify = makeImage(logicalWidth: 240, logicalHeight: 200, scale: 2,
+                               colorSpaceName: CGColorSpace.displayP3, paint: paint)
+        let constraint = annotation(id: "A1", rect: region, doNotChange: true)
+
+        let verdicts = try await ConformanceEngine().grade(
+            annotations: [constraint], baseline: baseline, verify: verify,
+            alignment: aligned(confidence: 0.95, scale: 2.0)
+        )
+        XCTAssertEqual(verdicts[0].verdict, .satisfied,
+                       "identical P3 content at 2x must not differ after resampling (ratio=\(verdicts[0].changedPixelRatio))")
+        XCTAssertLessThan(verdicts[0].changedPixelRatio, 0.02)
     }
 
     // MARK: - S6.1/S6.2 — doNotChange over faithful 2× upscale → .satisfied (historical bug #1 guard)
