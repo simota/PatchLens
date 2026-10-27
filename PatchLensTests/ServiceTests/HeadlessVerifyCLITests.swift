@@ -293,6 +293,46 @@ final class HeadlessVerifyCLITests: XCTestCase {
         XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .violated)
     }
 
+    /// プロジェクトに before 画像を加える。beforeRect は before 画像の座標で描かれる。
+    private func addBeforeImage(width: Int, height: Int, to options: HeadlessVerifyOptions, root: URL) throws {
+        let beforeURL = root.appendingPathComponent("before-source.png")
+        try writePNG(makeScene(width: width, height: height), to: beforeURL)
+        let packageURL = URL(fileURLWithPath: options.projectPath)
+        var project = try ProjectStore().load(from: packageURL)
+        project.images.append(ImageAsset(
+            id: "before", role: .before, path: beforeURL.path,
+            width: width, height: height, scale: 1, alignmentOffset: nil
+        ))
+        try ProjectStore().save(project, to: packageURL)
+    }
+
+    /// before と after の画素寸法が違うと、beforeRect の数値は after 画像の別の要素を指す。
+    /// その位置で after と verify を比べた結果を確定判定にせず、unclear として残す。
+    func testRun_BeforeAfterMode_BeforeRectOnly_WithDifferentlySizedBefore_IsUnclear() async throws {
+        let (options, root) = try makeFixture(
+            mode: .beforeAfter, doNotChange: false, screenshotChanged: true, useBeforeRectOnly: true
+        )
+        try addBeforeImage(width: 640, height: 480, to: options, root: root)
+
+        let result = try await HeadlessVerifyCLI.run(options: options)
+
+        XCTAssertEqual(result.verdicts.map(\.annotationID), ["A1"], "the annotation stays visible as a verdict")
+        XCTAssertEqual(result.verdicts.first?.verdict, .unclear)
+        XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .inconclusive)
+    }
+
+    /// 同寸の before なら beforeRect は after と同じ座標系なので、従来どおり採点する。
+    func testRun_BeforeAfterMode_BeforeRectOnly_WithSameSizedBefore_IsGraded() async throws {
+        let (options, root) = try makeFixture(
+            mode: .beforeAfter, doNotChange: false, screenshotChanged: true, useBeforeRectOnly: true
+        )
+        try addBeforeImage(width: 320, height: 240, to: options, root: root)
+
+        let result = try await HeadlessVerifyCLI.run(options: options)
+
+        XCTAssertEqual(result.verdicts.first?.verdict, .violated)
+    }
+
     // MARK: - round ≥ 2 / roundHistory: headless verify grades from current annotations regardless of round state
 
     /// `round`/`roundHistory` は Conformance-Driven Re-Request（収束ループ, GUI 専用）の状態で、

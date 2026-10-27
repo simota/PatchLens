@@ -74,8 +74,19 @@ enum ConformancePassRunner {
     ) async throws -> [ConformanceVerdict] {
         let graded = project.annotations.filter { $0.status == .confirmed }
         return try await ConformanceEngine().grade(
-            annotations: graded, baseline: baseline, verify: verify, alignment: alignment, mode: project.mode
+            annotations: graded, baseline: baseline, verify: verify, alignment: alignment, mode: project.mode,
+            beforeRectsShareBaselineFrame: beforeRectsShareBaselineFrame(project: project)
         )
+    }
+
+    /// beforeAfter の beforeRect フォールバックを baseline（after）へ当ててよいか（docs/spec/15「採点対象」）。
+    /// before と after の画素寸法が異なると、同じ数値の矩形が after では別の要素を指す。
+    /// 寸法の不一致を確認できたときだけ不可とし、比べる before 画像が無い場合は従来どおり当てる。
+    static func beforeRectsShareBaselineFrame(project: ProjectDocument) -> Bool {
+        guard project.mode == .beforeAfter,
+              let before = project.images.first(where: { $0.role == .before }),
+              let after = project.images.first(where: { $0.role == .after }) else { return true }
+        return before.width == after.width && before.height == after.height
     }
 
     /// `estimateAlignment` + `grade` を直列実行する一括ヘルパー。GUI の `Task.detached` オフロード

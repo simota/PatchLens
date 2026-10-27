@@ -46,16 +46,26 @@ struct ConformanceEngine {
     /// violated になり、隣接変更で領域が変われば satisfied → 次ラウンドで doNotChange へ昇格して
     /// しまうため、採点対象から外す。
     /// `mode` は baseline を解決したプロジェクトのモード。単独利用では注釈のモードに従う。
+    /// `beforeRectsShareBaselineFrame`: `beforeRect`（before 画像の座標）を baseline（beforeAfter の
+    /// after 画像）へそのまま当ててよいか。before と after の画素寸法が異なると同じ数値が別の要素を
+    /// 指すため、beforeRect しか持たない注釈は比較せず `.unclear` として記録する（黙って落とさない）。
     func grade(
         annotations: [Annotation],
         baseline: CGImage,
         verify: CGImage,
         alignment: AlignmentResult,
-        mode: ProjectMode? = nil
+        mode: ProjectMode? = nil,
+        beforeRectsShareBaselineFrame: Bool = true
     ) async throws -> [ConformanceVerdict] {
         var verdicts: [ConformanceVerdict] = []
         for annotation in annotations {
             guard Self.isGradable(annotation), let region = region(for: annotation) else { continue }
+            if !beforeRectsShareBaselineFrame, Self.isBeforeRectOnly(annotation) {
+                verdicts.append(ConformanceVerdict(
+                    annotationID: annotation.id, verdict: .unclear, changedPixelRatio: 0, source: .auto
+                ))
+                continue
+            }
             let verdict = try await gradeOne(
                 annotation: annotation, region: region,
                 baseline: baseline, verify: verify, alignment: alignment,
@@ -69,6 +79,11 @@ struct ConformanceEngine {
     /// 採点対象の種別か。非アクションの note は期待する見た目を持たないため対象外。
     static func isGradable(_ annotation: Annotation) -> Bool {
         annotation.doNotChange || annotation.type != .note
+    }
+
+    /// 採点領域が beforeRect フォールバックに由来するか（`region(for:)` と同じ優先順位）。
+    static func isBeforeRectOnly(_ annotation: Annotation) -> Bool {
+        annotation.afterRect == nil && annotation.targetRect == nil && annotation.beforeRect != nil
     }
 
     // MARK: - Single-region grading
