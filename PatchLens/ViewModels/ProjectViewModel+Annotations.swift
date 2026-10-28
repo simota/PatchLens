@@ -375,20 +375,7 @@ extension ProjectViewModel {
             let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: rectRole)
             switch rectRole {
             case .target:
-                if project.annotations[index].targetRect != nil {
-                    project.annotations[index].targetRect!.x += delta.width
-                    project.annotations[index].targetRect!.y += delta.height
-                }
-                if var callout = project.annotations[index].callout {
-                    callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
-                    callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
-                    callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
-                    project.annotations[index].callout = callout
-                }
-                if let pts = project.annotations[index].pathPoints {
-                    project.annotations[index].pathPoints = pts.map { Self.offset($0, by: delta) }
-                }
-                if updatesMoveSource { recomputeMoveDelta(at: index) }
+                offsetTargetGeometry(at: index, by: delta, updatesMoveSource: updatesMoveSource)
             case .before:
                 if project.annotations[index].beforeRect != nil {
                     project.annotations[index].beforeRect!.x += delta.width
@@ -476,38 +463,61 @@ extension ProjectViewModel {
     }
 
     /// Inspector の数値欄から矩形を画像座標で直接指定する（ドラッグの代替, WCAG 2.1.1）。
-    /// 位置が変わったときはドラッグ移動と同じく callout も追従させる。1px 未満・非有限値は無視する。
+    /// 位置が変わったときはドラッグ移動と同じく callout も追従させる。
+    /// 1px 未満の寸法と、保存形式で表現できない座標（非有限値・Int に収まらない巨大値）は無視する。
+    /// 後者を受け付けると、出力のピクセル整数化でトラップし、保存した project.json も読み込めなくなる。
     func setAnnotationRect(_ newRect: RectValue, for rectRole: AnnotationRectRole, id: Annotation.ID) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }),
               project.annotations[index].shape == .rect,
               let old = rect(of: project.annotations[index], for: rectRole),
-              [newRect.x, newRect.y, newRect.width, newRect.height].allSatisfy(\.isFinite),
+              newRect.isPersistable,
               newRect.width >= 1, newRect.height >= 1 else { return }
         if rectRole == .target, var callout = project.annotations[index].callout {
             let delta = CGSize(width: newRect.x - old.x, height: newRect.y - old.y)
             callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
             callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
             callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
+            guard [callout.labelPosition, callout.arrowStart, callout.arrowEnd].allSatisfy(\.isPersistable) else { return }
             project.annotations[index].callout = callout
         }
         setResizedRect(newRect, at: index, rectRole: rectRole)
     }
 
-    /// 矢印キーで選択中の矩形注釈を画像座標で移動する（キャンバスの onMoveCommand 用）。
+    /// 矢印キーで選択中の注釈を画像座標で移動する（single キャンバスの onMoveCommand 用）。
+    /// ドラッグ移動と同じ規則で、矩形だけでなく arrow / text / freehand（callout・軌跡）も動かす。
     /// - Returns: 移動対象があったか。
     @discardableResult
-    func nudgeSelectedAnnotations(by delta: CGSize, rectRole: AnnotationRectRole = .target) -> Bool {
+    func nudgeSelectedAnnotations(by delta: CGSize) -> Bool {
         let targets = selectedAnnotationIDs.isEmpty ? Set([selectedAnnotationID].compactMap { $0 }) : selectedAnnotationIDs
         var moved = false
         for id in targets {
-            guard let annotation = project.annotations.first(where: { $0.id == id }),
-                  var current = rect(of: annotation, for: rectRole) else { continue }
-            current.x += delta.width
-            current.y += delta.height
-            setAnnotationRect(current, for: rectRole, id: id)
+            guard let index = project.annotations.firstIndex(where: { $0.id == id }),
+                  project.annotations[index].targetRect != nil else { continue }
+            let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: .target)
+            offsetTargetGeometry(at: index, by: delta, updatesMoveSource: updatesMoveSource)
             moved = true
         }
         return moved
+    }
+
+    /// target 座標系の幾何（targetRect・callout・freehand 軌跡）を画像座標で平行移動する。
+    /// ドラッグ移動とキーボード移動で共有し、形状ごとに追従対象がずれないようにする。
+    /// `updatesMoveSource` は変更前の幾何で `moveDestinationApplies` を判定した結果を渡す。
+    private func offsetTargetGeometry(at index: Int, by delta: CGSize, updatesMoveSource: Bool) {
+        if project.annotations[index].targetRect != nil {
+            project.annotations[index].targetRect!.x += delta.width
+            project.annotations[index].targetRect!.y += delta.height
+        }
+        if var callout = project.annotations[index].callout {
+            callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
+            callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
+            callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
+            project.annotations[index].callout = callout
+        }
+        if let pts = project.annotations[index].pathPoints {
+            project.annotations[index].pathPoints = pts.map { Self.offset($0, by: delta) }
+        }
+        if updatesMoveSource { recomputeMoveDelta(at: index) }
     }
 
     private func setResizedRect(_ resized: RectValue, at index: Int, rectRole: AnnotationRectRole) {

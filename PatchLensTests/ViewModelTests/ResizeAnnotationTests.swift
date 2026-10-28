@@ -122,6 +122,75 @@ final class ResizeAnnotationTests: XCTestCase {
         XCTAssertEqual(callout.arrowEnd, PointValue(x: 30, y: 29))
     }
 
+    /// Inspector の数値欄: 有限でも保存形式で表現できない座標（Int を超える値・端点のオーバーフロー）は
+    /// 受け付けない。受け付けると Markdown 出力の px 変換でトラップし、保存した project.json も読み込めない。
+    @MainActor
+    func testSetAnnotationRectRejectsCoordinatesThatCannotBePersisted() throws {
+        let vm = makeViewModel(targetRect: original)
+
+        vm.setAnnotationRect(RectValue(x: 1e19, y: 6, width: 70, height: 80), for: .target, id: "A1")
+        vm.setAnnotationRect(RectValue(x: 9.0e18, y: 6, width: 1e18, height: 80), for: .target, id: "A1")
+        XCTAssertEqual(vm.project.annotations[0].targetRect, original)
+
+        // 矩形は表現できても、追従させた callout が表現範囲を超える場合は矩形も callout も変えない。
+        let callout = Callout(
+            labelPosition: PointValue(x: 9.0e18, y: 10),
+            arrowStart: PointValue(x: 12, y: 12),
+            arrowEnd: PointValue(x: 20, y: 30)
+        )
+        vm.project.annotations[0].callout = callout
+        vm.setAnnotationRect(RectValue(x: 5e17, y: 30, width: 40, height: 50), for: .target, id: "A1")
+        XCTAssertEqual(vm.project.annotations[0].targetRect, original)
+        XCTAssertEqual(vm.project.annotations[0].callout, callout)
+
+        // 受け付けた値は保存形式の検証を通り、Markdown へ出力できる（出力対象は confirmed のみ）。
+        vm.project.annotations[0].callout = nil
+        vm.project.annotations[0].status = .confirmed
+        vm.project.annotations[0].instruction = "Align the card."
+        let accepted = RectValue(x: 4096, y: -12, width: 70, height: 80)
+        vm.setAnnotationRect(accepted, for: .target, id: "A1")
+        let decoded = try JSONDecoder().decode(Annotation.self, from: JSONEncoder().encode(vm.project.annotations[0]))
+        XCTAssertEqual(decoded.targetRect, accepted)
+        XCTAssertNoThrow(try MarkdownRenderer().render(project: vm.project, imageSize: CGSize(width: 100, height: 100)))
+    }
+
+    /// 矢印キー移動はドラッグ移動と同じく、矩形以外の形状（arrow の callout・freehand の軌跡）も動かす。
+    @MainActor
+    func testNudgeMovesArrowAndFreehandGeometryLikeDrag() throws {
+        let vm = ProjectViewModel()
+        let arrowStart = PointValue(x: 10, y: 10)
+        let arrowEnd = PointValue(x: 10, y: 60)
+        vm.project.annotations = [
+            Annotation(
+                id: "A1", type: .note, mode: .single,
+                targetRect: RectValue(x: 10, y: 10, width: 0, height: 50),
+                beforeRect: nil, afterRect: nil,
+                callout: Callout(labelPosition: arrowStart, arrowStart: arrowStart, arrowEnd: arrowEnd),
+                instruction: "", before: nil, after: nil, priority: .medium, classification: nil,
+                doNotChange: false, tags: [], status: .candidate, shape: .arrow
+            ),
+            Annotation(
+                id: "A2", type: .note, mode: .single,
+                targetRect: RectValue(x: 100, y: 100, width: 20, height: 10),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "", before: nil, after: nil, priority: .medium, classification: nil,
+                doNotChange: false, tags: [], status: .candidate, shape: .freehand,
+                pathPoints: [PointValue(x: 100, y: 100), PointValue(x: 120, y: 110)]
+            )
+        ]
+        vm.selectedAnnotationIDs = ["A1", "A2"]
+
+        XCTAssertTrue(vm.nudgeSelectedAnnotations(by: CGSize(width: 10, height: 0)))
+
+        let arrow = vm.project.annotations[0]
+        XCTAssertEqual(arrow.targetRect, RectValue(x: 20, y: 10, width: 0, height: 50))
+        XCTAssertEqual(arrow.callout?.arrowStart, PointValue(x: 20, y: 10))
+        XCTAssertEqual(arrow.callout?.arrowEnd, PointValue(x: 20, y: 60))
+        let freehand = vm.project.annotations[1]
+        XCTAssertEqual(freehand.targetRect, RectValue(x: 110, y: 100, width: 20, height: 10))
+        XCTAssertEqual(freehand.pathPoints, [PointValue(x: 110, y: 100), PointValue(x: 130, y: 110)])
+    }
+
     @MainActor
     func testResizeUpdatesOnlyRequestedRectRole() {
         let target = RectValue(x: 1, y: 2, width: 10, height: 12)

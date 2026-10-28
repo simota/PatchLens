@@ -35,14 +35,20 @@ private func isRepresentablePixelCoordinate(_ value: CGFloat) -> Bool {
 extension RectValue {
     private enum CodingKeys: String, CodingKey { case x, y, width, height }
 
+    /// 保存・読み込みできる矩形か（デコード時の検証と同じ規則）。
+    /// 編集経路で受け付ける値もこれを満たさないと、出力のピクセル整数化と次回の読み込みが失敗する。
+    var isPersistable: Bool {
+        width >= 0 && height >= 0
+            && [x, y, width, height, x + width, y + height].allSatisfy(isRepresentablePixelCoordinate)
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(x: try c.decode(CGFloat.self, forKey: .x),
                   y: try c.decode(CGFloat.self, forKey: .y),
                   width: try c.decode(CGFloat.self, forKey: .width),
                   height: try c.decode(CGFloat.self, forKey: .height))
-        guard width >= 0, height >= 0,
-              [x, y, width, height, x + width, y + height].allSatisfy(isRepresentablePixelCoordinate) else {
+        guard isPersistable else {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: decoder.codingPath,
                 debugDescription: "Rectangle coordinates must be representable pixel values with nonnegative dimensions."
@@ -54,11 +60,16 @@ extension RectValue {
 extension PointValue {
     private enum CodingKeys: String, CodingKey { case x, y }
 
+    /// 保存・読み込みできる点か（デコード時の検証と同じ規則）。
+    var isPersistable: Bool {
+        isRepresentablePixelCoordinate(x) && isRepresentablePixelCoordinate(y)
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(x: try c.decode(CGFloat.self, forKey: .x),
                   y: try c.decode(CGFloat.self, forKey: .y))
-        guard isRepresentablePixelCoordinate(x), isRepresentablePixelCoordinate(y) else {
+        guard isPersistable else {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: decoder.codingPath,
                 debugDescription: "Point coordinates must be representable pixel values."
