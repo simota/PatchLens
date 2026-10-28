@@ -89,6 +89,20 @@ extension AnnotatedCanvasView {
             return .handled
         }
         .onDeleteCommand(perform: deleteSelectedAnnotation)
+        // 矢印キーで選択注釈を 1px（Shift で 10px）動かす。ドラッグできない利用者の代替手段（WCAG 2.1.1）。
+        // サイズは Inspector の Target Rect 欄で指定する。
+        .onMoveCommand { direction in
+            let step: CGFloat = NSEvent.modifierFlags.contains(.shift) ? 10 : 1
+            let delta: CGSize
+            switch direction {
+            case .left: delta = CGSize(width: -step, height: 0)
+            case .right: delta = CGSize(width: step, height: 0)
+            case .up: delta = CGSize(width: 0, height: -step)
+            case .down: delta = CGSize(width: 0, height: step)
+            @unknown default: return
+            }
+            viewModel.nudgeSelectedAnnotations(by: delta)
+        }
         .environmentObject(viewModel)
     }
 }

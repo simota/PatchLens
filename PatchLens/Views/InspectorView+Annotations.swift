@@ -102,9 +102,19 @@ extension InspectorView {
                 }
             }
 
+            // type-required-field 診断（docs/spec/09）が求める項目を、その type のときだけ入力できるようにする。
+            if current.type == .copy || current.type == .replace {
+                copyTextRows(for: annotation)
+            }
+            if current.type == .behavior {
+                behaviorSpecRows(for: annotation)
+            }
+
             if annotation.type == .move {
                 moveDestinationRows(for: annotation)
             }
+
+            rectRows(for: annotation)
 
             numericDeltaRows(for: annotation)
 
@@ -167,6 +177,118 @@ extension InspectorView {
                 viewModel.clearMoveDestination(for: annotation.id)
             }
             .buttonStyle(.borderless)
+        }
+    }
+
+    /// copy / replace の変更前後テキスト。少なくとも一方が必要（type-required-field）。
+    @ViewBuilder
+    private func copyTextRows(for annotation: Annotation) -> some View {
+        IMEStableTextField("Before text", text: Binding {
+            currentAnnotation(for: annotation.id)?.before ?? ""
+        } set: { value in
+            viewModel.updateBeforeText(value, for: annotation.id)
+        }, axis: .vertical, lineLimit: 1...3)
+        .accessibilityIdentifier("annotation-before-text")
+        IMEStableTextField("After text", text: Binding {
+            currentAnnotation(for: annotation.id)?.after ?? ""
+        } set: { value in
+            viewModel.updateAfterText(value, for: annotation.id)
+        }, axis: .vertical, lineLimit: 1...3)
+        .accessibilityIdentifier("annotation-after-text")
+        Text("Add at least one. The agent receives this text as written.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// behavior の trigger / condition / action。action が空のままでは type-required-field が残る。
+    @ViewBuilder
+    private func behaviorSpecRows(for annotation: Annotation) -> some View {
+        let spec = currentAnnotation(for: annotation.id)?.behaviorSpec
+        Picker("Trigger", selection: Binding {
+            currentAnnotation(for: annotation.id)?.behaviorSpec?.trigger ?? .click
+        } set: { trigger in
+            var next = currentAnnotation(for: annotation.id)?.behaviorSpec ?? BehaviorSpec(trigger: trigger, condition: nil, action: "")
+            next.trigger = trigger
+            viewModel.updateBehaviorSpec(next, for: annotation.id)
+        }) {
+            ForEach(BehaviorSpec.Trigger.allCases, id: \.self) { trigger in
+                Text(trigger.rawValue.capitalized).tag(trigger)
+            }
+        }
+        IMEStableTextField("Condition (optional)", text: Binding {
+            currentAnnotation(for: annotation.id)?.behaviorSpec?.condition ?? ""
+        } set: { value in
+            var next = currentAnnotation(for: annotation.id)?.behaviorSpec ?? BehaviorSpec(trigger: .click, condition: nil, action: "")
+            next.condition = value.isEmpty ? nil : value
+            viewModel.updateBehaviorSpec(next, for: annotation.id)
+        })
+        IMEStableTextField("Action", text: Binding {
+            currentAnnotation(for: annotation.id)?.behaviorSpec?.action ?? ""
+        } set: { value in
+            var next = currentAnnotation(for: annotation.id)?.behaviorSpec ?? BehaviorSpec(trigger: .click, condition: nil, action: "")
+            next.action = value
+            viewModel.updateBehaviorSpec(next, for: annotation.id)
+        }, axis: .vertical, lineLimit: 1...3)
+        .accessibilityIdentifier("annotation-behavior-action")
+        if spec != nil {
+            Button("Clear behavior") {
+                viewModel.updateBehaviorSpec(nil, for: annotation.id)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    /// 矩形の位置とサイズを画像座標（px）で指定する。ドラッグできない利用者の代替手段（WCAG 2.1.1）。
+    @ViewBuilder
+    private func rectRows(for annotation: Annotation) -> some View {
+        let current = currentAnnotation(for: annotation.id) ?? annotation
+        if current.shape == .rect {
+            let roles: [(title: String, role: AnnotationRectRole)] = [
+                ("Target Rect (px)", .target), ("Before Rect (px)", .before), ("After Rect (px)", .after)
+            ].filter { viewModel.rect(of: current, for: $0.role) != nil }
+            ForEach(roles, id: \.title) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        rectField("x", \.x, title: item.title, role: item.role, id: annotation.id)
+                        rectField("y", \.y, title: item.title, role: item.role, id: annotation.id)
+                        rectField("w", \.width, title: item.title, role: item.role, id: annotation.id)
+                        rectField("h", \.height, title: item.title, role: item.role, id: annotation.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private func rectField(
+        _ label: String,
+        _ keyPath: WritableKeyPath<RectValue, CGFloat>,
+        title: String,
+        role: AnnotationRectRole,
+        id: Annotation.ID
+    ) -> some View {
+        HStack(spacing: 2) {
+            Text(label)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(label, value: Binding<Double> {
+                guard let annotation = currentAnnotation(for: id),
+                      let rect = viewModel.rect(of: annotation, for: role) else { return 0 }
+                return Double(rect[keyPath: keyPath])
+            } set: { value in
+                guard let annotation = currentAnnotation(for: id),
+                      var rect = viewModel.rect(of: annotation, for: role) else { return }
+                rect[keyPath: keyPath] = CGFloat(value)
+                viewModel.setAnnotationRect(rect, for: role, id: id)
+            }, format: .number.precision(.fractionLength(0...1)))
+            .labelsHidden()
+            .monospacedDigit()
+            .accessibilityLabel("\(title.replacingOccurrences(of: " (px)", with: "")) \(["w": "width", "h": "height"][label] ?? label), pixels")
         }
     }
 

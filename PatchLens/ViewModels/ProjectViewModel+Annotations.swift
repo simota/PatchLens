@@ -475,6 +475,41 @@ extension ProjectViewModel {
         )
     }
 
+    /// Inspector の数値欄から矩形を画像座標で直接指定する（ドラッグの代替, WCAG 2.1.1）。
+    /// 位置が変わったときはドラッグ移動と同じく callout も追従させる。1px 未満・非有限値は無視する。
+    func setAnnotationRect(_ newRect: RectValue, for rectRole: AnnotationRectRole, id: Annotation.ID) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == id }),
+              project.annotations[index].shape == .rect,
+              let old = rect(of: project.annotations[index], for: rectRole),
+              [newRect.x, newRect.y, newRect.width, newRect.height].allSatisfy(\.isFinite),
+              newRect.width >= 1, newRect.height >= 1 else { return }
+        if rectRole == .target, var callout = project.annotations[index].callout {
+            let delta = CGSize(width: newRect.x - old.x, height: newRect.y - old.y)
+            callout.labelPosition = Self.offset(callout.labelPosition, by: delta)
+            callout.arrowStart = Self.offset(callout.arrowStart, by: delta)
+            callout.arrowEnd = Self.offset(callout.arrowEnd, by: delta)
+            project.annotations[index].callout = callout
+        }
+        setResizedRect(newRect, at: index, rectRole: rectRole)
+    }
+
+    /// 矢印キーで選択中の矩形注釈を画像座標で移動する（キャンバスの onMoveCommand 用）。
+    /// - Returns: 移動対象があったか。
+    @discardableResult
+    func nudgeSelectedAnnotations(by delta: CGSize, rectRole: AnnotationRectRole = .target) -> Bool {
+        let targets = selectedAnnotationIDs.isEmpty ? Set([selectedAnnotationID].compactMap { $0 }) : selectedAnnotationIDs
+        var moved = false
+        for id in targets {
+            guard let annotation = project.annotations.first(where: { $0.id == id }),
+                  var current = rect(of: annotation, for: rectRole) else { continue }
+            current.x += delta.width
+            current.y += delta.height
+            setAnnotationRect(current, for: rectRole, id: id)
+            moved = true
+        }
+        return moved
+    }
+
     private func setResizedRect(_ resized: RectValue, at index: Int, rectRole: AnnotationRectRole) {
         let updatesMoveSource = moveDestinationApplies(to: project.annotations[index], for: rectRole)
 
@@ -602,6 +637,23 @@ extension ProjectViewModel {
         // annotations.json 生成が失敗し、Export は途中までのファイルを残してしまう。
         if let delta, !(delta.beforeValue.isFinite && delta.afterValue.isFinite) { return }
         project.annotations[index].numericDelta = delta
+    }
+
+    /// copy / replace の変更前後テキスト（type-required-field 診断の必須項目）。空文字は nil として保存する。
+    func updateBeforeText(_ text: String, for id: Annotation.ID) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
+        project.annotations[index].before = text.isEmpty ? nil : text
+    }
+
+    func updateAfterText(_ text: String, for id: Annotation.ID) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
+        project.annotations[index].after = text.isEmpty ? nil : text
+    }
+
+    /// behavior の trigger / condition / action。nil を渡すと削除する。
+    func updateBehaviorSpec(_ spec: BehaviorSpec?, for id: Annotation.ID) {
+        guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
+        project.annotations[index].behaviorSpec = spec
     }
 
     func updateInstruction(_ instruction: String, for id: Annotation.ID) {

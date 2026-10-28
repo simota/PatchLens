@@ -36,7 +36,7 @@ extension ProjectViewModel {
     var exportReadiness: ExportReadiness {
         let annotations = project.annotations
         let diagnostics = ReadabilityDiagnostics().run(on: project, config: project.exportConfig)
-        let blockingDiagnostics = diagnostics.filter { $0.severity != .info }
+        let blockingDiagnostics = diagnostics.filter(\.blocksExport)
         return ExportReadiness(
             totalCount: annotations.count,
             includedCount: annotations.filter { $0.status == .confirmed }.count,

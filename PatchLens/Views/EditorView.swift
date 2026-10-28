@@ -74,6 +74,8 @@ struct EditorView: View {
             withAnimation(.easeOut(duration: 0.2)) {
                 deletionToastLabel = newValue
             }
+            // overlay の出現は読み上げられないため、トーストと同じ文言を通知する（WCAG 4.1.3）。
+            AccessibilityNotification.Announcement(DeletionToastView.message(for: newValue)).post()
             deletionToastDismissTask = Task {
                 try? await Task.sleep(for: .seconds(3))
                 guard !Task.isCancelled else { return }
@@ -92,6 +94,7 @@ struct EditorView: View {
             withAnimation(.easeOut(duration: 0.2)) {
                 exportWarningToastMessage = newValue
             }
+            AccessibilityNotification.Announcement(newValue).post()
             exportWarningToastDismissTask = Task {
                 try? await Task.sleep(for: .seconds(3))
                 guard !Task.isCancelled else { return }
@@ -113,10 +116,15 @@ struct EditorView: View {
 private struct DeletionToastView: View {
     let label: String
 
+    /// 表示と VoiceOver 通知で同じ文言を使う。
+    static func message(for label: String) -> String {
+        "Deleted \(label) — \u{2318}Z to undo"
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "trash")
-            Text("Deleted \(label) — \u{2318}Z to undo")
+            Text(Self.message(for: label))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12, weight: .medium))

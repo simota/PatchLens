@@ -18,6 +18,15 @@ struct ReadabilityDiagnostics {
         var code: String
         var message: String
         var annotationID: String?
+
+        /// 仕様が「提案」としか定めていない診断（docs/spec/09: 分割を提案 / ZoomInset 追加を提案）。
+        /// 警告として示すが、Export は止めない（docs/spec/03: Zoom Inset を必須ステップにしない）。
+        static let advisoryCodes: Set<String> = ["missing-zoom", "too-many-annotations"]
+
+        /// Export readiness gate で書き出しを止めるか。info と提案系 warning は止めない。
+        var blocksExport: Bool {
+            severity != .info && !Self.advisoryCodes.contains(code)
+        }
     }
 
     /// 既存 9 章診断 + config 依存のテキストレイアウト診断（Small Text / Overlapping Callouts, docs/spec/09）
@@ -119,7 +128,8 @@ struct ReadabilityDiagnostics {
                     missingField = "\(label(annotation.id)): \(annotation.type.rawValue) has neither before nor after text — add at least one so the agent knows what changes."
                 }
             case .behavior:
-                if annotation.behaviorSpec == nil {
+                // Inspector は trigger だけ先に選ぶと空の action で behaviorSpec を作るため、空 action も欠落扱いにする。
+                if (annotation.behaviorSpec?.action.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty {
                     missingField = "\(label(annotation.id)): behavior has no behaviorSpec — add trigger/condition/action so the agent knows the intended interaction."
                 }
             case .constraint:

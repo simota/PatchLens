@@ -55,6 +55,37 @@ final class MainEditorReadinessTests: XCTestCase {
         XCTAssertTrue(vm.exportReadiness.blockingReason?.contains("1 annotation") == true)
     }
 
+    /// 提案系 warning（missing-zoom / too-many-annotations）は表示するが Export は止めない（docs/spec/03, 09）。
+    @MainActor
+    func testAdvisoryWarningsDoNotBlockExport() {
+        let vm = ProjectViewModel()
+        vm.project.images = [ImageAsset(
+            id: "source", role: .source, path: "synthetic.png",
+            width: 2000, height: 4000, scale: 1, alignmentOffset: nil, variant: nil
+        )]
+        vm.project.annotations = (1...11).map { index in
+            var item = annotation(id: "A\(index)", status: .confirmed)
+            item.targetRect = RectValue(x: 20, y: CGFloat(index) * 300, width: 220, height: 40)
+            return item
+        }
+
+        let codes = Set(vm.liveDiagnostics.map(\.code))
+        XCTAssertTrue(codes.contains("missing-zoom"))
+        XCTAssertTrue(codes.contains("too-many-annotations"))
+        XCTAssertEqual(vm.exportReadiness.blockingDiagnosticCount,
+                       vm.liveDiagnostics.filter(\.blocksExport).count)
+        XCTAssertFalse(vm.liveDiagnostics.contains { $0.code == "missing-zoom" && $0.blocksExport })
+        XCTAssertFalse(vm.liveDiagnostics.contains { $0.code == "too-many-annotations" && $0.blocksExport })
+    }
+
+    func testTypeRequiredFieldWarningStillBlocksExport() {
+        let diagnostic = ReadabilityDiagnostics.Diagnostic(
+            severity: .warning, code: "type-required-field", message: "", annotationID: "A1")
+        XCTAssertTrue(diagnostic.blocksExport)
+        XCTAssertFalse(ReadabilityDiagnostics.Diagnostic(
+            severity: .info, code: "no-constraint", message: "", annotationID: nil).blocksExport)
+    }
+
     @MainActor
     func testIgnoredAnnotationRequiresNonWhitespaceReason() {
         let vm = ProjectViewModel()

@@ -36,6 +36,22 @@ struct ChangeListView: View {
                         .font(.caption.monospacedDigit())
                         .textCase(nil)
                         .fixedSize(horizontal: false, vertical: true)
+                    // 診断は一覧の行に現れないため、件数を行の件数と混ぜず、確認先（Preflight）と一緒に示す。
+                    if readiness.hasImage, readiness.blockingDiagnosticCount > 0 {
+                        let count = readiness.blockingDiagnosticCount
+                        Button {
+                            viewModel.isPreflightPresented = true
+                        } label: {
+                            Label("\(count) readability \(count == 1 ? "issue" : "issues")",
+                                  systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption.monospacedDigit())
+                                .textCase(nil)
+                        }
+                        .buttonStyle(.link)
+                        .help("Open Visual Preflight to review readability issues")
+                        .accessibilityHint("Opens Visual Preflight")
+                        .accessibilityIdentifier("change-list-readability-issues")
+                    }
                 }
             }
 
@@ -140,15 +156,16 @@ struct ChangeListView: View {
         if readiness.totalCount == 0 {
             return "No changes"
         }
-        if readiness.canExport {
-            let noun = readiness.includedCount == 1 ? "change" : "changes"
-            return "Ready · \(readiness.includedCount) \(noun)"
+        // 一覧の行で確認できる件数だけを数える。診断の件数は見出し下のリンクに分ける。
+        let reviewCount = readiness.needsWorkCount + readiness.invalidExclusionCount
+        if reviewCount > 0 {
+            let noun = reviewCount == 1 ? "change" : "changes"
+            return "Review · \(reviewCount) \(noun)"
         }
-        let reviewCount = readiness.needsWorkCount
-            + readiness.invalidExclusionCount
-            + readiness.blockingDiagnosticCount
-        let noun = reviewCount == 1 ? "item" : "items"
-        return "Review · \(reviewCount) \(noun)"
+        let noun = readiness.includedCount == 1 ? "change" : "changes"
+        return readiness.canExport
+            ? "Ready · \(readiness.includedCount) \(noun)"
+            : "\(readiness.includedCount) \(noun) included"
     }
 
     private func accessibilityLabel(for annotation: Annotation) -> String {

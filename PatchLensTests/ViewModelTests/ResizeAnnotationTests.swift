@@ -87,6 +87,41 @@ final class ResizeAnnotationTests: XCTestCase {
         }
     }
 
+    /// Inspector の数値欄: 指定した役割の矩形だけを書き換え、1px 未満・非有限値は無視する。
+    @MainActor
+    func testSetAnnotationRectUpdatesRequestedRoleAndRejectsInvalidSize() {
+        let vm = makeViewModel(targetRect: original, beforeRect: original)
+        let next = RectValue(x: 5, y: 6, width: 70, height: 80)
+
+        vm.setAnnotationRect(next, for: .target, id: "A1")
+        XCTAssertEqual(vm.project.annotations[0].targetRect, next)
+        XCTAssertEqual(vm.project.annotations[0].beforeRect, original)
+
+        vm.setAnnotationRect(RectValue(x: 5, y: 6, width: 0, height: 80), for: .target, id: "A1")
+        vm.setAnnotationRect(RectValue(x: .infinity, y: 6, width: 70, height: 80), for: .target, id: "A1")
+        XCTAssertEqual(vm.project.annotations[0].targetRect, next)
+    }
+
+    /// 矢印キー: 選択中の注釈だけを画像座標で動かし、callout も追従させる。
+    @MainActor
+    func testNudgeSelectedAnnotationMovesRectAndCallout() throws {
+        let vm = makeViewModel(targetRect: original)
+        vm.project.annotations[0].callout = Callout(
+            labelPosition: PointValue(x: 10, y: 10),
+            arrowStart: PointValue(x: 12, y: 12),
+            arrowEnd: PointValue(x: 20, y: 30)
+        )
+        XCTAssertFalse(vm.nudgeSelectedAnnotations(by: CGSize(width: 10, height: 0)))
+
+        vm.selectAnnotation("A1")
+        XCTAssertTrue(vm.nudgeSelectedAnnotations(by: CGSize(width: 10, height: -1)))
+
+        XCTAssertEqual(vm.project.annotations[0].targetRect, RectValue(x: 30, y: 29, width: 40, height: 50))
+        let callout = try XCTUnwrap(vm.project.annotations[0].callout)
+        XCTAssertEqual(callout.labelPosition, PointValue(x: 20, y: 9))
+        XCTAssertEqual(callout.arrowEnd, PointValue(x: 30, y: 29))
+    }
+
     @MainActor
     func testResizeUpdatesOnlyRequestedRectRole() {
         let target = RectValue(x: 1, y: 2, width: 10, height: 12)

@@ -280,6 +280,25 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
         XCTAssertEqual(result.first?.code, "type-required-field")
     }
 
+    /// Inspector で trigger だけ選んだ（action が空の）behaviorSpec も欠落扱い。action を入れると解消する。
+    func testTypeRequiredField_Behavior_EmptyAction_FiresUntilActionSet() {
+        var ann = Annotation(
+            id: "A1", type: .behavior, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 100, height: 100),
+            beforeRect: nil, afterRect: nil, callout: nil,
+            instruction: "Handle click.",
+            before: nil, after: nil, priority: .medium,
+            classification: nil, doNotChange: false, tags: [], status: .confirmed
+        )
+        ann.behaviorSpec = BehaviorSpec(trigger: .submit, condition: nil, action: "  ")
+        XCTAssertEqual(codes(ReadabilityDiagnostics().run(on: makeProject(annotations: [ann])))
+            .filter { $0 == "type-required-field" }.count, 1)
+
+        ann.behaviorSpec?.action = "Show an inline error"
+        XCTAssertTrue(ReadabilityDiagnostics().run(on: makeProject(annotations: [ann]))
+            .filter { $0.code == "type-required-field" }.isEmpty)
+    }
+
     /// type==.constraint で doNotChange==false → type-required-field 1 件。
     func testTypeRequiredField_ConstraintType_DoNotChangeFalse_FiresWarning() {
         let ann = Annotation(
