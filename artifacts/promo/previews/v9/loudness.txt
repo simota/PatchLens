@@ -1,0 +1,19 @@
+[Parsed_ebur128_0 @ 0xc8ac09080] Summary:
+
+  Integrated loudness:
+    I:         -13.9 LUFS
+    Threshold: -24.1 LUFS
+
+  Loudness range:
+    LRA:         4.6 LU
+    Threshold: -33.9 LUFS
+    LRA low:   -16.3 LUFS
+    LRA high:  -11.8 LUFS
+
+  True peak:
+[Parsed_astats_0 @ 0x7a3044a80] Peak level dB: -1.466614
+[Parsed_astats_0 @ 0x7a3044a80] Flat factor: 0.000000
+[Parsed_astats_0 @ 0x7a3044a80] Peak level dB: -1.489271
+[Parsed_astats_0 @ 0x7a3044a80] Flat factor: 0.000000
+[Parsed_astats_0 @ 0x7a3044a80] Peak level dB: -1.466614
+[Parsed_astats_0 @ 0x7a3044a80] Flat factor: 0.000000

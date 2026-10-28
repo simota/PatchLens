@@ -1,0 +1,101 @@
+{
+  "annotations" : [
+    {
+      "after" : "ボタンの上に 24px の余白がある。",
+      "before" : "ヘルパーテキストとボタンが詰まっている。",
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "サインインボタン上の余白を 8px から 24px に広げる。",
+      "numericDelta" : {
+        "afterValue" : 24,
+        "beforeValue" : 8,
+        "property" : "margin-top",
+        "unit" : "px"
+      },
+      "priority" : "high",
+      "rect" : {
+        "height" : 112,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 920
+      },
+      "type" : "spacing"
+    },
+    {
+      "after" : "メールアドレスとパスワードを入力してください。",
+      "before" : "アカウントにサインインして続行します。",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。",
+      "priority" : "medium",
+      "rect" : {
+        "height" : 44,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 864
+      },
+      "type" : "copy"
+    },
+    {
+      "after" : "角丸 12px。",
+      "before" : "角丸 4px。",
+      "doNotChange" : false,
+      "id" : "A3",
+      "instruction" : "「Google で続行」ボタンの角丸を 4px から 12px にする。",
+      "priority" : "medium",
+      "rect" : {
+        "height" : 124,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 1132
+      },
+      "type" : "style"
+    },
+    {
+      "doNotChange" : true,
+      "id" : "A4",
+      "instruction" : "ロゴの形・配色・余白は変更しない。",
+      "priority" : "high",
+      "reason" : "brandLock",
+      "rect" : {
+        "height" : 112,
+        "width" : 352,
+        "x" : 112,
+        "y" : 80
+      },
+      "type" : "constraint"
+    },
+    {
+      "doNotChange" : true,
+      "id" : "A5",
+      "instruction" : "フッターの法務文言はそのまま維持する。",
+      "priority" : "high",
+      "reason" : "legalLock",
+      "rect" : {
+        "height" : 80,
+        "width" : 1120,
+        "x" : 112,
+        "y" : 1656
+      },
+      "type" : "constraint"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "excludedAnnotations" : [
+
+  ],
+  "goal" : "サインイン画面の余白とコピーを整える。ロゴと法務文言は変更しない。",
+  "imageHeight" : 1800,
+  "imageWidth" : 2880,
+  "mode" : "single",
+  "relations" : [
+
+  ],
+  "schemaVersion" : "1.4.0",
+  "screenName" : "Sign in"
+}

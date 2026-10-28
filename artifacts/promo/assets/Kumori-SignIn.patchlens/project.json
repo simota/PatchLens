@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "1.4.0",
+  "id": "22222222-2222-2222-2222-222222222222",
+  "title": "Sign-in polish",
+  "screenName": "Sign in",
+  "goal": "サインイン画面の余白とコピーを整える。ロゴと法務文言は変更しない。",
+  "preparedBy": "Design Review",
+  "mode": "single",
+  "images": [
+    {
+      "id": "source",
+      "role": "source",
+      "path": "images/kumori-signin@2x.png",
+      "width": 2880,
+      "height": 1800,
+      "scale": 2
+    }
+  ],
+  "annotations": [
+    {
+      "id": "A1",
+      "type": "spacing",
+      "mode": "single",
+      "shape": "rect",
+      "status": "confirmed",
+      "priority": "high",
+      "doNotChange": false,
+      "targetRect": {
+        "x": 1712,
+        "y": 920,
+        "width": 816,
+        "height": 112
+      },
+      "instruction": "サインインボタン上の余白を 8px から 24px に広げる。",
+      "tags": [],
+      "before": "ヘルパーテキストとボタンが詰まっている。",
+      "after": "ボタンの上に 24px の余白がある。",
+      "numericDelta": {
+        "property": "margin-top",
+        "beforeValue": 8,
+        "afterValue": 24,
+        "unit": "px"
+      }
+    },
+    {
+      "id": "A2",
+      "type": "copy",
+      "mode": "single",
+      "shape": "rect",
+      "status": "confirmed",
+      "priority": "medium",
+      "doNotChange": false,
+      "targetRect": {
+        "x": 1712,
+        "y": 864,
+        "width": 816,
+        "height": 44
+      },
+      "instruction": "ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。",
+      "tags": [],
+      "before": "アカウントにサインインして続行します。",
+      "after": "メールアドレスとパスワードを入力してください。"
+    },
+    {
+      "id": "A3",
+      "type": "style",
+      "mode": "single",
+      "shape": "rect",
+      "status": "confirmed",
+      "priority": "medium",
+      "doNotChange": false,
+      "targetRect": {
+        "x": 1712,
+        "y": 1132,
+        "width": 816,
+        "height": 124
+      },
+      "instruction": "「Google で続行」ボタンの角丸を 4px から 12px にする。",
+      "tags": [],
+      "before": "角丸 4px。",
+      "after": "角丸 12px。"
+    },
+    {
+      "id": "A4",
+      "type": "constraint",
+      "mode": "single",
+      "shape": "rect",
+      "status": "confirmed",
+      "priority": "high",
+      "doNotChange": true,
+      "targetRect": {
+        "x": 112,
+        "y": 80,
+        "width": 352,
+        "height": 112
+      },
+      "instruction": "ロゴの形・配色・余白は変更しない。",
+      "tags": [],
+      "constraintReason": "brandLock"
+    },
+    {
+      "id": "A5",
+      "type": "constraint",
+      "mode": "single",
+      "shape": "rect",
+      "status": "confirmed",
+      "priority": "high",
+      "doNotChange": true,
+      "targetRect": {
+        "x": 112,
+        "y": 1656,
+        "width": 1120,
+        "height": 80
+      },
+      "instruction": "フッターの法務文言はそのまま維持する。",
+      "tags": [],
+      "constraintReason": "legalLock"
+    }
+  ],
+  "annotationSeq": 5,
+  "zoomInsets": [
+    {
+      "id": "Z1",
+      "annotationId": "A1",
+      "beforeCropRect": {
+        "x": 1960,
+        "y": 840,
+        "width": 600,
+        "height": 200
+      },
+      "magnification": 3,
+      "title": "Button gap",
+      "caption": "8px → 24px の余白差を拡大表示"
+    }
+  ],
+  "correspondences": [],
+  "diffGroups": [],
+  "directives": [],
+  "redactions": [],
+  "relations": [],
+  "round": 1,
+  "roundHistory": [],
+  "verdicts": [],
+  "exportConfig": {
+    "includeHumanReadable": false,
+    "includeSourceImages": false,
+    "includeZoomedDetails": true,
+    "outputScale": 1,
+    "outputWidth": 2600,
+    "quality": "high",
+    "showLegend": true,
+    "template": "codingAgentPatch"
+  }
+}

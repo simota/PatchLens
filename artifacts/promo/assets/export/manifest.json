@@ -1,0 +1,114 @@
+{
+  "annotations" : [
+    {
+      "id" : "A1",
+      "rect" : {
+        "height" : 112,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 920
+      }
+    },
+    {
+      "id" : "A2",
+      "rect" : {
+        "height" : 44,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 864
+      }
+    },
+    {
+      "id" : "A3",
+      "rect" : {
+        "height" : 124,
+        "width" : 816,
+        "x" : 1712,
+        "y" : 1132
+      }
+    },
+    {
+      "id" : "A4",
+      "rect" : {
+        "height" : 112,
+        "width" : 352,
+        "x" : 112,
+        "y" : 80
+      }
+    },
+    {
+      "id" : "A5",
+      "rect" : {
+        "height" : 80,
+        "width" : 1120,
+        "x" : 112,
+        "y" : 1656
+      }
+    }
+  ],
+  "coordinateSystem" : {
+    "origin" : "top-left",
+    "unit" : "image-pixel"
+  },
+  "files" : [
+    {
+      "name" : "manifest.json",
+      "role" : "this file — machine-readable consumption contract"
+    },
+    {
+      "name" : "instructions.md",
+      "role" : "LLM-facing change instructions; each item has a stable ID (A1, A2 ...)"
+    },
+    {
+      "name" : "annotated.png",
+      "role" : "visual reference with annotation IDs burned in"
+    },
+    {
+      "name" : "annotations.json",
+      "role" : "structured annotation geometry (rects in image pixels, origin top-left)"
+    }
+  ],
+  "generator" : "PatchLens",
+  "glossary" : {
+    "actionVerb" : {
+      "ADD" : "ADD — element exists in the reference image but is missing in the target; add it.",
+      "ALIGN" : "ALIGN — element exists in both but differs; make the target match the reference.",
+      "MATCH" : "MATCH — difference not detailed, but target and reference should be aligned.",
+      "REMOVE" : "REMOVE — element exists in the target but not in the reference; remove it."
+    },
+    "type" : {
+      "add" : "Introduce a new element that does not currently exist.",
+      "behavior" : "Non-visual interaction\/state change (trigger\/condition\/action); see behaviorSpec.",
+      "constraint" : "Not a change to make — marks an area that must stay unchanged (doNotChange=true).",
+      "copy" : "Text content change (wording, labels, copy).",
+      "layout" : "Structural\/positional layout change (alignment, flex\/grid arrangement, etc.).",
+      "move" : "Relocate an element; see destination rect\/anchor and delta fields.",
+      "note" : "Free-form context; not a directive to implement.",
+      "remove" : "Delete an existing element.",
+      "replace" : "Swap an existing element for a different one (not a plain copy edit).",
+      "resize" : "Change an element's width and\/or height.",
+      "spacing" : "Change to margin, padding, or gap between elements.",
+      "style" : "Visual style change (color, typography, border, shadow, etc.) not covered by spacing\/layout."
+    }
+  },
+  "image" : {
+    "height" : 1800,
+    "scale" : 2,
+    "width" : 2880
+  },
+  "kind" : "ui-change-request",
+  "mode" : "single",
+  "readOrder" : [
+    "manifest.json",
+    "instructions.md",
+    "annotated.png",
+    "annotations.json"
+  ],
+  "schemaVersion" : "1.0.0",
+  "sourceOfTruth" : {
+    "geometry" : "annotations.json",
+    "intent" : "instructions.md",
+    "note" : "All files are rendered from one annotation dataset and should agree. If they appear to differ, use the file named for that concern; annotated.png is a visual reference and is never authoritative for values.",
+    "visual" : "annotated.png"
+  }
+}

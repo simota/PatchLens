@@ -1,0 +1,138 @@
+{
+  "fps": 30,
+  "bpm": 120,
+  "duration": 1200,
+  "scenes": {
+    "hook": [
+      0,
+      72
+    ],
+    "turn": [
+      72,
+      165
+    ],
+    "brand": [
+      165,
+      255
+    ],
+    "structure": [
+      255,
+      615
+    ],
+    "app": [
+      615,
+      750
+    ],
+    "outputs": [
+      750,
+      990
+    ],
+    "handoff": [
+      990,
+      1065
+    ],
+    "cta": [
+      1065,
+      1200
+    ]
+  },
+  "sfx": [
+    {
+      "f": 0,
+      "type": "impact"
+    },
+    {
+      "f": 24,
+      "type": "scribble"
+    },
+    {
+      "f": 38,
+      "type": "pop"
+    },
+    {
+      "f": 42,
+      "type": "riser",
+      "len": 30
+    },
+    {
+      "f": 46,
+      "type": "pop"
+    },
+    {
+      "f": 54,
+      "type": "pop"
+    },
+    {
+      "f": 72,
+      "type": "snap"
+    },
+    {
+      "f": 165,
+      "type": "whoosh"
+    },
+    {
+      "f": 172,
+      "type": "chime"
+    },
+    {
+      "f": 275,
+      "type": "scribble_short"
+    },
+    {
+      "f": 300,
+      "type": "click"
+    },
+    {
+      "f": 322,
+      "type": "pop"
+    },
+    {
+      "f": 360,
+      "type": "click"
+    },
+    {
+      "f": 420,
+      "type": "click"
+    },
+    {
+      "f": 510,
+      "type": "lock"
+    },
+    {
+      "f": 540,
+      "type": "lock"
+    },
+    {
+      "f": 615,
+      "type": "whoosh"
+    },
+    {
+      "f": 750,
+      "type": "whoosh"
+    },
+    {
+      "f": 765,
+      "type": "click"
+    },
+    {
+      "f": 780,
+      "type": "click"
+    },
+    {
+      "f": 795,
+      "type": "click"
+    },
+    {
+      "f": 870,
+      "type": "shimmer"
+    },
+    {
+      "f": 990,
+      "type": "whoosh"
+    },
+    {
+      "f": 1065,
+      "type": "impact_soft"
+    }
+  ]
+}
