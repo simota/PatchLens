@@ -31,6 +31,10 @@ struct PatchLensFileCommands: Commands {
 
             openRecentMenu
 
+            Button("Open Sample Contract") {
+                Self.openSampleContract(viewModel)
+            }
+
             Button("Save") {
                 saveProject()
             }
@@ -102,8 +106,30 @@ struct PatchLensFileCommands: Commands {
         NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
+    /// 同梱の合成見本を開き、同じ ID が PNG と instructions.md に並ぶ Visual Preflight をそのまま見せる。
+    /// File メニューとキャンバスの空状態の両方から呼ぶ。
+    static func openSampleContract(_ viewModel: ProjectViewModel) {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        guard confirmDiscardUnsavedChanges(viewModel) else { return }
+        do {
+            try viewModel.openSampleProject()
+            viewModel.isPreflightPresented = true
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Open Failed"
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
+    }
+
     /// 未保存変更があれば破棄してよいか確認する。変更が無ければ常に true。
     private func confirmDiscardUnsavedChanges() -> Bool {
+        Self.confirmDiscardUnsavedChanges(viewModel)
+    }
+
+    private static func confirmDiscardUnsavedChanges(_ viewModel: ProjectViewModel) -> Bool {
         guard viewModel.hasUnsavedChanges else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning

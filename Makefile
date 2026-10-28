@@ -42,14 +42,24 @@ samples: project ## samples/ に確認用 .patchlens を再生成（SampleProjec
 	PATCHLENS_SAMPLE_OUT="$(CURDIR)/samples" xcodebuild test \
 		-project PatchLens.xcodeproj -scheme $(SCHEME) -destination '$(DESTINATION)' \
 		-only-testing:PatchLensTests/SampleProjectGeneratorTests
-	@for sample in AllAnnotations-Single BeforeAfter Variants; do \
+	@for sample in AllAnnotations-Single BeforeAfter Variants FirstContract; do \
 		test -f "$(SAMPLE_STAGING)/$$sample.patchlens/project.json" || \
 			{ echo "Sample was not generated: $$sample.patchlens" >&2; exit 1; }; \
 	done
+	@for file in annotated.png instructions.md annotations.json; do \
+		test -f "$(SAMPLE_STAGING)/FirstContract-export/$$file" || \
+			{ echo "Sample export was not generated: FirstContract-export/$$file" >&2; exit 1; }; \
+	done
 	rm -rf "$(CURDIR)/samples/AllAnnotations-Single.patchlens" \
-		"$(CURDIR)/samples/BeforeAfter.patchlens" "$(CURDIR)/samples/Variants.patchlens"
-	cp -R "$(SAMPLE_STAGING)/." "$(CURDIR)/samples/"
-	@echo "Samples written to: $(CURDIR)/samples"
+		"$(CURDIR)/samples/BeforeAfter.patchlens" "$(CURDIR)/samples/Variants.patchlens" \
+		"$(CURDIR)/samples/FirstContract.patchlens" "$(CURDIR)/site/first-contract"
+	cp -R "$(SAMPLE_STAGING)/"*.patchlens "$(CURDIR)/samples/"
+	# サイトの「3つは、別々の資料ではない。」節は、同梱見本の実エクスポートをそのまま載せる。
+	mkdir -p "$(CURDIR)/site/first-contract"
+	cp "$(SAMPLE_STAGING)/FirstContract-export/annotated.png" \
+		"$(SAMPLE_STAGING)/FirstContract-export/instructions.md" \
+		"$(SAMPLE_STAGING)/FirstContract-export/annotations.json" "$(CURDIR)/site/first-contract/"
+	@echo "Samples written to: $(CURDIR)/samples (site export: $(CURDIR)/site/first-contract)"
 
 FIXTURE_STAGING = $(HOME)/Library/Containers/com.patchlens.PatchLens/Data/Library/Caches/patchlens-verify-fixtures
 

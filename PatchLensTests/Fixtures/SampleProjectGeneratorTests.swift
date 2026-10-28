@@ -156,6 +156,115 @@ final class SampleProjectGeneratorTests: XCTestCase {
         try assertSelfContained(loaded, packageURL: pkg)
     }
 
+    /// 初回起動の空状態から開く同梱見本（アプリの Resources に入る）と、サイトに載せる実エクスポート。
+    /// 変更 2 件 + Do Not Change 1 件だけの最小の実装契約。書き出しゲートを通ることもここで保証する。
+    @MainActor
+    func testGenerateFirstContractPackageAndExport() async throws {
+        let out = try sampleOutputDirectory()
+        let scratch = try scratchDirectory()
+
+        let project = try makeFirstContractProject(scratch: scratch)
+        let pkg = out.appendingPathComponent("FirstContract.patchlens", isDirectory: true)
+        let loaded = try saveAndReload(project, to: pkg)
+        try assertSelfContained(loaded, packageURL: pkg)
+        XCTAssertEqual(loaded.annotations.map(\.id), ["A1", "A2", "A3"])
+        XCTAssertEqual(loaded.annotations.filter(\.doNotChange).map(\.id), ["A3"])
+
+        let viewModel = ProjectViewModel()
+        viewModel.project = loaded
+        let warnings = ReadabilityDiagnostics().run(on: loaded, config: loaded.exportConfig)
+            .filter { $0.severity != .info }.map(\.message)
+        XCTAssertEqual(warnings, [], "The bundled sample must be exportable as-is")
+        XCTAssertTrue(viewModel.exportReadiness.canExport)
+
+        let exportDir = out.appendingPathComponent("FirstContract-export", isDirectory: true)
+        if FileManager.default.fileExists(atPath: exportDir.path) {
+            try FileManager.default.removeItem(at: exportDir)
+        }
+        _ = try await ExportRenderer().exportPackage(project: loaded, config: loaded.exportConfig, to: exportDir)
+        for file in ["annotated.png", "instructions.md", "annotations.json"] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: exportDir.appendingPathComponent(file).path))
+        }
+    }
+
+    private func makeFirstContractProject(scratch: URL) throws -> ProjectDocument {
+        let width = 1440, height = 900
+        let srcURL = scratch.appendingPathComponent("login-screen@2x.png")
+        try drawLoginScreen(at: srcURL, width: width, height: height)
+        let source = ImageAsset(
+            id: "source", role: .source, path: srcURL.path,
+            width: width, height: height, scale: 2, alignmentOffset: nil)
+
+        func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> RectValue {
+            RectValue(x: x, y: y, width: w, height: h)
+        }
+        // drawLoginScreen の要素位置（Image Coordinate）: ロゴ (496,220,120,32)、
+        // メール欄 (496,369,448,36)、主ボタン (496,532,448,44)。
+        let annotations = [
+            Annotation(
+                id: "A1", type: .spacing, mode: .single,
+                targetRect: rect(496, 532, 448, 44),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "Increase the space above the primary button from 8px to 32px.",
+                before: "The button crowds the password field.",
+                after: "The button has 32px of space above it.",
+                priority: .high, classification: nil, doNotChange: false,
+                tags: ["spacing", "button"], status: .confirmed, shape: .rect,
+                numericDelta: NumericDelta(property: "margin-top", beforeValue: 8, afterValue: 32, unit: "px")),
+            Annotation(
+                id: "A2", type: .copy, mode: .single,
+                targetRect: rect(496, 369, 448, 36),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "Change the email field placeholder to \"Work email\".",
+                before: "Email",
+                after: "Work email",
+                priority: .medium, classification: nil, doNotChange: false,
+                tags: ["copy"], status: .confirmed, shape: .rect),
+            Annotation(
+                id: "A3", type: .constraint, mode: .single,
+                targetRect: rect(496, 220, 120, 32),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "Keep the logo, its size and its position unchanged.",
+                before: nil, after: nil,
+                priority: .high, classification: nil, doNotChange: true,
+                tags: ["brand"], status: .confirmed, shape: .rect,
+                constraintReason: .brandLock)
+        ]
+
+        let zoomInsets = [
+            ZoomInset(id: "Z1", annotationId: "A1", title: "Button gap",
+                      beforeCropRect: rect(480, 480, 480, 120), afterCropRect: nil,
+                      variantCropRects: nil, magnification: 2.0,
+                      caption: "Space above the primary button"),
+            ZoomInset(id: "Z2", annotationId: "A2", title: "Email field",
+                      beforeCropRect: rect(480, 355, 480, 64), afterCropRect: nil,
+                      variantCropRects: nil, magnification: 2.0,
+                      caption: "Placeholder text")
+        ]
+
+        return ProjectDocument(
+            id: UUID(uuidString: "44444444-4444-4444-4444-444444444444")!,
+            schemaVersion: "1.3.0",
+            title: "First contract",
+            goal: "Give the sign-in button room and clarify the email field. Keep the logo as it is.",
+            screenName: "Login",
+            preparedBy: "PatchLens sample",
+            mode: .single,
+            images: [source],
+            annotations: annotations,
+            diffGroups: [],
+            zoomInsets: zoomInsets,
+            relations: [],
+            correspondences: [],
+            directives: [],
+            redactions: [],
+            verifyImageRef: nil,
+            verdicts: [],
+            round: 1,
+            roundHistory: [],
+            exportConfig: .default)
+    }
+
     // MARK: - Round-trip helper
 
     private func saveAndReload(_ project: ProjectDocument, to pkg: URL) throws -> ProjectDocument {

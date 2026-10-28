@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Open → Mark → Describe → Inspect → Export の主線だけを示す軽量なルート表示。
+/// Open → Mark → Describe → Inspect → Export → Verify の主線だけを示す軽量なルート表示。
+/// Verify は書き出した後の検収（docs/spec/15）。Conformance Pass が使えないモードでは出さない。
 struct MainEditorRouteBarView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
 
@@ -8,6 +9,8 @@ struct MainEditorRouteBarView: View {
         let id: String
         let label: String
         let isComplete: Bool
+        /// false の段は current にならず、淡色で表示する（Verify は書き出すまで待つ）。
+        var isAvailable = true
     }
 
     private var steps: [RouteStep] {
@@ -18,11 +21,20 @@ struct MainEditorRouteBarView: View {
             RouteStep(id: "describe", label: "Describe", isComplete: readiness.totalCount > 0 && readiness.needsWorkCount == 0),
             RouteStep(id: "inspect", label: "Inspect", isComplete: readiness.totalCount > 0 && readiness.invalidExclusionCount == 0 && readiness.blockingDiagnosticCount == 0),
             RouteStep(id: "export", label: "Export", isComplete: readiness.canExport)
-        ]
+        ] + verifyStep
+    }
+
+    private var verifyStep: [RouteStep] {
+        guard viewModel.conformancePassAvailable else { return [] }
+        return [RouteStep(id: "verify", label: "Verify",
+                          isComplete: !viewModel.project.verdicts.isEmpty,
+                          isAvailable: viewModel.isReadyToVerify)]
     }
 
     private var currentStepID: String {
-        steps.first(where: { !$0.isComplete })?.id ?? "export"
+        steps.first(where: { $0.isAvailable && !$0.isComplete })?.id
+            ?? steps.last(where: \.isAvailable)?.id
+            ?? "export"
     }
 
     var body: some View {
@@ -76,12 +88,35 @@ struct MainEditorRouteBarView: View {
                 .foregroundStyle(step.isComplete ? Color.green : isCurrent ? Color.accentColor : Color.secondary)
             Text(step.label)
                 .font(.caption.weight(isCurrent ? .semibold : .regular))
+            if step.id == "verify" {
+                verifyDetail(step)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
         .fixedSize()
         .background(isCurrent ? Color.accentColor.opacity(0.10) : Color.clear, in: Capsule())
-        .accessibilityLabel("Step \(number), \(step.label), \(step.isComplete ? "complete" : isCurrent ? "current" : "not complete")")
+        .opacity(step.isAvailable ? 1 : 0.55)
+        .accessibilityLabel("Step \(number), \(step.label), \(step.isComplete ? "complete" : isCurrent ? "current" : step.isAvailable ? "not complete" : "available after export")")
+        .modifier(VerifyStepAction(isEnabled: step.id == "verify" && step.isAvailable) {
+            viewModel.isVerifyPanelPresented = true
+        })
+    }
+
+    /// verdict があれば件数を、書き出し前なら次に来ることだけを添える。合否や点数にはしない（spec/15）。
+    @ViewBuilder
+    private func verifyDetail(_ step: RouteStep) -> some View {
+        if step.isComplete {
+            let counts = viewModel.verdictCounts
+            Text("✓ \(counts.satisfied) · ✗ \(counts.violated) · ? \(counts.unclear)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("\(counts.satisfied) satisfied, \(counts.violated) violated, \(counts.unclear) unclear")
+        } else if !step.isAvailable {
+            Text("after export")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var readinessSummary: some View {
@@ -96,5 +131,22 @@ struct MainEditorRouteBarView: View {
         .help("Included · Needs work · Excluded")
         .fixedSize()
         .accessibilityLabel("\(readiness.includedCount) included, \(readiness.needsWorkCount + readiness.invalidExclusionCount) need work, \(readiness.excludedCount) excluded")
+    }
+}
+
+/// Verify 段だけをクリックで Verify パネルへの入口にする。他の段は表示のみのまま。
+private struct VerifyStepAction: ViewModifier {
+    let isEnabled: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            Button(action: action) { content }
+                .buttonStyle(.plain)
+                .help("Open Verify to check the implementation against this contract")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            content
+        }
     }
 }

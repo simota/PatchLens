@@ -388,7 +388,7 @@
       font-size: .62rem;
       font-weight: 900;
     }
-    .hero-c1 .annotation-id, .proof-c1 .annotation-id {
+    .hero-c1 .annotation-id {
       background: var(--constraint-fill);
       box-shadow: 0 0 0 1px var(--constraint-fill);
     }
@@ -477,50 +477,8 @@
     }
     .artifact-head strong { color: var(--signal-text); }
     .artifact-head span { color: var(--ink-faint); }
-    .proof-shot {
-      min-width: 0;
-      min-height: 30rem;
-      position: relative;
-      border: 1px solid var(--line);
-      background: var(--canvas);
-    }
-    .proof-axis-x {
-      height: 2rem;
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      border-bottom: 1px solid var(--line);
-    }
-    .proof-axis-x span { border-inline-start: 1px solid var(--line); }
-    .proof-window {
-      position: absolute;
-      inset: 3.3rem 2.1rem 2rem;
-      border: 1px solid var(--line-strong);
-      background: var(--surface-strong);
-      box-shadow: .7rem .7rem 0 color-mix(in srgb, var(--line) 52%, transparent);
-    }
-    .proof-ui { min-height: calc(100% - 2rem); position: relative; padding: 1.2rem; }
-    .proof-a1 { inset: 62% auto auto 9%; width: 47%; height: 17%; border: 2px solid var(--signal-fill); }
-    .proof-a2 { inset: 41% auto auto 9%; width: 73%; height: 12%; border: 2px dashed var(--signal-fill); }
-    .proof-c1 {
-      inset: .7rem auto auto .7rem;
-      width: 38%; height: 2.1rem;
-      border: 2px dashed var(--constraint-fill);
-      background: color-mix(in srgb, var(--constraint-fill) 22%, transparent);
-    }
-    .sync-index { position: absolute; inset: .55rem auto auto .55rem; display: flex; gap: .35rem; }
-    .sync-index span {
-      min-width: 1.8rem;
-      height: 1.45rem;
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--signal-fill);
-      background: var(--surface);
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: .6rem;
-      font-weight: 900;
-    }
-    .sync-index .c1 { border-color: var(--constraint-fill); color: var(--constraint-text); }
+    .proof-image { display: block; min-width: 0; border: 1px solid var(--line); background: var(--canvas); }
+    .proof-image img { display: block; width: 100%; height: auto; }
     .artifact pre {
       min-width: 0;
       min-height: 12rem;
@@ -720,8 +678,8 @@
       .status-table td { overflow-wrap: anywhere; }
     }
     @media (forced-colors: active) {
-      .cta-enabled, .annotation-id, .sync-index span { border-color: ButtonText; }
-      .hero-c1, .proof-c1 { border-color: CanvasText; }
+      .cta-enabled, .annotation-id { border-color: ButtonText; }
+      .hero-c1 { border-color: CanvasText; }
     }
 
     @media (min-width: 48rem) {
@@ -749,11 +707,9 @@
       .cta-disabled, .cta-enabled { width: 100%; }
       .workbench { min-height: 27rem; box-shadow: .55rem .55rem 0 color-mix(in srgb, var(--line) 45%, transparent); }
       .mock-window { inset: 3.8rem .75rem 6rem 2.7rem; }
-      .mock-ui, .proof-ui { padding: .8rem; }
+      .mock-ui { padding: .8rem; }
       .artifact-tape span { flex-direction: column; align-items: flex-start; justify-content: center; gap: .08rem; }
       .sync-stage { box-shadow: .5rem .5rem 0 var(--canvas-deep); }
-      .proof-shot { min-height: 25rem; }
-      .proof-window { inset: 3.1rem .85rem 1.2rem; }
       .sync-rail { grid-template-columns: auto minmax(0, 1fr) auto; }
       .sync-rail i:nth-of-type(2), .sync-rail span:last-child { display: none; }
       .artifact pre { font-size: .8rem; }
@@ -903,67 +859,69 @@
     <section id="proof" class="section" data-purpose="artifact-proof" aria-labelledby="proof-title">
       <div class="shell">
         <div class="section-head">
-          <p class="concept-label">CONCEPT SAMPLE</p>
+          <p class="concept-label">GENERATED OUTPUT</p>
           <p class="eyebrow" data-index="02">one source / three synchronized views</p>
           <h2 id="proof-title">3つは、別々の資料ではない。</h2>
-          <p class="section-lede">A1・A2・C1を、視覚確認用の画像、人が読むMarkdown、機械可読なJSONで共有。同じIDをたどり、変更意図と制約の対応を確認できます。</p>
+          <p class="section-lede">合成画像の見本をPatchLensで実際に書き出した3ファイルです。変更のA1・A2と、DO NOT CHANGEのA3が、画像・Markdown・JSONで同じIDのまま並びます。</p>
         </div>
 
         <div class="sync-stage">
           <article class="artifact artifact-visual" aria-labelledby="visual-artifact">
             <header class="artifact-head"><strong id="visual-artifact">annotated.png</strong><span>visual view</span></header>
-            <div class="proof-shot" role="img" aria-label="A1とA2の変更対象、C1のDO NOT CHANGE領域を示す注釈画像の概念例">
-              <div class="proof-axis-x" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-              <div class="sync-index" aria-hidden="true"><span>A1</span><span>A2</span><span class="c1">C1</span></div>
-              <div class="proof-window" aria-hidden="true">
-                <div class="window-bar"><i></i><i></i><i></i></div>
-                <div class="proof-ui">
-                  <div class="ui-logo"></div>
-                  <div class="ui-title"></div>
-                  <div class="ui-copy"></div>
-                  <div class="ui-field"></div>
-                  <div class="ui-field"></div>
-                  <div class="ui-button"></div>
-                  <div class="annotation proof-c1"><span class="annotation-id">C1</span><span class="constraint-label">DO NOT CHANGE</span></div>
-                  <div class="annotation proof-a2"><span class="annotation-id">A2</span></div>
-                  <div class="annotation proof-a1"><span class="annotation-id">A1</span><span class="reticle"></span></div>
-                </div>
-              </div>
-            </div>
+            <a class="proof-image" href="first-contract/annotated.png" aria-label="annotated.png を原寸で開く">
+              <img src="first-contract/annotated.png" width="5200" height="4426" loading="lazy" decoding="async" alt="合成のログイン画面に、変更A1（主ボタン上の余白）とA2（メール欄のプレースホルダ）、変更しないA3（ロゴ）のバッジと右側の指示一覧を焼き込んだ書き出し画像">
+            </a>
           </article>
 
           <article class="artifact" aria-labelledby="markdown-artifact">
-            <header class="artifact-head"><strong id="markdown-artifact">instructions.md</strong><span>human-readable</span></header>
-            <pre tabindex="0" role="region" aria-labelledby="markdown-artifact"><code><span class="code-id">## A1 · Primary action</span>
-- Action: move
-- Target: (x:72, y:244, w:144, h:44)
-- Destination: y + 20
+            <header class="artifact-head"><strong id="markdown-artifact">instructions.md</strong><span>human-readable · 抜粋</span></header>
+            <pre tabindex="0" role="region" aria-labelledby="markdown-artifact"><code>## Changes
 
-<span class="code-id">## A2 · Helper text</span>
-- Action: replace copy
-- Keep alignment with A1
+<span class="code-id">### A1 - Spacing</span>
+Instruction: Increase the space above the primary button from 8px to 32px.
+Target: x=496, y=532, w=448, h=44
+…
+Delta: margin-top 8px -&gt; 32px
 
-<span class="code-lock">## C1 · Logo region</span>
-- DO NOT CHANGE</code></pre>
+<span class="code-id">### A2 - Copy</span>
+Instruction: Change the email field placeholder to "Work email".
+…
+
+## Do not change
+- <span class="code-lock">A3</span>: Keep the logo, its size and its position unchanged. (reason: brand-lock)</code></pre>
           </article>
 
           <article class="artifact" aria-labelledby="json-artifact">
-            <header class="artifact-head"><strong id="json-artifact">annotations.json</strong><span>machine-readable</span></header>
-            <pre tabindex="0" role="region" aria-labelledby="json-artifact"><code>{
-  "annotations": [
-    { "id": <span class="code-id">"A1"</span>, "changeType": "move",
-      "targetRect": [72, 244, 144, 44] },
-    { "id": <span class="code-id">"A2"</span>, "changeType": "replace" },
-    { "id": <span class="code-lock">"C1"</span>, "doNotChange": true }
-  ]
-}</code></pre>
+            <header class="artifact-head"><strong id="json-artifact">annotations.json</strong><span>machine-readable · 抜粋</span></header>
+            <pre tabindex="0" role="region" aria-labelledby="json-artifact"><code>  "annotations" : [
+    {
+      "doNotChange" : false,
+      "id" : <span class="code-id">"A1"</span>,
+      …
+      "type" : "spacing"
+    },
+    {
+      "doNotChange" : false,
+      "id" : <span class="code-id">"A2"</span>,
+      …
+      "type" : "copy"
+    },
+    {
+      "doNotChange" : true,
+      "id" : <span class="code-lock">"A3"</span>,
+      …
+      "reason" : "brandLock",
+      …
+      "type" : "constraint"
+    }
+  ],</code></pre>
           </article>
 
           <div class="sync-rail" aria-hidden="true">
-            <span><b>A1 / C1</b> visual</span><i></i><span><b>A1 / C1</b> markdown</span><i></i><span><b>A1 / C1</b> json</span>
+            <span><b>A1 / A3</b> visual</span><i></i><span><b>A1 / A3</b> markdown</span><i></i><span><b>A1 / A3</b> json</span>
           </div>
         </div>
-        <p class="concept-note"><strong>CONCEPT SAMPLE:</strong> 出力の対応関係を説明するために簡略化した概念例です。完全なデータ形式は<a href="https://github.com/simota/PatchLens/tree/main/docs/schemas">JSON Schema</a>と<a href="https://github.com/simota/PatchLens/tree/main/samples">合成サンプル</a>で確認できます。</p>
+        <p class="concept-note"><strong>GENERATED OUTPUT:</strong> リポジトリの合成見本 <a href="https://github.com/simota/PatchLens/tree/main/samples/FirstContract.patchlens">samples/FirstContract.patchlens</a> を <code>make samples</code> で書き出したものです。Markdown と JSON は「…」の箇所を省いた抜粋で、全文は <a href="first-contract/instructions.md">instructions.md</a>・<a href="first-contract/annotations.json">annotations.json</a> で確認できます。データ形式は<a href="https://github.com/simota/PatchLens/tree/main/docs/schemas">JSON Schema</a>を参照してください。</p>
       </div>
     </section>
 

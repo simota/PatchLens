@@ -1,0 +1,151 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "after" : "The button has 32px of space above it.",
+      "before" : "The button crowds the password field.",
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "Increase the space above the primary button from 8px to 32px.",
+      "mode" : "single",
+      "numericDelta" : {
+        "afterValue" : 32,
+        "beforeValue" : 8,
+        "property" : "margin-top",
+        "unit" : "px"
+      },
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "spacing",
+        "button"
+      ],
+      "targetRect" : {
+        "height" : 44,
+        "width" : 448,
+        "x" : 496,
+        "y" : 532
+      },
+      "type" : "spacing"
+    },
+    {
+      "after" : "Work email",
+      "before" : "Email",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "Change the email field placeholder to \"Work email\".",
+      "mode" : "single",
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "copy"
+      ],
+      "targetRect" : {
+        "height" : 36,
+        "width" : 448,
+        "x" : 496,
+        "y" : 369
+      },
+      "type" : "copy"
+    },
+    {
+      "constraintReason" : "brandLock",
+      "doNotChange" : true,
+      "id" : "A3",
+      "instruction" : "Keep the logo, its size and its position unchanged.",
+      "mode" : "single",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "brand"
+      ],
+      "targetRect" : {
+        "height" : 32,
+        "width" : 120,
+        "x" : 496,
+        "y" : 220
+      },
+      "type" : "constraint"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "diffGroups" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "Give the sign-in button room and clarify the email field. Keep the logo as it is.",
+  "id" : "44444444-4444-4444-4444-444444444444",
+  "images" : [
+    {
+      "height" : 900,
+      "id" : "source",
+      "path" : "images\/login-screen@2x.png",
+      "role" : "source",
+      "scale" : 2,
+      "width" : 1440
+    }
+  ],
+  "mode" : "single",
+  "preparedBy" : "PatchLens sample",
+  "redactions" : [
+
+  ],
+  "relations" : [
+
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.5.0",
+  "screenName" : "Login",
+  "title" : "First contract",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+    {
+      "annotationId" : "A1",
+      "beforeCropRect" : {
+        "height" : 120,
+        "width" : 480,
+        "x" : 480,
+        "y" : 480
+      },
+      "caption" : "Space above the primary button",
+      "id" : "Z1",
+      "magnification" : 2,
+      "title" : "Button gap"
+    },
+    {
+      "annotationId" : "A2",
+      "beforeCropRect" : {
+        "height" : 64,
+        "width" : 480,
+        "x" : 480,
+        "y" : 355
+      },
+      "caption" : "Placeholder text",
+      "id" : "Z2",
+      "magnification" : 2,
+      "title" : "Email field"
+    }
+  ]
+}

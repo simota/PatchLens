@@ -432,4 +432,81 @@ final class FollowUpRoundTests: XCTestCase {
         XCTAssertEqual(moved.targetRect, rect,
                        "アライメント不能時は rect を据え置く（同寸再スクショ前提のフォールバック）")
     }
+
+    // MARK: - Visibility of the loop (Route Bar Verify step / promoted IDs)
+
+    /// 昇格は help テキストでしか見えなかった。次ラウンドの採点前に、Do Not Change になった ID と
+    /// 繰り越した ID を名指しする。元から制約だった注釈は「now Do Not Change」に含めても事実と矛盾しない。
+    @MainActor
+    func testFollowUpRoundSummary_NamesPromotedAndCarriedIDs() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.annotations = [change("A1"), change("A2"), change("A3")]
+        vm.project.verdicts = [
+            ConformanceVerdict(annotationID: "A1", verdict: .satisfied, changedPixelRatio: 0.3, source: .auto),
+            ConformanceVerdict(annotationID: "A2", verdict: .violated, changedPixelRatio: 0.0, source: .auto),
+            ConformanceVerdict(annotationID: "A3", verdict: .satisfied, changedPixelRatio: 0.3, source: .auto)
+        ]
+        vm.project.verifyImageRef = dummyVerifyAsset()
+        XCTAssertNil(vm.followUpRoundSummary, "Round 1 の採点中は直前ラウンドが無い")
+
+        vm.startFollowUpRound()
+
+        XCTAssertEqual(vm.followUpRoundSummary, "Round 2 — A1, A3 now Do Not Change · A2 carried forward")
+
+        // 次ラウンドを採点したら、roundSummary が現ラウンドを語る。
+        vm.project.verdicts = [ConformanceVerdict(annotationID: "A2", verdict: .satisfied, changedPixelRatio: 0.3, source: .auto)]
+        XCTAssertNil(vm.followUpRoundSummary)
+    }
+
+    /// 昇格後に利用者が Do Not Change を外した注釈は、名指ししない。
+    @MainActor
+    func testFollowUpRoundSummary_OmitsIDsUnlockedByUser() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.annotations = [change("A1"), change("A2")]
+        vm.project.verdicts = [
+            ConformanceVerdict(annotationID: "A1", verdict: .satisfied, changedPixelRatio: 0.3, source: .auto),
+            ConformanceVerdict(annotationID: "A2", verdict: .unclear, changedPixelRatio: 0.05, source: .auto)
+        ]
+        vm.project.verifyImageRef = dummyVerifyAsset()
+        vm.startFollowUpRound()
+
+        vm.updateDoNotChange(false, for: "A1")
+
+        XCTAssertEqual(vm.followUpRoundSummary, "Round 2 — A2 carried forward")
+    }
+
+    /// Verify 段は書き出す前に current にしない。書き出し済み・検証像あり・verdict ありのどれかで到達可能。
+    @MainActor
+    func testIsReadyToVerify_FollowsExportAndRound() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.annotations = [change("A1")]
+        XCTAssertFalse(vm.isReadyToVerify, "書き出し前")
+
+        vm.lastExportMarker = (vm.documentGeneration, vm.project.round)
+        XCTAssertTrue(vm.isReadyToVerify, "現ラウンドを書き出し済み")
+
+        vm.project.verdicts = [ConformanceVerdict(annotationID: "A1", verdict: .violated, changedPixelRatio: 0, source: .auto)]
+        vm.project.verifyImageRef = dummyVerifyAsset()
+        vm.startFollowUpRound()
+        XCTAssertFalse(vm.isReadyToVerify, "Round 2 はまだ書き出していない")
+
+        let off = ProjectViewModel(featureFlags: flags(on: false))
+        off.lastExportMarker = (off.documentGeneration, off.project.round)
+        XCTAssertFalse(off.isReadyToVerify, "Conformance Pass が無効なら Verify 段を出さない")
+    }
+
+    @MainActor
+    func testVerdictCounts() {
+        let vm = ProjectViewModel(featureFlags: flags(on: true))
+        vm.project.verdicts = [
+            ConformanceVerdict(annotationID: "A1", verdict: .satisfied, changedPixelRatio: 0.3, source: .auto),
+            ConformanceVerdict(annotationID: "A2", verdict: .satisfied, changedPixelRatio: 0.3, source: .human),
+            ConformanceVerdict(annotationID: "A3", verdict: .violated, changedPixelRatio: 0, source: .auto),
+            ConformanceVerdict(annotationID: "A4", verdict: .unclear, changedPixelRatio: 0.05, source: .auto)
+        ]
+        let counts = vm.verdictCounts
+        XCTAssertEqual(counts.satisfied, 2)
+        XCTAssertEqual(counts.violated, 1)
+        XCTAssertEqual(counts.unclear, 1)
+    }
 }

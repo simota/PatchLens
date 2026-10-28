@@ -197,7 +197,12 @@ struct VerifyPanelView: View {
     /// ボタンは `canStartFollowUpRound`（未解決が残るときのみ）で活性化する。
     private var followUpFooter: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if project.round > 1 || !viewModel.project.verdicts.isEmpty {
+            if let followUpSummary = viewModel.followUpRoundSummary {
+                Text(followUpSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if project.round > 1 || !viewModel.project.verdicts.isEmpty {
                 Text(viewModel.roundSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -213,7 +218,7 @@ struct VerifyPanelView: View {
                 Button("Generate Follow-up Round") { viewModel.startFollowUpRound() }
                     .disabled(!viewModel.canStartFollowUpRound || isRunning || isImporting)
                     .help("Carry violated/unclear annotations into a new round; resolved areas become "
-                        + "Do-Not-Change constraints. The verify image becomes the new baseline.")
+                        + "Do Not Change. The verify image becomes the new baseline.")
             }
         }
         .padding(16)
@@ -245,9 +250,24 @@ struct VerifyPanelView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // 変更禁止を先に検収する（conformance.md の Violated Constraints 節と同じ順序）。
+                let constraints = gradable.filter(\.doNotChange)
+                let changes = gradable.filter { !$0.doNotChange }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(gradable) { annotation in
+                        if !constraints.isEmpty {
+                            Label(constraintSummary(constraints), systemImage: "lock.fill")
+                                .font(.subheadline.weight(.semibold))
+                            ForEach(constraints) { annotation in
+                                verdictRow(annotation)
+                            }
+                            if !changes.isEmpty {
+                                Text("Changes")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.top, 6)
+                            }
+                        }
+                        ForEach(changes) { annotation in
                             verdictRow(annotation)
                         }
                     }
@@ -255,6 +275,18 @@ struct VerifyPanelView: View {
                 }
             }
         }
+    }
+
+    /// 例: "Do Not Change — 1 held · 1 violated"。未採点・unclear は件数があるときだけ添える。
+    private func constraintSummary(_ constraints: [Annotation]) -> String {
+        let verdicts = constraints.map { viewModel.verdict(for: $0.id)?.verdict }
+        var parts = ["\(verdicts.filter { $0 == .satisfied }.count) held",
+                     "\(verdicts.filter { $0 == .violated }.count) violated"]
+        let unclear = verdicts.filter { $0 == .unclear }.count
+        if unclear > 0 { parts.append("\(unclear) unclear") }
+        let pending = verdicts.filter { $0 == nil }.count
+        if pending > 0 { parts.append("\(pending) not checked") }
+        return "Do Not Change — " + parts.joined(separator: " · ")
     }
 
     @ViewBuilder

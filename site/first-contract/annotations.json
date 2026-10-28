@@ -1,0 +1,72 @@
+{
+  "annotations" : [
+    {
+      "after" : "The button has 32px of space above it.",
+      "before" : "The button crowds the password field.",
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "Increase the space above the primary button from 8px to 32px.",
+      "numericDelta" : {
+        "afterValue" : 32,
+        "beforeValue" : 8,
+        "property" : "margin-top",
+        "unit" : "px"
+      },
+      "priority" : "high",
+      "rect" : {
+        "height" : 44,
+        "width" : 448,
+        "x" : 496,
+        "y" : 532
+      },
+      "type" : "spacing"
+    },
+    {
+      "after" : "Work email",
+      "before" : "Email",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "Change the email field placeholder to \"Work email\".",
+      "priority" : "medium",
+      "rect" : {
+        "height" : 36,
+        "width" : 448,
+        "x" : 496,
+        "y" : 369
+      },
+      "type" : "copy"
+    },
+    {
+      "doNotChange" : true,
+      "id" : "A3",
+      "instruction" : "Keep the logo, its size and its position unchanged.",
+      "priority" : "high",
+      "reason" : "brandLock",
+      "rect" : {
+        "height" : 32,
+        "width" : 120,
+        "x" : 496,
+        "y" : 220
+      },
+      "type" : "constraint"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "excludedAnnotations" : [
+
+  ],
+  "goal" : "Give the sign-in button room and clarify the email field. Keep the logo as it is.",
+  "imageHeight" : 900,
+  "imageWidth" : 1440,
+  "mode" : "single",
+  "relations" : [
+
+  ],
+  "schemaVersion" : "1.5.0",
+  "screenName" : "Login"
+}

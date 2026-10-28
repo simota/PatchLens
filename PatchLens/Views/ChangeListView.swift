@@ -67,6 +67,13 @@ struct ChangeListView: View {
                     Image(systemName: annotation.status.systemImage)
                         .foregroundStyle(isSelected ? Color.primary : statusColor(annotation.status))
                 }
+                if annotation.doNotChange {
+                    Image(systemName: "lock.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Do Not Change")
+                        .accessibilityHidden(true)
+                }
                 Spacer(minLength: 4)
                 Text(annotation.status.displayName)
                     .font(.caption.weight(.medium))
@@ -146,7 +153,8 @@ struct ChangeListView: View {
 
     private func accessibilityLabel(for annotation: Annotation) -> String {
         let label = viewModel.project.annotationDisplayLabel(for: annotation.id)
-        return "\(label), \(annotation.type.rawValue), \(annotation.status.displayName), \(annotation.priority.rawValue) priority, \(summary(for: annotation))"
+        let intent = annotation.doNotChange ? "Do Not Change, " : ""
+        return "\(label), \(intent)\(annotation.type.rawValue), \(annotation.status.displayName), \(annotation.priority.rawValue) priority, \(summary(for: annotation))"
     }
 
     private func statusColor(_ status: AnnotationStatus) -> Color {

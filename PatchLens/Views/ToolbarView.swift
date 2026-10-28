@@ -7,14 +7,12 @@ struct ToolbarView: View {
     @State private var exportErrorMessage: String?
     @State private var imageImportErrorMessage: String?
     /// R-3: 書き出し前プレビュー（instructions.md + 可読性診断）シートの表示状態。
-    @State private var showPreview = false
     /// Export 実行中フラグ。出力フォルダ名が分単位のため、並行実行すると同一フォルダへ
     /// 書き込みが競合し得る。実行中はボタンを無効化して再入を防ぐ。
     @State private var isExporting = false
     /// XCUITest のパネル迂回 export が完了したことを condition-based wait で観測する。
     @State private var uiTestExportCompleted = false
     /// Conformance Pass の Verify パネル表示状態（flag-gated）。
-    @State private var showVerify = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -28,7 +26,7 @@ struct ToolbarView: View {
                     projectActions
                 }
                 Spacer(minLength: 8)
-                Button { showPreview = true } label: {
+                Button { viewModel.isPreflightPresented = true } label: {
                     Label("Preview", systemImage: "eye")
                 }
                 .accessibilityLabel("Open Visual Preflight")
@@ -90,13 +88,13 @@ struct ToolbarView: View {
         .padding(12)
         .background(Color(nsColor: .controlBackgroundColor))
         .accessibilityIdentifier("editor-toolbar")
-        .sheet(isPresented: $showPreview) {
+        .sheet(isPresented: $viewModel.isPreflightPresented) {
             // R-3: 現在の viewModel.project を、貼る前に確認できる形でプレビューする。
-            ExportPreviewView(isPresented: $showPreview)
+            ExportPreviewView(isPresented: $viewModel.isPreflightPresented)
                 .environmentObject(viewModel)
         }
-        .sheet(isPresented: $showVerify) {
-            VerifyPanelView(isPresented: $showVerify)
+        .sheet(isPresented: $viewModel.isVerifyPanelPresented) {
+            VerifyPanelView(isPresented: $viewModel.isVerifyPanelPresented)
                 .environmentObject(viewModel)
         }
         .errorAlert("Export Failed", message: $exportErrorMessage)
@@ -125,7 +123,7 @@ struct ToolbarView: View {
                 Button("Add Panel", action: addVariantPanel)
             }
             if viewModel.conformancePassAvailable {
-                Button("Verify") { showVerify = true }
+                Button("Verify") { viewModel.isVerifyPanelPresented = true }
             }
         } label: {
             Label("Actions", systemImage: "ellipsis.circle")

@@ -50,4 +50,22 @@ final class OpenProjectReflectionTests: XCTestCase {
     func testSharedViewModelIsStableSingleton() {
         XCTAssertTrue(ProjectViewModel.shared === ProjectViewModel.shared)
     }
+
+    /// 同梱見本は未保存の新規ドキュメントとして開き、同梱物へ書き戻す保存先を持たない。
+    /// 開いた直後に書き出しゲートを通る（空状態から Visual Preflight へそのまま進める）。
+    @MainActor
+    func testOpenSampleProjectOpensBundledContractAsUntitled() throws {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .variants)
+
+        try vm.openSampleProject()
+
+        XCTAssertNil(vm.currentFileURL, "Save must ask for a location instead of writing into the app bundle")
+        XCTAssertFalse(vm.hasUnsavedChanges)
+        XCTAssertEqual(vm.editorMode, .single)
+        XCTAssertEqual(vm.project.annotations.map(\.id), ["A1", "A2", "A3"])
+        XCTAssertEqual(vm.project.annotations.filter(\.doNotChange).map(\.id), ["A3"])
+        XCTAssertNotNil(vm.image(for: .source), "The bundled synthetic screenshot must load")
+        XCTAssertTrue(vm.exportReadiness.canExport)
+    }
 }

@@ -84,6 +84,24 @@ extension ProjectViewModel {
         setCurrentFile(url, startAccessing: true)
         // setCurrentFile が保持アクセスを開始済みなので、preflight 分は解放して釣り合いを取る。
         if didStartPreflight { url.stopAccessingSecurityScopedResource() }
+        adoptLoadedProject(loaded)
+        // setCurrentFile(startAccessing: true) 後なので bookmark 生成権限がある。
+        RecentProjectsStore().add(url)
+    }
+
+    /// アプリ同梱の合成見本（FirstContract.patchlens）を未保存の新規ドキュメントとして開く。
+    /// 保存先を持たせないので、Save は場所を尋ね、同梱物には書き戻さない。最近使った項目にも載せない。
+    func openSampleProject() throws {
+        guard let url = Bundle.main.url(forResource: "FirstContract", withExtension: "patchlens") else {
+            throw PatchLensError.projectLoadFailed(Bundle.main.bundleURL)
+        }
+        let loaded = try projectStore.load(from: url)
+        setCurrentFile(nil)
+        adoptLoadedProject(loaded)
+    }
+
+    /// 読み込んだドキュメントを現在のドキュメントとして採用する（Open と見本の共通部分）。
+    private func adoptLoadedProject(_ loaded: ProjectDocument) {
         bumpDocumentGeneration()
         project = loaded
         persistedSnapshot = loaded
@@ -105,8 +123,6 @@ extension ProjectViewModel {
         // ファイル境界: 別ドキュメントを跨いだ Undo を防ぐため履歴を破棄する。
         history.reset(to: project)
         refreshUndoFlags()
-        // setCurrentFile(startAccessing: true) 後なので bookmark 生成権限がある。
-        RecentProjectsStore().add(url)
     }
 
     /// `directory` はユーザが選んだ出力先（親）。その直下に `<Title>_<timestamp>` の専用フォルダを
@@ -116,11 +132,15 @@ extension ProjectViewModel {
         let exportDir = try createExportDirectory(in: directory, folderName: folderName)
         do {
             // featureFlags を渡し、フラグ ON かつ verdict ありのとき conformance.md も出力する。
-            return try await ExportRenderer(featureFlags: featureFlags).exportPackage(
+            let generation = documentGeneration
+            let round = project.round
+            let result = try await ExportRenderer(featureFlags: featureFlags).exportPackage(
                 project: project,
                 config: project.exportConfig,
                 to: exportDir
             )
+            lastExportMarker = (generation, round)
+            return result
         } catch {
             // 各ファイルは先頭から順に書くため、途中で失敗すると instructions.md 等だけがあり
             // manifest.json / README.md の無いフォルダが残る。エージェントは完成品と区別できない。

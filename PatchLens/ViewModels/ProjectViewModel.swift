@@ -174,6 +174,14 @@ final class ProjectViewModel: ObservableObject {
     /// ときの警告メッセージ。spec/18 の方針どおり LLM 向け Export 自体は成功しているため、
     /// ブロッキング alert ではなく EditorView の一時トーストで通知する（ToolbarView.exportPackage）。
     @Published var lastExportWarningMessage: String?
+    /// Verify パネルの表示状態。Toolbar の Actions メニューと Route Bar の Verify 段の両方から開くため VM に置く。
+    @Published var isVerifyPanelPresented = false
+    /// Visual Preflight の表示状態。Toolbar の Preview と、見本を開いた直後の自動表示の両方から開くため VM に置く。
+    @Published var isPreflightPresented = false
+    /// 直近に Export した時点のドキュメント世代とラウンド。永続化しない。
+    /// Route Bar はこれが現在の世代・ラウンドと一致するときだけ Verify 段を current にする
+    /// （書き出す前に検収を促さない。Follow-up Round で round が進むと自然に外れる）。
+    @Published var lastExportMarker: (generation: Int, round: Int)?
     /// relation ツールで 1 つ目に選んだ注釈（from 側）。2 つ目をタップすると Relation を確定し nil に戻す。
     @Published var pendingRelationFromID: Annotation.ID?
     /// 次に作成する Relation の kind。ツールバーで作成前に選べ、updateRelationKind で last-used を保持する（R-4）。

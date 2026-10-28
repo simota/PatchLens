@@ -9,6 +9,29 @@ extension InspectorView {
         // 複数行の修正指示（Enter で改行）を書けるよう TextEditor を使う。TextEditor は
         // プレースホルダを持たないため、空のとき placeholderText を非操作オーバーレイで重ねる。
         let instruction = instructionBinding(for: annotation)
+        // 実装契約の両半分（変更 / 変更禁止）を、描いた直後の最初の判断として示す。
+        Picker("Intent", selection: doNotChangeBinding(for: annotation)) {
+            Text("Change").tag(false)
+            Label("Do Not Change", systemImage: "lock.fill").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel("Change or Do Not Change")
+        .accessibilityIdentifier("annotation-intent-picker")
+
+        // R-5: 変更禁止のときだけ、なぜ触らないかの構造化理由を選ばせる。
+        if current.doNotChange {
+            Picker("Reason", selection: constraintReasonBinding(for: annotation)) {
+                ForEach(ConstraintReason.allCases, id: \.self) { reason in
+                    Text(reason.displayName).tag(reason)
+                }
+            }
+            Text("Do Not Change keeps this region out of the agent's edits.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+
         VStack(alignment: .leading, spacing: 6) {
             Text(annotation.shape == .text ? "Label text" : "Instruction")
                 .font(.subheadline.weight(.medium))
@@ -79,18 +102,6 @@ extension InspectorView {
                 }
             }
 
-            Toggle("Keep unchanged", isOn: doNotChangeBinding(for: annotation))
-
-            // R-5: 変更禁止のときだけ、なぜ触らないかの構造化理由を選ばせる。
-            let isLocked = currentAnnotation(for: annotation.id)?.doNotChange ?? annotation.doNotChange
-            if isLocked {
-                Picker("Reason", selection: constraintReasonBinding(for: annotation)) {
-                    ForEach(ConstraintReason.allCases, id: \.self) { reason in
-                        Text(reason.displayName).tag(reason)
-                    }
-                }
-            }
-
             if annotation.type == .move {
                 moveDestinationRows(for: annotation)
             }
@@ -117,7 +128,7 @@ extension InspectorView {
 
     private func detailsSummary(for annotation: Annotation) -> String? {
         var parts: [String] = []
-        if annotation.doNotChange { parts.append("Keep unchanged") }
+        if annotation.doNotChange { parts.append("Do Not Change") }
         if annotation.destinationRect != nil || annotation.destinationAnchor != nil || annotation.moveDelta != nil {
             parts.append("Move set")
         }

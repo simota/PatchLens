@@ -63,6 +63,21 @@
 | Redaction | M1（blur） |
 | メタデータ | goal（日本語）あり |
 
+### `FirstContract.patchlens`（mode: `single`）
+
+初回体験用の最小の実装契約。アプリに同梱され、single モードの空キャンバスの「Open the sample contract」と
+File > Open Sample Contract から開けます（保存先を持たない新規ドキュメントとして開き、同梱物へは書き戻しません）。
+
+| 確認できること | 内容 |
+|---|---|
+| 変更 2 件 | A1 spacing（主ボタン上の余白 8px → 32px、numericDelta 付き）/ A2 copy（メール欄のプレースホルダ） |
+| Do Not Change 1 件 | A3（`brandLock`、ロゴ） |
+| ZoomInset | Z1（A1）/ Z2（A2） |
+| 書き出しゲート | 警告なしでそのまま書き出せる（生成テストで assert） |
+
+同じ生成で実エクスポートも作り、`annotated.png`・`instructions.md`・`annotations.json` を
+`site/first-contract/` へ置きます。サイトの「3つは、別々の資料ではない。」節はこの実出力を載せています。
+
 ## 再生成方法
 
 ```sh

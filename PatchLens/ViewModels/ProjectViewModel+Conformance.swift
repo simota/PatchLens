@@ -130,6 +130,46 @@ extension ProjectViewModel {
             && project.verdicts.contains { $0.verdict == .violated || $0.verdict == .unclear }
     }
 
+    /// 現在のラウンドを書き出し済みか（Route Bar の Verify 段を current にできるか）。
+    /// 検証像や verdict が既にあれば、再オープン後でも検収の途中として扱う。
+    var isReadyToVerify: Bool {
+        guard conformancePassAvailable else { return false }
+        if project.verifyImageRef != nil || !project.verdicts.isEmpty { return true }
+        guard let marker = lastExportMarker else { return false }
+        return marker.generation == documentGeneration && marker.round == project.round
+    }
+
+    /// 現ラウンドの verdict 件数（Route Bar の Verify 段に添える）。
+    var verdictCounts: (satisfied: Int, violated: Int, unclear: Int) {
+        project.verdicts.reduce(into: (0, 0, 0)) { counts, verdict in
+            switch verdict.verdict {
+            case .satisfied: counts.0 += 1
+            case .violated: counts.1 += 1
+            case .unclear: counts.2 += 1
+            }
+        }
+    }
+
+    /// 直前ラウンドで Do Not Change になった注釈と、繰り越した注釈を ID で名指しする 1 行。
+    /// 昇格は help テキストでしか見えなかったため、次ラウンドの採点前（verdicts が空）にここで示す。
+    /// 採点後は roundSummary が現ラウンドを語る。
+    var followUpRoundSummary: String? {
+        guard project.verdicts.isEmpty,
+              let last = project.roundHistory.last, last.round == project.round - 1 else { return nil }
+        let doNotChangeIDs = Set(project.annotations.filter(\.doNotChange).map(\.id))
+        let lockedIDs = VerifyContract.sortedAnnotationIDs(last.verdicts
+            .filter { $0.verdict == .satisfied && doNotChangeIDs.contains($0.annotationID) }
+            .map(\.annotationID))
+        let labels: ([String]) -> String = { ids in
+            ids.map { self.project.annotationDisplayLabel(for: $0) }.joined(separator: ", ")
+        }
+        var parts: [String] = []
+        if !lockedIDs.isEmpty { parts.append("\(labels(lockedIDs)) now Do Not Change") }
+        if !last.residualIDs.isEmpty { parts.append("\(labels(last.residualIDs)) carried forward") }
+        guard !parts.isEmpty else { return nil }
+        return "Round \(project.round) — " + parts.joined(separator: " · ")
+    }
+
     /// 現ラウンドの解決/残差サマリ。出力ヘッダ・UI に使う human-readable な 1 行。
     var roundSummary: String {
         let total = project.verdicts.count

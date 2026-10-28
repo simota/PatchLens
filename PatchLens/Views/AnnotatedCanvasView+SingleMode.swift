@@ -23,12 +23,6 @@ extension AnnotatedCanvasView {
 
         ZStack(alignment: .topLeading) {
             Color(nsColor: .underPageBackgroundColor)
-            if image == nil {
-                CanvasEmptyState(
-                    title: "Start with a screenshot",
-                    message: "Drop an image here or choose Open Image. Then mark an area to describe a change."
-                )
-            }
             ImageLayerView(image: image, mapper: mapper, imageSize: imageSize)
             DiffLayerView(mapper: mapper)
             AnnotationLayerView(mapper: mapper)
@@ -56,6 +50,14 @@ extension AnnotatedCanvasView {
                     .stroke(Color(cgColor: BadgeStyle.color(0x2563EB)).opacity(0.85),
                             style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 4]))
                     .allowsHitTesting(false)
+            }
+            // 見本リンクをクリックできるよう、空状態は最前面に置く（文言部分は hit test を通さない）。
+            if image == nil {
+                CanvasEmptyState(
+                    title: "Mark what should change — and what must stay.",
+                    message: "Drop a screenshot or choose Open Image, press R to mark an area, then choose Change or Do Not Change.",
+                    action: ("Open the sample contract", { PatchLensFileCommands.openSampleContract(viewModel) })
+                )
             }
         }
         .frame(width: proxy.size.width, height: proxy.size.height)

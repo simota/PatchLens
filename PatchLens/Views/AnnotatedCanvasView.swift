@@ -108,25 +108,34 @@ struct CanvasEmptyState: View {
     let title: String
     let message: String
     var systemImage = "photo.badge.plus"
+    /// 空状態から直接たどれる操作（single モードの同梱見本など）。nil なら表示のみ。
+    var action: (title: String, perform: () -> Void)?
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.headline)
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.headline)
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .allowsHitTesting(false)
+            if let action {
+                Button(action.title, action: action.perform)
+                    .buttonStyle(.link)
+                    .accessibilityIdentifier("canvas-empty-state-action")
+            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 280)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
-        .allowsHitTesting(false)
     }
 }

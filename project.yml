@@ -31,6 +31,10 @@ targets:
         # 二重にコピーされないよう sources からは除外する。
         excludes:
           - Info.plist
+      # 初回の空状態から開く合成見本（make samples が生成）。開くときは読み込むだけで書き戻さない。
+      - path: samples/FirstContract.patchlens
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.patchlens.PatchLens
