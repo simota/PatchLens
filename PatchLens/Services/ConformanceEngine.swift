@@ -23,12 +23,12 @@ struct ConformanceEngine {
         static let `default` = Thresholds()
     }
 
-    private let diffEngine: DiffEngineProtocol
+    private let diffEngine: DiffEngine
     private let diffOptions: DiffOptions
     private let thresholds: Thresholds
 
     init(
-        diffEngine: DiffEngineProtocol = DiffEngine(),
+        diffEngine: DiffEngine = DiffEngine(),
         diffOptions: DiffOptions = .default,
         thresholds: Thresholds = .default
     ) {

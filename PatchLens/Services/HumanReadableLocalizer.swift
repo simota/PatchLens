@@ -9,24 +9,6 @@ import Foundation
 /// - 元データが英語のままなら警告は Diagnostics 側に任せ、ここではフォールバックを返す（spec/18 §エラー処理）。
 struct HumanReadableLocalizer {
 
-    // MARK: - 注釈見出し（spec/18 §文体ガイド）
-
-    /// 注釈見出し用の短い日本語ラベル（「移動」「文言変更」「保護」など）。
-    /// "変更 N: <要約>" の <要約> 部分（spec/18 §文体ガイド）として使う。
-    func headlineJa(for annotation: Annotation) -> String {
-        let typeLabel = typeLabelJa(annotation.type)
-        let trimmed = annotation.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return typeLabel
-        }
-        // 本文の一行目を見出しに転記する（行内改行は除去、長文は呼び出し側で折りたたみ）。
-        let firstLine = trimmed
-            .split(whereSeparator: { $0.isNewline })
-            .first
-            .map(String.init) ?? trimmed
-        return "\(typeLabel)：\(firstLine)"
-    }
-
     // MARK: - type → 日本語ラベル
 
     /// 注釈 type の日本語ラベル（spec/18 §文体ガイド表の左列見出しに対応）。

@@ -812,13 +812,6 @@ extension ProjectViewModel {
         commitUndoCheckpoint()
     }
 
-    /// プロジェクト内のすべての注釈を選択する (Cmd + A)
-    func selectAllAnnotations() {
-        let allIDs = Set(project.annotations.map { $0.id })
-        selectedAnnotationIDs = allIDs
-        selectedAnnotationID = allIDs.first
-    }
-
     /// 指定されたビュー領域 (marqueeRect) と交差するすべての注釈を選択する
     func selectAnnotations(inViewRect viewRect: CGRect, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target, multiSelect: Bool = false) {
         guard viewRect.width > 0, viewRect.height > 0 else { return }

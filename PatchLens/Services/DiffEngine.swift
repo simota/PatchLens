@@ -28,17 +28,9 @@ struct DiffOptions {
     static let `default` = DiffOptions()
 }
 
-protocol DiffEngineProtocol {
-    func detectDiffs(
-        before: CGImage,
-        after: CGImage,
-        options: DiffOptions
-    ) async throws -> [DiffGroup]
-}
-
 /// before/after からの差分候補抽出。完全自動分類はせず、高品質な候補を提示する方針。
 /// パイプライン: Normalization → Alignment → Pixel Diff → Threshold → Noise Removal → Clustering → Bounding Box
-struct DiffEngine: DiffEngineProtocol {
+struct DiffEngine {
     func detectDiffs(
         before: CGImage,
         after: CGImage,

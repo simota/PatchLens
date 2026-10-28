@@ -51,12 +51,6 @@ extension ProjectViewModel {
         return inset
     }
 
-    /// ZoomInset と注釈のリンクを付け替える（nil 解除可）。
-    func linkZoomInset(id: ZoomInset.ID, toAnnotation annotationID: Annotation.ID?) {
-        guard let index = project.zoomInsets.firstIndex(where: { $0.id == id }) else { return }
-        project.zoomInsets[index].annotationId = annotationID ?? ""
-    }
-
     func deleteZoomInset(id: ZoomInset.ID) {
         project.zoomInsets.removeAll { $0.id == id }
     }

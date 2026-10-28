@@ -87,14 +87,6 @@ extension SheetRenderer {
                          correspondences: [], showLegend: false, s: s)
     }
 
-    /// ImageRef の表示ラベル。variant は variantLabelMap、role は値を Capitalized で返す。
-    private func correspondenceEndpointLabel(_ ref: ImageRef, variantLabelMap: [String: String]?) -> String {
-        switch ref.kind {
-        case .variant: return variantLabelMap?[ref.value] ?? ref.value
-        case .role:    return ref.value.capitalized
-        }
-    }
-
     /// Annotation 1 件の座標を Change Instructions カード内 "Where:" 行として返す。
     /// 旧 dark footer の per-id 座標行を body に内挿することで、annotated.png 単独でも
     /// LLM が rect を解決できる（前回 kaizen の Correspondence "Where:" と一貫）。

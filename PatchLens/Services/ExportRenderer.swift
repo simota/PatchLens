@@ -3,16 +3,6 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-protocol ExportRendererProtocol {
-    func renderImage(project: ProjectDocument, config: ExportConfig) async throws -> CGImage
-    func renderMarkdown(project: ProjectDocument) throws -> String
-    func renderJSON(project: ProjectDocument) throws -> Data
-}
-
-// NOTE: ExportRendererProtocol keeps the old single-argument signatures for backward
-// compatibility.  ExportRenderer adds internal helpers that accept imageSize so that
-// exportPackage can compute the size once and thread it to both renderers.
-
 struct ExportResult: Equatable {
     /// 出力一式をまとめたフォルダ（この直下に各ファイルがある）。Finder で開く対象。
     var folderURL: URL
@@ -59,7 +49,7 @@ struct ExportResult: Equatable {
 
 /// プロジェクトデータから LLM が解析しやすい最終出力を生成する。
 /// SwiftUI ビューをそのまま画像化せず、ピクセル精度を制御できる専用 renderer とする（docs/spec/09）。
-struct ExportRenderer: ExportRendererProtocol {
+struct ExportRenderer {
     private let markdownRenderer = MarkdownRenderer()
     private let jsonRenderer = JSONRenderer()
     private let manifestRenderer = ManifestRenderer()
