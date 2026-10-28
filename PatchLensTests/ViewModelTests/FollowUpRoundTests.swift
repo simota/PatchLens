@@ -193,12 +193,35 @@ final class FollowUpRoundTests: XCTestCase {
         var project = ProjectDocument.empty()
         project.goal = "Converge"
         project.round = 2
+        project.annotations = ["A1", "A2", "A3"].map(followUpAnnotation)
         project.roundHistory = [
             ConformanceRound(round: 1, verdicts: [], resolvedCount: 2, residualIDs: ["A2", "A3"])
         ]
         let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 100, height: 100))
         XCTAssertTrue(md.contains("## Follow-up Request (Round 2)"))
-        XCTAssertTrue(md.contains("A2, A3"), "前ラウンドの残差 ID を明示する")
+        XCTAssertTrue(md.contains("Carried over from the previous round: A2, A3."), "前ラウンドの残差 ID を明示する")
+    }
+
+    func testMarkdown_Round2_MarksResidualOfDeletedAnnotationAsRemoved() throws {
+        var project = ProjectDocument.empty()
+        project.round = 2
+        // A1 を削除した後: 内部 ID A2 は表示ラベル A1 に繰り上がり、A1 は削除済みの残差になる。
+        project.annotations = ["A2"].map(followUpAnnotation)
+        project.roundHistory = [
+            ConformanceRound(round: 1, verdicts: [], resolvedCount: 0, residualIDs: ["A2", "A1"])
+        ]
+        let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 100, height: 100))
+        XCTAssertTrue(md.contains("Carried over from the previous round: A1 (removed), A1."),
+                      "削除済み注釈の内部 ID を生存注釈の表示ラベルと区別する（spec/15 §ラウンド履歴の参照）")
+    }
+
+    private func followUpAnnotation(_ id: String) -> Annotation {
+        Annotation(
+            id: id, type: .layout, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 10, height: 10), beforeRect: nil, afterRect: nil, callout: nil,
+            instruction: "Synthetic follow-up fixture", before: nil, after: nil,
+            priority: .medium, classification: nil, doNotChange: false, tags: [], status: .confirmed
+        )
     }
 
     // MARK: - beforeAfter mode

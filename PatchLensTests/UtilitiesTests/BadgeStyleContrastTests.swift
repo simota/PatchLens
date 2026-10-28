@@ -36,6 +36,27 @@ final class BadgeStyleContrastTests: XCTestCase {
         }
     }
 
+    /// トークンの 16 進値は sRGB。Generic RGB で作ると sRGB の書き出し先で別の色に変換される。
+    func testHexColorsAreSRGBAndRenderUnchangedIntoSRGBBitmap() throws {
+        for hex: UInt32 in [0x2563EB, 0xEA580C, 0x22C55E, 0x7C3AED, 0x0F172A] {
+            let color = BadgeStyle.color(hex)
+            XCTAssertEqual(color.colorSpace?.name, CGColorSpace.sRGB)
+
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try XCTUnwrap(CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(color)
+            context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertEqual(
+                pixel, [UInt8((hex >> 16) & 0xFF), UInt8((hex >> 8) & 0xFF), UInt8(hex & 0xFF), 0xFF],
+                String(format: "#%06X", hex)
+            )
+        }
+    }
+
     func testGrayscaleColorsAreConvertedBeforeChoosingText() {
         XCTAssertEqual(BadgeStyle.textHex(on: CGColor(gray: 0.9, alpha: 1)), 0x000000)
         XCTAssertEqual(BadgeStyle.textHex(on: CGColor(gray: 0.1, alpha: 1)), 0xFFFFFF)

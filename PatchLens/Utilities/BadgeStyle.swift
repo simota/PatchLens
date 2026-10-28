@@ -5,9 +5,10 @@ import CoreGraphics
 /// キャンバスと書き出しで同じ意味色を共有し、色のみで意味を表さず必ず ID テキストを併用する。
 enum BadgeStyle {
     /// sRGB 16進数から CGColor を生成する。
+    /// `CGColor(red:green:blue:alpha:)` は Generic RGB になり、sRGB の描画先で別の色へ変換されるため使わない。
     static func color(_ hex: UInt32, alpha: CGFloat = 1.0) -> CGColor {
         CGColor(
-            red: CGFloat((hex >> 16) & 0xFF) / 255.0,
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255.0,
             green: CGFloat((hex >> 8) & 0xFF) / 255.0,
             blue: CGFloat(hex & 0xFF) / 255.0,
             alpha: alpha
