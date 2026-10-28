@@ -42,7 +42,7 @@ samples: project ## samples/ に確認用 .patchlens を再生成（SampleProjec
 	PATCHLENS_SAMPLE_OUT="$(CURDIR)/samples" xcodebuild test \
 		-project PatchLens.xcodeproj -scheme $(SCHEME) -destination '$(DESTINATION)' \
 		-only-testing:PatchLensTests/SampleProjectGeneratorTests
-	@for sample in AllAnnotations-Single BeforeAfter Variants FirstContract; do \
+	@for sample in AllAnnotations-Single BeforeAfter Variants FirstContract FirstContract-BeforeAfter FirstContract-Variants; do \
 		test -f "$(SAMPLE_STAGING)/$$sample.patchlens/project.json" || \
 			{ echo "Sample was not generated: $$sample.patchlens" >&2; exit 1; }; \
 	done
@@ -52,7 +52,8 @@ samples: project ## samples/ に確認用 .patchlens を再生成（SampleProjec
 	done
 	rm -rf "$(CURDIR)/samples/AllAnnotations-Single.patchlens" \
 		"$(CURDIR)/samples/BeforeAfter.patchlens" "$(CURDIR)/samples/Variants.patchlens" \
-		"$(CURDIR)/samples/FirstContract.patchlens" "$(CURDIR)/site/first-contract"
+		"$(CURDIR)/samples/FirstContract.patchlens" "$(CURDIR)/samples/FirstContract-BeforeAfter.patchlens" \
+		"$(CURDIR)/samples/FirstContract-Variants.patchlens" "$(CURDIR)/site/first-contract"
 	cp -R "$(SAMPLE_STAGING)/"*.patchlens "$(CURDIR)/samples/"
 	# サイトの「3つは、別々の資料ではない。」節は、同梱見本の実エクスポートをそのまま載せる。
 	mkdir -p "$(CURDIR)/site/first-contract"

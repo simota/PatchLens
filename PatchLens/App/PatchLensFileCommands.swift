@@ -108,11 +108,11 @@ struct PatchLensFileCommands: Commands {
 
     /// 同梱の合成見本を開き、同じ ID が PNG と instructions.md に並ぶ Visual Preflight をそのまま見せる。
     /// File メニューとキャンバスの空状態の両方から呼ぶ。
-    static func openSampleContract(_ viewModel: ProjectViewModel) {
+    static func openSampleContract(_ viewModel: ProjectViewModel, _ sample: ProjectViewModel.SampleContract = .single) {
         NSApp.keyWindow?.makeFirstResponder(nil)
         guard confirmDiscardUnsavedChanges(viewModel) else { return }
         do {
-            try viewModel.openSampleProject()
+            try viewModel.openSampleProject(sample)
             viewModel.isPreflightPresented = true
         } catch {
             let alert = NSAlert()

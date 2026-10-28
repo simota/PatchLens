@@ -35,6 +35,12 @@ targets:
       - path: samples/FirstContract.patchlens
         type: folder
         buildPhase: resources
+      - path: samples/FirstContract-BeforeAfter.patchlens
+        type: folder
+        buildPhase: resources
+      - path: samples/FirstContract-Variants.patchlens
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.patchlens.PatchLens

@@ -1,0 +1,170 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "Increase the space above the primary button to 32px on both platforms.",
+      "mode" : "variants",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "spacing",
+        "button"
+      ],
+      "type" : "spacing",
+      "variantRects" : [
+        {
+          "rect" : {
+            "height" : 44,
+            "width" : 448,
+            "x" : 496,
+            "y" : 532
+          },
+          "variantKey" : "web"
+        },
+        {
+          "rect" : {
+            "height" : 44,
+            "width" : 202,
+            "x" : 94,
+            "y" : 496
+          },
+          "variantKey" : "app"
+        }
+      ]
+    },
+    {
+      "constraintReason" : "brandLock",
+      "doNotChange" : true,
+      "id" : "A2",
+      "instruction" : "Keep the logo, its size and its position unchanged on both platforms.",
+      "mode" : "variants",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "brand"
+      ],
+      "type" : "constraint",
+      "variantRects" : [
+        {
+          "rect" : {
+            "height" : 32,
+            "width" : 120,
+            "x" : 496,
+            "y" : 220
+          },
+          "variantKey" : "web"
+        },
+        {
+          "rect" : {
+            "height" : 32,
+            "width" : 120,
+            "x" : 94,
+            "y" : 204
+          },
+          "variantKey" : "app"
+        }
+      ]
+    }
+  ],
+  "correspondences" : [
+    {
+      "id" : "C1",
+      "instruction" : "Keep the primary button label identical on App and Web.",
+      "parity" : "shouldMatch",
+      "priority" : "medium",
+      "reference" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "web"
+        },
+        "rect" : {
+          "height" : 44,
+          "width" : 448,
+          "x" : 496,
+          "y" : 532
+        }
+      },
+      "target" : {
+        "imageRef" : {
+          "kind" : "variant",
+          "value" : "app"
+        },
+        "rect" : {
+          "height" : 44,
+          "width" : 202,
+          "x" : 94,
+          "y" : 496
+        }
+      }
+    }
+  ],
+  "diffGroups" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "Give the sign-in button the same room on Web and App. Keep the logo as it is on both.",
+  "id" : "66666666-6666-6666-6666-666666666666",
+  "images" : [
+    {
+      "height" : 900,
+      "id" : "web",
+      "path" : "images\/login-web@2x.png",
+      "role" : "source",
+      "scale" : 2,
+      "variant" : {
+        "key" : "web",
+        "label" : "Web"
+      },
+      "width" : 1440
+    },
+    {
+      "height" : 844,
+      "id" : "app",
+      "path" : "images\/login-app@3x.png",
+      "role" : "source",
+      "scale" : 3,
+      "variant" : {
+        "key" : "app",
+        "label" : "App"
+      },
+      "width" : 390
+    }
+  ],
+  "mode" : "variants",
+  "preparedBy" : "PatchLens sample",
+  "redactions" : [
+
+  ],
+  "relations" : [
+
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.5.0",
+  "screenName" : "Login",
+  "title" : "First variants contract",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+
+  ]
+}

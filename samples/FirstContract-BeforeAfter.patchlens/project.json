@@ -1,0 +1,169 @@
+{
+  "annotationSeq" : 0,
+  "annotations" : [
+    {
+      "after" : "Brand-blue header bar.",
+      "afterRect" : {
+        "height" : 80,
+        "width" : 1008,
+        "x" : 192,
+        "y" : 0
+      },
+      "before" : "Gray header bar.",
+      "beforeRect" : {
+        "height" : 80,
+        "width" : 1008,
+        "x" : 192,
+        "y" : 0
+      },
+      "classification" : "changed",
+      "doNotChange" : false,
+      "id" : "A1",
+      "instruction" : "Give the header bar the brand-blue accent shown in the after image.",
+      "mode" : "beforeAfter",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "header",
+        "color"
+      ],
+      "type" : "style"
+    },
+    {
+      "after" : "A quick-actions card sits below the content cards.",
+      "afterRect" : {
+        "height" : 120,
+        "width" : 400,
+        "x" : 240,
+        "y" : 560
+      },
+      "before" : "No quick-actions card.",
+      "classification" : "added",
+      "doNotChange" : false,
+      "id" : "A2",
+      "instruction" : "Add the \"Quick actions\" card below the content cards.",
+      "mode" : "beforeAfter",
+      "priority" : "medium",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "card",
+        "add"
+      ],
+      "type" : "add"
+    },
+    {
+      "afterRect" : {
+        "height" : 720,
+        "width" : 192,
+        "x" : 0,
+        "y" : 80
+      },
+      "beforeRect" : {
+        "height" : 720,
+        "width" : 192,
+        "x" : 0,
+        "y" : 80
+      },
+      "constraintReason" : "layoutLock",
+      "doNotChange" : true,
+      "id" : "A3",
+      "instruction" : "Keep the sidebar navigation, its order and its labels unchanged.",
+      "mode" : "beforeAfter",
+      "priority" : "high",
+      "shape" : "rect",
+      "status" : "confirmed",
+      "tags" : [
+        "nav"
+      ],
+      "type" : "constraint"
+    }
+  ],
+  "correspondences" : [
+
+  ],
+  "diffGroups" : [
+
+  ],
+  "directives" : [
+
+  ],
+  "exportConfig" : {
+    "includeHumanReadable" : true,
+    "includeSourceImages" : true,
+    "includeZoomedDetails" : true,
+    "outputScale" : 2,
+    "outputWidth" : 2600,
+    "quality" : "high",
+    "showLegend" : true,
+    "template" : "codingAgentPatch"
+  },
+  "goal" : "Bring the dashboard in line with the after image: blue header and a quick-actions card. Keep the sidebar as it is.",
+  "id" : "55555555-5555-5555-5555-555555555555",
+  "images" : [
+    {
+      "alignmentOffset" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "height" : 800,
+      "id" : "before",
+      "path" : "images\/dashboard-before@2x.png",
+      "role" : "before",
+      "scale" : 2,
+      "width" : 1200
+    },
+    {
+      "alignmentOffset" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "height" : 800,
+      "id" : "after",
+      "path" : "images\/dashboard-after@2x.png",
+      "role" : "after",
+      "scale" : 2,
+      "width" : 1200
+    }
+  ],
+  "mode" : "beforeAfter",
+  "preparedBy" : "PatchLens sample",
+  "redactions" : [
+
+  ],
+  "relations" : [
+
+  ],
+  "round" : 1,
+  "roundHistory" : [
+
+  ],
+  "schemaVersion" : "1.5.0",
+  "screenName" : "Dashboard",
+  "title" : "First before\/after contract",
+  "verdicts" : [
+
+  ],
+  "zoomInsets" : [
+    {
+      "afterCropRect" : {
+        "height" : 120,
+        "width" : 600,
+        "x" : 192,
+        "y" : 0
+      },
+      "annotationId" : "A1",
+      "beforeCropRect" : {
+        "height" : 120,
+        "width" : 600,
+        "x" : 192,
+        "y" : 0
+      },
+      "caption" : "Header color before and after",
+      "id" : "Z1",
+      "magnification" : 2,
+      "title" : "Header accent"
+    }
+  ]
+}

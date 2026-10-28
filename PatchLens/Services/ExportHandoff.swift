@@ -1,0 +1,52 @@
+import Foundation
+
+/// Export 直後に見せる「契約の手渡し」。書き出した時点の注釈から、契約の一文と
+/// エージェント非依存の依頼文を作る。送信はせず、依頼文はユーザーがコピーして貼る。
+struct ExportHandoff: Identifiable, Equatable {
+    let folderURL: URL
+    let readmePath: URL
+    let changeCount: Int
+    /// 確定済み Do Not Change 注釈の表示ラベル（instructions.md の `## Do not change` と同じ順）。
+    let protectedLabels: [String]
+
+    var id: URL { folderURL }
+
+    /// 件数の数え方は instructions.md の Summary と同じ（confirmed のうち doNotChange か否か）。
+    init(project: ProjectDocument, result: ExportResult) {
+        let confirmed = project.annotations.filter { $0.status == .confirmed }
+        folderURL = result.folderURL
+        readmePath = result.readmePath
+        changeCount = confirmed.filter { !$0.doNotChange }.count
+        protectedLabels = confirmed.filter(\.doNotChange).map { project.annotationDisplayLabel(for: $0.id) }
+    }
+
+    /// 例: "2 changes requested · 1 protected area must not change (A3)"
+    var summary: String {
+        var text = "\(changeCount) change\(changeCount == 1 ? "" : "s") requested"
+        if !protectedLabels.isEmpty {
+            let count = protectedLabels.count
+            text += " · \(count) protected area\(count == 1 ? "" : "s") must not change (\(protectedLabels.joined(separator: ", ")))"
+        }
+        return text
+    }
+
+    /// エージェントへ貼る依頼文。保護 ID を名指しし、ID ごとの報告を求める（instructions.md の結びと同じ形）。
+    /// 結果は約束しない。
+    var request: String {
+        var sentences = ["Apply the UI change contract in `\(readmePath.path)`."]
+        if !protectedLabels.isEmpty {
+            sentences.append("Keep \(Self.list(protectedLabels)) unchanged.")
+        }
+        sentences.append("Report what you changed by ID.")
+        return sentences.joined(separator: " ")
+    }
+
+    /// "A3" / "A3 and A4" / "A3, A4, and A5"
+    private static func list(_ items: [String]) -> String {
+        switch items.count {
+        case 0, 1: return items.joined()
+        case 2: return "\(items[0]) and \(items[1])"
+        default: return items.dropLast().joined(separator: ", ") + ", and \(items[items.count - 1])"
+        }
+    }
+}

@@ -370,4 +370,43 @@ final class MarkdownRendererTests: XCTestCase {
         let changesPos = (md as NSString).range(of: "## Changes").location
         XCTAssertLessThan(summaryPos, changesPos, "## Summary must precede ## Changes even with zero annotations")
     }
+
+    // MARK: - When you are done (契約の結び)
+
+    func testCompletionClauseIsLastAndListsBothHalvesInChangeOrder() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [
+            makeAnnotation(id: "A1", priority: .low),
+            makeAnnotation(id: "A2", priority: .high),
+            makeAnnotation(id: "A3", doNotChange: true)
+        ]
+        let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
+        XCTAssertTrue(md.hasSuffix("""
+            ## When you are done
+            Report back by ID:
+            - A2, A1: what you changed for each, or why you left it unchanged.
+            - A3: confirm each is untouched.
+            """), md)
+    }
+
+    func testCompletionClauseLeavesOutNotesAndUnconfirmedAnnotations() throws {
+        var note = makeAnnotation(id: "A2")
+        note.type = .note
+        var candidate = makeAnnotation(id: "A3")
+        candidate.status = .candidate
+        var project = ProjectDocument.empty()
+        project.annotations = [makeAnnotation(id: "A1"), note, candidate]
+        let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
+        XCTAssertTrue(md.hasSuffix("- A1: what you changed for each, or why you left it unchanged."), md)
+        XCTAssertFalse(md.contains("confirm each is untouched"))
+    }
+
+    func testCompletionClauseIsOmittedWithNothingToReport() throws {
+        var note = makeAnnotation(id: "A1")
+        note.type = .note
+        var project = ProjectDocument.empty()
+        project.annotations = [note]
+        let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
+        XCTAssertFalse(md.contains("## When you are done"))
+    }
 }

@@ -97,6 +97,9 @@ struct ToolbarView: View {
             VerifyPanelView(isPresented: $viewModel.isVerifyPanelPresented)
                 .environmentObject(viewModel)
         }
+        .sheet(item: $viewModel.exportHandoff) { handoff in
+            ExportHandoffView(handoff: handoff, showsVerifyHint: viewModel.conformancePassAvailable)
+        }
         .errorAlert("Export Failed", message: $exportErrorMessage)
         .errorAlert("Open Image Failed", message: $imageImportErrorMessage)
         .errorAlert("Detect Diffs Failed", message: $viewModel.diffErrorMessage)
@@ -477,12 +480,14 @@ struct ToolbarView: View {
         guard panel.runModal() == .OK, let directory = panel.url else { return }
 
         isExporting = true
+        // 手渡しシートは書き出した時点の注釈で作る（await 中の編集を混ぜない）。
+        let exportedProject = viewModel.project
         Task {
             defer { isExporting = false }
             do {
                 let result = try await viewModel.export(to: directory)
-                // 生成したフォルダを Finder で開いて選択状態にする。
-                NSWorkspace.shared.activateFileViewerSelecting([result.folderURL])
+                // Finder は自動では開かず、手渡しシートの Show in Finder から開く（シートが背面に隠れないように）。
+                viewModel.exportHandoff = ExportHandoff(project: exportedProject, result: result)
                 // 人間向け副産物だけの失敗は LLM 向け Export を巻き添えにしない（spec/18）ので、
                 // ブロッキングの exportErrorMessage アラートではなく、EditorView の一時トースト
                 // （lastExportWarningMessage）で非ブロッキング通知する。

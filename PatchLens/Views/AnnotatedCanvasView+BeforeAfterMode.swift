@@ -43,12 +43,6 @@ extension AnnotatedCanvasView {
 
         ZStack(alignment: .topLeading) {
             Color(nsColor: .underPageBackgroundColor)
-            if image == nil {
-                CanvasEmptyState(
-                    title: role == .before ? "Add a Before image" : "Add an After image",
-                    message: "Choose the matching slot in Images, or use Open Image to load a pair."
-                )
-            }
             ImageLayerView(image: image, mapper: mapper, imageSize: imageSize)
             DiffLayerView(mapper: mapper, rectRole: rectRole)
             AnnotationLayerView(mapper: mapper, rectRole: rectRole)
@@ -76,6 +70,21 @@ extension AnnotatedCanvasView {
                dragRectRole == rectRole,
                toolCreatesInBeforeAfterPanel(viewModel.canvasState.tool) {
                 DragPreviewLayer(tool: viewModel.canvasState.tool, start: start, current: current)
+            }
+            // 見本リンクをクリックできるよう、空状態は最前面に置く（single と同じ。文言部分は hit test を通さない）。
+            if image == nil {
+                if role == .before {
+                    CanvasEmptyState(
+                        title: "Show what changed — and what must stay.",
+                        message: "Add a before and after screenshot, run Detect Diffs, then turn each diff you keep into a Change or a Do Not Change.",
+                        action: ("Open the before/after sample", { PatchLensFileCommands.openSampleContract(viewModel, .beforeAfter) })
+                    )
+                } else {
+                    CanvasEmptyState(
+                        title: "Add an After image",
+                        message: "Choose the matching slot in Images, or use Open Image to load a pair."
+                    )
+                }
             }
         }
         .frame(width: containerSize.width, height: containerSize.height)

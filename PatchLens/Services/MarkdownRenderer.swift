@@ -304,7 +304,32 @@ struct MarkdownRenderer {
             }
         }
 
+        appendCompletionClause(project: project, labels: labels, to: &lines)
+
         return lines.joined(separator: "\n")
+    }
+
+    // MARK: - When you are done (契約の結び)
+
+    /// 契約の最後に ID ごとの報告形式を求める。Do not change も報告対象にし、契約の両半分を同じ重さで閉じる。
+    /// 指定するのは報告の形だけで、エージェントの結果は約束しない。報告する項目が無ければ節ごと出力しない。
+    private func appendCompletionClause(project: ProjectDocument, labels: [String: String], to lines: inout [String]) {
+        let confirmed = project.annotations.filter { $0.status == .confirmed }
+        // 非アクションの note は変更依頼ではないため報告対象にしない（Conformance の採点対象と同じ線引き）。
+        let changeIDs = MarkdownRenderer.sortedChangeAnnotations(confirmed.filter { !$0.doNotChange && $0.type != .note })
+            .map { labels[$0.id] ?? $0.id } + project.correspondences.map(\.id)
+        let constraintIDs = confirmed.filter(\.doNotChange).map { labels[$0.id] ?? $0.id }
+        guard !changeIDs.isEmpty || !constraintIDs.isEmpty else { return }
+
+        lines.append("")
+        lines.append("## When you are done")
+        lines.append("Report back by ID:")
+        if !changeIDs.isEmpty {
+            lines.append("- \(changeIDs.joined(separator: ", ")): what you changed for each, or why you left it unchanged.")
+        }
+        if !constraintIDs.isEmpty {
+            lines.append("- \(constraintIDs.joined(separator: ", ")): confirm each is untouched.")
+        }
     }
 
     // MARK: - Summary (機械可読集計 + 人間向け要約)

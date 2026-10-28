@@ -178,6 +178,8 @@ final class ProjectViewModel: ObservableObject {
     @Published var isVerifyPanelPresented = false
     /// Visual Preflight の表示状態。Toolbar の Preview と、見本を開いた直後の自動表示の両方から開くため VM に置く。
     @Published var isPreflightPresented = false
+    /// 直近の Export の手渡しシート（契約の一文と依頼文）。nil で非表示。ToolbarView.exportPackage が立てる。
+    @Published var exportHandoff: ExportHandoff?
     /// 直近に Export した時点のドキュメント世代とラウンド。永続化しない。
     /// Route Bar はこれが現在の世代・ラウンドと一致するときだけ Verify 段を current にする
     /// （書き出す前に検収を促さない。Follow-up Round で round が進むと自然に外れる）。

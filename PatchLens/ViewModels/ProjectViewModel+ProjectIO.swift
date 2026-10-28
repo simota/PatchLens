@@ -89,10 +89,17 @@ extension ProjectViewModel {
         RecentProjectsStore().add(url)
     }
 
-    /// アプリ同梱の合成見本（FirstContract.patchlens）を未保存の新規ドキュメントとして開く。
+    /// アプリ同梱の合成見本。モードごとに、変更と Do Not Change を含む最小の実装契約を 1 本ずつ持つ。
+    enum SampleContract: String {
+        case single = "FirstContract"
+        case beforeAfter = "FirstContract-BeforeAfter"
+        case variants = "FirstContract-Variants"
+    }
+
+    /// アプリ同梱の合成見本を未保存の新規ドキュメントとして開く。
     /// 保存先を持たせないので、Save は場所を尋ね、同梱物には書き戻さない。最近使った項目にも載せない。
-    func openSampleProject() throws {
-        guard let url = Bundle.main.url(forResource: "FirstContract", withExtension: "patchlens") else {
+    func openSampleProject(_ sample: SampleContract = .single) throws {
+        guard let url = Bundle.main.url(forResource: sample.rawValue, withExtension: "patchlens") else {
             throw PatchLensError.projectLoadFailed(Bundle.main.bundleURL)
         }
         let loaded = try projectStore.load(from: url)

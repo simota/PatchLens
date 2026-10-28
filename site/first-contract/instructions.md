@@ -30,3 +30,8 @@ Priority: Medium
 
 ## Do not change
 - A3: Keep the logo, its size and its position unchanged. (reason: brand-lock)
+
+## When you are done
+Report back by ID:
+- A1, A2: what you changed for each, or why you left it unchanged.
+- A3: confirm each is untouched.

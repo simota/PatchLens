@@ -68,4 +68,22 @@ final class OpenProjectReflectionTests: XCTestCase {
         XCTAssertNotNil(vm.image(for: .source), "The bundled synthetic screenshot must load")
         XCTAssertTrue(vm.exportReadiness.canExport)
     }
+
+    /// before/after と variants の空状態から開く見本も、そのモードで未保存のまま開き、書き出しゲートを通る。
+    @MainActor
+    func testOpenSampleProjectOpensEachModeContract() throws {
+        let cases: [(ProjectViewModel.SampleContract, ProjectMode)] = [
+            (.beforeAfter, .beforeAfter),
+            (.variants, .variants)
+        ]
+        for (sample, mode) in cases {
+            let vm = ProjectViewModel()
+            try vm.openSampleProject(sample)
+
+            XCTAssertNil(vm.currentFileURL, "\(sample)")
+            XCTAssertEqual(vm.project.mode, mode)
+            XCTAssertEqual(vm.project.annotations.filter(\.doNotChange).count, 1, "\(sample)")
+            XCTAssertTrue(vm.exportReadiness.canExport, "\(sample)")
+        }
+    }
 }

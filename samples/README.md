@@ -78,6 +78,18 @@ File > Open Sample Contract から開けます（保存先を持たない新規�
 同じ生成で実エクスポートも作り、`annotated.png`・`instructions.md`・`annotations.json` を
 `site/first-contract/` へ置きます。サイトの「3つは、別々の資料ではない。」節はこの実出力を載せています。
 
+### `FirstContract-BeforeAfter.patchlens`（mode: `beforeAfter`）/ `FirstContract-Variants.patchlens`（mode: `variants`）
+
+同じ考え方の before/after 版と variants 版。アプリに同梱され、それぞれのモードの空キャンバスにある
+「Open the before/after sample」「Open the variants sample」から開けます。
+
+| パッケージ | 変更 | Do Not Change |
+|---|---|---|
+| `FirstContract-BeforeAfter` | A1 style（ヘッダーのアクセント、Z1 付き）/ A2 add（クイックアクションカード、after のみ） | A3（`layoutLock`、サイドバー） |
+| `FirstContract-Variants` | A1 spacing（Web と App の主ボタン上の余白）/ C1 shouldMatch（ボタン文言） | A2（`brandLock`、両版のロゴ） |
+
+どちらも警告なしでそのまま書き出せることを生成テストで assert しています。
+
 ## 再生成方法
 
 ```sh

@@ -187,6 +187,198 @@ final class SampleProjectGeneratorTests: XCTestCase {
         }
     }
 
+    /// before/after と variants の空状態から開く同梱見本。どちらも変更・Do Not Change・（variants は）対応を
+    /// 1 件ずつ持つ最小の実装契約で、開いたまま書き出せることをここで保証する。
+    @MainActor
+    func testGenerateFirstContractModeSamples() throws {
+        let out = try sampleOutputDirectory()
+        let scratch = try scratchDirectory()
+
+        let samples: [(String, ProjectDocument)] = [
+            ("FirstContract-BeforeAfter", try makeFirstContractBeforeAfterProject(scratch: scratch)),
+            ("FirstContract-Variants", try makeFirstContractVariantsProject(scratch: scratch))
+        ]
+        for (name, project) in samples {
+            let pkg = out.appendingPathComponent("\(name).patchlens", isDirectory: true)
+            let loaded = try saveAndReload(project, to: pkg)
+            try assertSelfContained(loaded, packageURL: pkg)
+            XCTAssertEqual(loaded.annotations.filter(\.doNotChange).count, 1, name)
+
+            let viewModel = ProjectViewModel()
+            viewModel.project = loaded
+            let warnings = ReadabilityDiagnostics().run(on: loaded, config: loaded.exportConfig)
+                .filter { $0.severity != .info }.map(\.message)
+            XCTAssertEqual(warnings, [], "\(name) must be exportable as-is")
+            XCTAssertTrue(viewModel.exportReadiness.canExport, name)
+        }
+    }
+
+    private func makeFirstContractBeforeAfterProject(scratch: URL) throws -> ProjectDocument {
+        let width = 1200, height = 800
+        let beforeURL = scratch.appendingPathComponent("dashboard-before@2x.png")
+        let afterURL = scratch.appendingPathComponent("dashboard-after@2x.png")
+        try drawDashboard(at: beforeURL, width: width, height: height, accent: CGColor(red: 0.6, green: 0.6, blue: 0.6, alpha: 1))
+        try drawDashboard(at: afterURL, width: width, height: height, accent: CGColor(red: 0.15, green: 0.4, blue: 0.9, alpha: 1),
+                          quickActions: true)
+
+        func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> RectValue {
+            RectValue(x: x, y: y, width: w, height: h)
+        }
+        let before = ImageAsset(id: "before", role: .before, path: beforeURL.path,
+                                width: width, height: height, scale: 2,
+                                alignmentOffset: PointValue(x: 0, y: 0))
+        let after = ImageAsset(id: "after", role: .after, path: afterURL.path,
+                               width: width, height: height, scale: 2,
+                               alignmentOffset: PointValue(x: 0, y: 0))
+
+        // drawDashboard の要素位置（Image Coordinate）: ヘッダー (0,0,1200,80)（A1 はサイドバー右側の部分）、
+        // サイドバー (0,80,192,720)、クイックアクションカード (240,560,400,120)（after のみ）。
+        let annotations = [
+            Annotation(
+                id: "A1", type: .style, mode: .beforeAfter,
+                targetRect: nil,
+                beforeRect: rect(192, 0, 1008, 80), afterRect: rect(192, 0, 1008, 80),
+                callout: nil,
+                instruction: "Give the header bar the brand-blue accent shown in the after image.",
+                before: "Gray header bar.",
+                after: "Brand-blue header bar.",
+                priority: .high, classification: "changed", doNotChange: false,
+                tags: ["header", "color"], status: .confirmed, shape: .rect),
+            Annotation(
+                id: "A2", type: .add, mode: .beforeAfter,
+                targetRect: nil,
+                beforeRect: nil, afterRect: rect(240, 560, 400, 120),
+                callout: nil,
+                instruction: "Add the \"Quick actions\" card below the content cards.",
+                before: "No quick-actions card.",
+                after: "A quick-actions card sits below the content cards.",
+                priority: .medium, classification: "added", doNotChange: false,
+                tags: ["card", "add"], status: .confirmed, shape: .rect),
+            Annotation(
+                id: "A3", type: .constraint, mode: .beforeAfter,
+                targetRect: nil,
+                beforeRect: rect(0, 80, 192, 720), afterRect: rect(0, 80, 192, 720),
+                callout: nil,
+                instruction: "Keep the sidebar navigation, its order and its labels unchanged.",
+                before: nil, after: nil,
+                priority: .high, classification: nil, doNotChange: true,
+                tags: ["nav"], status: .confirmed, shape: .rect,
+                constraintReason: .layoutLock)
+        ]
+
+        let zoomInsets = [
+            ZoomInset(id: "Z1", annotationId: "A1", title: "Header accent",
+                      beforeCropRect: rect(192, 0, 600, 120), afterCropRect: rect(192, 0, 600, 120),
+                      variantCropRects: nil, magnification: 2.0,
+                      caption: "Header color before and after")
+        ]
+
+        return ProjectDocument(
+            id: UUID(uuidString: "55555555-5555-5555-5555-555555555555")!,
+            schemaVersion: "1.3.0",
+            title: "First before/after contract",
+            goal: "Bring the dashboard in line with the after image: blue header and a quick-actions card. Keep the sidebar as it is.",
+            screenName: "Dashboard",
+            preparedBy: "PatchLens sample",
+            mode: .beforeAfter,
+            images: [before, after],
+            annotations: annotations,
+            diffGroups: [],
+            zoomInsets: zoomInsets,
+            relations: [],
+            correspondences: [],
+            directives: [],
+            redactions: [],
+            verifyImageRef: nil,
+            verdicts: [],
+            round: 1,
+            roundHistory: [],
+            exportConfig: .default)
+    }
+
+    private func makeFirstContractVariantsProject(scratch: URL) throws -> ProjectDocument {
+        let webW = 1440, webH = 900
+        let appW = 390, appH = 844
+        let webURL = scratch.appendingPathComponent("login-web@2x.png")
+        let appURL = scratch.appendingPathComponent("login-app@3x.png")
+        try drawLoginScreen(at: webURL, width: webW, height: webH)
+        try drawLoginScreen(at: appURL, width: appW, height: appH)
+
+        func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> RectValue {
+            RectValue(x: x, y: y, width: w, height: h)
+        }
+        let web = ImageAsset(id: "web", role: .source, path: webURL.path,
+                             width: webW, height: webH, scale: 2, alignmentOffset: nil,
+                             variant: VariantRef(key: "web", label: "Web"))
+        let app = ImageAsset(id: "app", role: .source, path: appURL.path,
+                             width: appW, height: appH, scale: 3, alignmentOffset: nil,
+                             variant: VariantRef(key: "app", label: "App"))
+
+        // drawLoginScreen の要素位置（Image Coordinate）: Web はロゴ (496,220,120,32)・主ボタン (496,532,448,44)、
+        // App はロゴ (94,204,120,32)・主ボタン (94,496,202,44)。
+        let annotations = [
+            Annotation(
+                id: "A1", type: .spacing, mode: .variants,
+                targetRect: nil, beforeRect: nil, afterRect: nil,
+                callout: nil,
+                instruction: "Increase the space above the primary button to 32px on both platforms.",
+                before: nil, after: nil,
+                priority: .high, classification: nil, doNotChange: false,
+                tags: ["spacing", "button"], status: .confirmed, shape: .rect,
+                variantRects: [
+                    VariantRect(variantKey: "web", rect: rect(496, 532, 448, 44), callout: nil),
+                    VariantRect(variantKey: "app", rect: rect(94, 496, 202, 44), callout: nil)
+                ],
+                variantInstructions: nil),
+            Annotation(
+                id: "A2", type: .constraint, mode: .variants,
+                targetRect: nil, beforeRect: nil, afterRect: nil,
+                callout: nil,
+                instruction: "Keep the logo, its size and its position unchanged on both platforms.",
+                before: nil, after: nil,
+                priority: .high, classification: nil, doNotChange: true,
+                tags: ["brand"], status: .confirmed, shape: .rect,
+                constraintReason: .brandLock,
+                variantRects: [
+                    VariantRect(variantKey: "web", rect: rect(496, 220, 120, 32), callout: nil),
+                    VariantRect(variantKey: "app", rect: rect(94, 204, 120, 32), callout: nil)
+                ],
+                variantInstructions: nil)
+        ]
+
+        let correspondences = [
+            Correspondence(
+                id: "C1",
+                reference: CorrespondenceEndpoint(imageRef: ImageRef(kind: .variant, value: "web"), rect: rect(496, 532, 448, 44)),
+                target: CorrespondenceEndpoint(imageRef: ImageRef(kind: .variant, value: "app"), rect: rect(94, 496, 202, 44)),
+                parity: .shouldMatch,
+                instruction: "Keep the primary button label identical on App and Web.",
+                priority: .medium)
+        ]
+
+        return ProjectDocument(
+            id: UUID(uuidString: "66666666-6666-6666-6666-666666666666")!,
+            schemaVersion: "1.3.0",
+            title: "First variants contract",
+            goal: "Give the sign-in button the same room on Web and App. Keep the logo as it is on both.",
+            screenName: "Login",
+            preparedBy: "PatchLens sample",
+            mode: .variants,
+            images: [web, app],
+            annotations: annotations,
+            diffGroups: [],
+            zoomInsets: [],
+            relations: [],
+            correspondences: correspondences,
+            directives: [],
+            redactions: [],
+            verifyImageRef: nil,
+            verdicts: [],
+            round: 1,
+            roundHistory: [],
+            exportConfig: .default)
+    }
+
     private func makeFirstContractProject(scratch: URL) throws -> ProjectDocument {
         let width = 1440, height = 900
         let srcURL = scratch.appendingPathComponent("login-screen@2x.png")
@@ -827,7 +1019,8 @@ final class SampleProjectGeneratorTests: XCTestCase {
     }
 
     /// 簡単なダッシュボード風の合成 PNG を描く（サイドバー・ヘッダー・カード）。
-    private func drawDashboard(at url: URL, width: Int, height: Int, accent: CGColor) throws {
+    /// `quickActions` はコンテンツカードの下にクイックアクションカードを足す（before/after 見本の after 用）。
+    private func drawDashboard(at url: URL, width: Int, height: Int, accent: CGColor, quickActions: Bool = false) throws {
         try drawPNG(at: url, width: width, height: height) { ctx in
             let w = CGFloat(width), h = CGFloat(height)
             ctx.setFillColor(CGColor(red: 0.96, green: 0.97, blue: 0.98, alpha: 1))
@@ -846,6 +1039,10 @@ final class SampleProjectGeneratorTests: XCTestCase {
             let cardX = w * 0.2
             for row in 0..<3 {
                 ctx.fill(CGRect(x: cardX, y: h - 200 - CGFloat(row) * 160, width: w * 0.7, height: 120))
+            }
+            if quickActions {
+                ctx.setFillColor(CGColor(red: 0.86, green: 0.91, blue: 1, alpha: 1))
+                ctx.fill(CGRect(x: cardX, y: h - 680, width: 400, height: 120))
             }
         }
     }
