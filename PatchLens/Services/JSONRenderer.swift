@@ -183,7 +183,7 @@ struct JSONRenderer {
                         destinationAnchor: a.type == .move ? a.destinationAnchor : nil,
                         moveDelta: a.type == .move ? a.moveDelta : nil,
                         numericDelta: a.numericDelta,
-                        behaviorSpec: a.behaviorSpec,
+                        behaviorSpec: a.type == .behavior ? a.behaviorSpec : nil,
                         variantRects: project.mode == .variants ? a.variantRects : nil,
                         variantInstructions: project.mode == .variants ? a.variantInstructions : nil
                     )

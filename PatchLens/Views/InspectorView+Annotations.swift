@@ -102,9 +102,10 @@ extension InspectorView {
                 }
             }
 
-            // type-required-field 診断（docs/spec/09）が求める項目を、その type のときだけ入力できるようにする。
-            if current.type == .copy || current.type == .replace {
-                copyTextRows(for: annotation)
+            // before / after は copy・replace で必須相当、layout・style で推奨（docs/spec/07 の type 表）。
+            // 他の type でも値が残っていれば出力されるため、見えない値を書き出さないよう表示して編集・消去できるようにする。
+            if ([.copy, .replace, .layout, .style] as [AnnotationType]).contains(current.type) || current.before != nil || current.after != nil {
+                copyTextRows(for: annotation, isRequired: current.type == .copy || current.type == .replace)
             }
             if current.type == .behavior {
                 behaviorSpecRows(for: annotation)
@@ -180,9 +181,9 @@ extension InspectorView {
         }
     }
 
-    /// copy / replace の変更前後テキスト。少なくとも一方が必要（type-required-field）。
+    /// 変更前後テキスト。copy / replace では少なくとも一方が必要（type-required-field）。
     @ViewBuilder
-    private func copyTextRows(for annotation: Annotation) -> some View {
+    private func copyTextRows(for annotation: Annotation, isRequired: Bool) -> some View {
         IMEStableTextField("Before text", text: Binding {
             currentAnnotation(for: annotation.id)?.before ?? ""
         } set: { value in
@@ -195,7 +196,7 @@ extension InspectorView {
             viewModel.updateAfterText(value, for: annotation.id)
         }, axis: .vertical, lineLimit: 1...3)
         .accessibilityIdentifier("annotation-after-text")
-        Text("Add at least one. The agent receives this text as written.")
+        Text(isRequired ? "Add at least one. The agent receives this text as written." : "Optional. The agent receives this text as written.")
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

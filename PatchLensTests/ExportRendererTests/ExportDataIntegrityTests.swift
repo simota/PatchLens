@@ -40,6 +40,25 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(human.contains("動作：Show inline error"))
     }
 
+    /// type を behavior から変えた後に残った behaviorSpec は、Inspector に表示されないため 3 出力とも書き出さない。
+    func testBehaviorSpecLeftOnAnotherTypeIsNotExported() throws {
+        var project = ProjectDocument.empty()
+        var change = annotation()
+        change.behaviorSpec = BehaviorSpec(trigger: .hover, condition: "signed out", action: "Show tooltip")
+        change.type = .style
+        project.annotations = [change]
+
+        let payload = try json(project)
+        let changes = try XCTUnwrap(payload["annotations"] as? [[String: Any]])
+        XCTAssertNil(changes.first?["behaviorSpec"])
+        let markdown = try MarkdownRenderer().render(project: project)
+        XCTAssertFalse(markdown.contains("Trigger:"), markdown)
+        XCTAssertFalse(markdown.contains("Action:"), markdown)
+        let human = try HumanSummaryRenderer().render(project: project)
+        XCTAssertFalse(human.contains("イベント："), human)
+        XCTAssertFalse(human.contains("動作："), human)
+    }
+
     func testAbsentBehaviorSpecKeepsOptionalFieldOmitted() throws {
         var project = ProjectDocument.empty()
         project.annotations = [annotation()]

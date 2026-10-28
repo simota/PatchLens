@@ -208,7 +208,9 @@ struct MarkdownRenderer {
             // copy/replace の現状・目標テキスト: HumanSummaryRenderer と同様に明示出力する
             // （ReadabilityDiagnostics も欠落を警告するフィールドのため、出力から落とさない）。
             appendBeforeAfterLines(annotation, to: &lines)
-            if let behavior = annotation.behaviorSpec {
+            // behaviorSpec は type=behavior の構造化項目（docs/spec/07）。type を変えた後に残った値は
+            // Inspector に表示されないため、move の移動先と同じく type で出力を絞る。
+            if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
                 lines.append("Trigger: \(behavior.trigger.rawValue)")
                 if let condition = behavior.condition, !condition.isEmpty {
                     lines.append("Condition: \(oneLine(condition))")

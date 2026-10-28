@@ -202,7 +202,8 @@ struct HumanSummaryRenderer {
             lines.append("- 目標：\(oneLine(after))")
         }
 
-        if let behavior = annotation.behaviorSpec {
+        // type=behavior の項目だけを出力する（MarkdownRenderer / JSONRenderer と同じ規則）。
+        if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
             lines.append("- イベント：\(behavior.trigger.rawValue)")
             if let condition = behavior.condition, !condition.isEmpty {
                 lines.append("- 条件：\(oneLine(condition))")

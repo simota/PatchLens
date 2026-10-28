@@ -250,6 +250,20 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
         XCTAssertEqual(codes(result).filter { $0 == "type-required-field" }.count, 1)
     }
 
+    /// replace で before/after が空白だけ → 欠落扱いで type-required-field 1 件（behavior の action と同じ規則）。
+    func testTypeRequiredField_Replace_WhitespaceOnlyText_FiresWarning() {
+        let ann = Annotation(
+            id: "A1", type: .replace, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 100, height: 100),
+            beforeRect: nil, afterRect: nil, callout: nil,
+            instruction: "Swap the icon.",
+            before: " ", after: "\n\t", priority: .medium,
+            classification: nil, doNotChange: false, tags: [], status: .confirmed
+        )
+        let result = ReadabilityDiagnostics().run(on: makeProject(annotations: [ann]))
+        XCTAssertEqual(codes(result).filter { $0 == "type-required-field" }.count, 1)
+    }
+
     /// copy で after だけ有れば OK（0 件）。
     func testTypeRequiredField_Copy_AfterOnly_NoDiagnostic() {
         let ann = Annotation(

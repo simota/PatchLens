@@ -122,8 +122,9 @@ struct ReadabilityDiagnostics {
                     missingField = "\(label(annotation.id)): move has no destination — add destinationRect or destinationAnchor so the agent knows where to move it."
                 }
             case .copy, .replace:
-                let beforeEmpty = annotation.before == nil || annotation.before!.isEmpty
-                let afterEmpty  = annotation.after  == nil || annotation.after!.isEmpty
+                // 空白だけのテキストは出力で伝わる内容がないため、behavior の action と同じく欠落扱い。
+                let beforeEmpty = (annotation.before ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let afterEmpty  = (annotation.after ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 if beforeEmpty && afterEmpty {
                     missingField = "\(label(annotation.id)): \(annotation.type.rawValue) has neither before nor after text — add at least one so the agent knows what changes."
                 }
