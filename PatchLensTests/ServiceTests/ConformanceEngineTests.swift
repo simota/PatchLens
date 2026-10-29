@@ -132,6 +132,24 @@ final class ConformanceEngineTests: XCTestCase {
         XCTAssertNotEqual(verdicts[0].verdict, .violated)
     }
 
+    func testLowConfidence_RecordsZeroRatio() async throws {
+        // 信頼度不足の位置合わせで測った変化量を、unclear の根拠値として残さない（schema: 採点不能なら 0）。
+        let region = (x: 100, y: 100, w: 120, h: 80)
+        let baseline = makeImage(width: 400, height: 300, base: blue)
+        let verify = makeImage(width: 400, height: 300, base: blue, rect: (100, 100, 120, 80))
+        let ann = annotation(id: "A5", rect: region, doNotChange: false)
+        let lowConfidence = AlignmentResult(offset: PointValue(x: 0, y: 0), scale: 1.0,
+                                            confidence: AlignmentEstimator.minimumConfidence - 0.1)
+
+        let verdicts = try await ConformanceEngine().grade(
+            annotations: [ann], baseline: baseline, verify: verify, alignment: lowConfidence
+        )
+
+        XCTAssertEqual(verdicts[0].verdict, .unclear)
+        XCTAssertEqual(verdicts[0].changedPixelRatio, 0,
+                       "a ratio measured under a rejected alignment must not be reported as evidence")
+    }
+
     // MARK: - region-scoped: a change OUTSIDE the annotation rect does not affect it
 
     func testChangeOutsideRegion_DoesNotSatisfyChangeAnnotation() async throws {

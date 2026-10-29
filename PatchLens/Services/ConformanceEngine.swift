@@ -98,9 +98,16 @@ struct ConformanceEngine {
     ) async throws -> ConformanceVerdict {
         // ratios が nil = 領域を採点できない（重なり不足・切り出し不能）。
         // この場合は変化量を観測できていないので、決して violated を出してはならない。
-        let ratios = try await changedPixelRatio(
-            region: region, baseline: baseline, verify: verify, alignment: alignment
-        )
+        // 信頼度不足の位置合わせは無条件に採点不能（ガードレール 1）。その位置合わせで測った
+        // 比率を根拠値として残さないよう、比率自体を計算しない（schema: 採点不能なら 0）。
+        let ratios: ChangeRatios?
+        if AlignmentEstimator.isConfident(alignment) {
+            ratios = try await changedPixelRatio(
+                region: region, baseline: baseline, verify: verify, alignment: alignment
+            )
+        } else {
+            ratios = nil
+        }
 
         let verdict = decideVerdict(
             // beforeAfter の baseline は期待 after。そこからの差分は未達成を示す。
