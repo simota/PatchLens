@@ -89,9 +89,10 @@ extension SheetRenderer {
     }
 
     /// variants モードの版別指示文（docs/spec/16 Change List: `variantInstructions[key]` > `instruction`）。
-    /// instructions.md と同じく、上書きがある版だけ "- Web: …" の箇条書きにする。
+    /// instructions.md と同じく、版別 rect を持つ注釈で上書きがある版だけ "- Web: …" の箇条書きにする。
     private func variantInstructionLines(_ a: Annotation, variantLabelMap: [String: String]?) -> [String] {
-        guard let lmap = variantLabelMap, let vis = a.variantInstructions else { return [] }
+        guard let lmap = variantLabelMap, let rects = a.variantRects, !rects.isEmpty,
+              let vis = a.variantInstructions else { return [] }
         return vis.map { "- \(lmap[$0.variantKey] ?? $0.variantKey): \($0.instruction)" }
     }
 

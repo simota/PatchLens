@@ -188,10 +188,12 @@ struct HumanSummaryRenderer {
         }
 
         // variants: 版別に上書きした指示文（docs/spec/16 出力時の優先順位 `variantInstructions[key]` > `instruction`）。
-        // 版が無い（variants 以外の）プロジェクトでは出さない。
-        for vi in annotation.variantInstructions ?? [] {
-            guard let variantLabel = variantLabels[vi.variantKey] else { continue }
-            lines.append("- \(MarkdownRenderer.listItemText(variantLabel))：\(oneLine(vi.instruction))")
+        // instructions.md と同じく、版（variant 画像）と版別 rect がある注釈だけに出す。
+        if !variantLabels.isEmpty, let rects = annotation.variantRects, !rects.isEmpty {
+            for vi in annotation.variantInstructions ?? [] {
+                let variantLabel = variantLabels[vi.variantKey] ?? vi.variantKey
+                lines.append("- \(MarkdownRenderer.listItemText(variantLabel))：\(oneLine(vi.instruction))")
+            }
         }
 
         // move は 1 行圧縮 + Δ 併記（spec/18 §move 注釈の自然文化）。
