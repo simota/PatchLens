@@ -11,6 +11,11 @@ extension ProjectViewModel {
         let generation = documentGeneration
         let result = try await imageImportService.loadImage(at: url)
         guard generation == documentGeneration else { return }
+        // 呼び出し側の事前確認は読み込みの await より前に行われる。待機中に描かれた single の
+        // 作業も変換から守るため、履歴へ適用する直前にもう一度確認する。
+        if role == .before || role == .after, let message = beforeAfterConversionBlockMessage {
+            throw PatchLensError.beforeAfterConversionBlocked(message)
+        }
         var asset = result.asset
         asset.role = role
         applyImageImport { document in
@@ -42,11 +47,14 @@ extension ProjectViewModel {
     /// 複数画像の取り込みで single を beforeAfter へ自動変換できないときの理由。変換できるなら nil。
     /// single の注釈（targetRect）・マスク・Zoom Inset・source 側の対応は before/after パネルに描かれず、
     /// 画像取り込みは Undo 履歴全体にも適用されるため、変換すると作業が見えなくなり Undo でも戻せない。
+    /// 削除済みでも Undo / Redo で戻せる作業は、変換後に見えない注釈として復活するため同じく守る。
     var beforeAfterConversionBlockMessage: String? {
         guard project.mode == .single,
-              !project.annotations.isEmpty || !project.redactions.isEmpty
-                || !project.zoomInsets.isEmpty || !project.correspondences.isEmpty else { return nil }
-        return "This single-image project already has annotations. Open one image to replace the screenshot, or start a new Before/After project to compare two images."
+              ([project] + history.states).contains(where: { state in
+                  !state.annotations.isEmpty || !state.redactions.isEmpty
+                      || !state.zoomInsets.isEmpty || !state.correspondences.isEmpty
+              }) else { return nil }
+        return "This single-image project already has annotations, including any that Undo can bring back. Open one image to replace the screenshot, or start a new Before/After project to compare two images."
     }
 
     func importImages(at urls: [URL], as role: ImageAsset.Role) async throws {
@@ -72,7 +80,10 @@ extension ProjectViewModel {
             try await loadImage(at: sorted[0], as: .source)
         case 2:
             newProject(mode: .beforeAfter)
+            let generation = documentGeneration
             try await loadImage(at: sorted[0], as: .before)
+            // before の読み込み中に別のプロジェクトへ切り替わっていたら、after をそちらへ入れない。
+            guard generation == documentGeneration else { return }
             try await loadImage(at: sorted[1], as: .after)
         default:
             newProject(mode: .variants)

@@ -26,6 +26,31 @@ final class EditorStateRegressionTests: XCTestCase {
         XCTAssertNil(beforeAfter.beforeAfterConversionBlockMessage, "a before/after project is already in that mode")
     }
 
+    /// 削除済みでも Undo で戻せる single の注釈があれば変換しない。変換は履歴全体へ適用されるため、
+    /// Undo すると targetRect だけの注釈が before/after パネルに見えないまま復活してしまう。
+    func testBeforeAfterConversionIsBlockedByWorkThatUndoCanRestore() async throws {
+        let imageURL = try fixturePNG(width: 16)
+        defer { removeFixtures(imageURL) }
+        let vm = ProjectViewModel()
+        let annotation = try XCTUnwrap(vm.addPinAnnotation(atViewPoint: CGPoint(x: 10, y: 10), mapper: CoordinateMapper()))
+        vm.deleteAnnotationAsUndoStep(id: annotation.id)
+        XCTAssertTrue(vm.project.annotations.isEmpty)
+        XCTAssertNotNil(vm.beforeAfterConversionBlockMessage, "Undo can bring the deleted annotation back")
+
+        // ドロップ / Open の事前確認を経ない取り込みも、履歴へ適用する前に拒否する。
+        do {
+            try await vm.loadImage(at: imageURL, as: .before)
+            XCTFail("loading a before image must not convert a single project with undoable work")
+        } catch PatchLensError.beforeAfterConversionBlocked {
+        }
+        XCTAssertEqual(vm.project.mode, .single)
+        XCTAssertTrue(vm.project.images.isEmpty)
+
+        vm.undo()
+        XCTAssertEqual(vm.project.annotations.map(\.id), [annotation.id])
+        XCTAssertEqual(vm.project.mode, .single, "the restored annotation stays in the mode that can show it")
+    }
+
     /// before の画素寸法は beforeRect フォールバックを採点するかを決めるので、寸法が変わる差し替えでは
     /// 旧い判定を残さない（次ラウンドで satisfied が doNotChange へ昇格するのを防ぐ）。同寸なら残す。
     func testReplacingBeforeWithDifferentSizeClearsVerdicts() async throws {
