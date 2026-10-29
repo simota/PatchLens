@@ -27,6 +27,22 @@
 				<string>com.patchlens.project</string>
 			</array>
 		</dict>
+		<!--
+		  Finder の「このアプリケーションで開く」に PatchLens を出す。画像の既定アプリは
+		  奪わない（Alternate）。開いた画像は新規プロジェクトとして取り込む（AppLaunchDelegate）。
+		-->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Image</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+			</array>
+		</dict>
 	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>

@@ -57,6 +57,33 @@ extension ProjectViewModel {
         }
     }
 
+    /// Finder などから渡された画像で新規プロジェクトを始める。枚数でモードを決める:
+    /// 1 枚は single、2 枚は before/after（ファイル名順に before → after）、3 枚以上は variants。
+    /// Finder は選択順を保証しないため、ファイル名順に並べて結果を決定的にする。
+    func newProject(fromImagesAt urls: [URL]) async throws {
+        let sorted = urls.sorted {
+            $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+        }
+        switch sorted.count {
+        case 0:
+            return
+        case 1:
+            newProject(mode: .single)
+            try await loadImage(at: sorted[0], as: .source)
+        case 2:
+            newProject(mode: .beforeAfter)
+            try await loadImage(at: sorted[0], as: .before)
+            try await loadImage(at: sorted[1], as: .after)
+        default:
+            newProject(mode: .variants)
+            let generation = documentGeneration
+            for url in sorted {
+                guard generation == documentGeneration else { return }
+                try await importImageAsNewVariant(at: url)
+            }
+        }
+    }
+
     /// beforeAfter モードで 1 枚を空いているスロットへ取り込む。
     /// before 未設定なら before、次に after 未設定なら after、両方あれば before を置換する。
     /// 画像を 1 枚ずつ読み込む操作（before を選んでから after を選ぶ）でも after が確実に埋まる。

@@ -129,7 +129,7 @@ struct PatchLensFileCommands: Commands {
         Self.confirmDiscardUnsavedChanges(viewModel)
     }
 
-    private static func confirmDiscardUnsavedChanges(_ viewModel: ProjectViewModel) -> Bool {
+    static func confirmDiscardUnsavedChanges(_ viewModel: ProjectViewModel) -> Bool {
         guard viewModel.hasUnsavedChanges else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning

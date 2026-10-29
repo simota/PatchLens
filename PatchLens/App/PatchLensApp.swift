@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct PatchLensApp: App {
@@ -116,6 +117,43 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.ensureVisibleMainWindow()
         }
+    }
+
+    /// Finder の「このアプリケーションで開く」/ ダブルクリック / Dock へのドロップで渡されたファイルを開く。
+    /// `.patchlens` があればそれを開き（単一ウィンドウなので先頭 1 件）、無ければ画像から新規プロジェクトを作る。
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let viewModel = ProjectViewModel.shared
+        let projectURL = urls.first { UTType(filenameExtension: $0.pathExtension) == .patchLensProject }
+        let imageURLs = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+        guard projectURL != nil || !imageURLs.isEmpty else { return }
+
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        guard PatchLensFileCommands.confirmDiscardUnsavedChanges(viewModel) else { return }
+
+        if let projectURL {
+            do {
+                try viewModel.openProject(at: projectURL)
+            } catch {
+                showOpenError(error)
+            }
+            return
+        }
+        Task {
+            do {
+                try await viewModel.newProject(fromImagesAt: imageURLs)
+            } catch {
+                showOpenError(error)
+            }
+        }
+    }
+
+    private func showOpenError(_ error: Error) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Open Failed"
+        alert.informativeText = error.localizedDescription
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
