@@ -201,4 +201,24 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.hasPrefix("更新日時: ") && $0.hasSuffix("画面: Login # 画面") })
         XCTAssertTrue(lines.contains("作成者: Reviewer - 承認済み"))
     }
+
+    // MARK: - Variants
+
+    /// 版別に上書きした指示文は、instructions.md と同じく版ラベル付きで出す（docs/spec/16 出力時の優先順位）。
+    func testVariantInstructionOverridesAreListedByLabel() throws {
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [
+            ImageAsset(id: "web", role: .source, path: "/dev/null/web.png", width: 1440, height: 900, scale: 2,
+                       alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web"))
+        ]
+        var change = makeAnnotation(id: "A1", type: .layout, instruction: "Make the CTA full-width.")
+        change.mode = .variants
+        change.variantRects = [VariantRect(variantKey: "web", rect: RectValue(x: 10, y: 10, width: 100, height: 30))]
+        change.variantInstructions = [VariantInstruction(variantKey: "web", instruction: "Stay within the 720px form column.")]
+        project.annotations = [change]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- Web：Stay within the 720px form column."), md)
+    }
 }

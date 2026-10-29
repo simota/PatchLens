@@ -51,9 +51,10 @@ extension SheetRenderer {
             if includeAppliesTo, let vr = annotation.variantRects, !vr.isEmpty {
                 y += appliesToH
             }
+            let variantLabelMap: [String: String]? = includeAppliesTo ? variantLabels : nil
+            y += variantInstructionsHeight(annotation, variantLabelMap: variantLabelMap, maxWidth: textWidth, s: s)
             y += metaH
             // Where: 行（旧 footer per-id 座標行を body に内挿、drawInstructions と同じ算出ロジック）。
-            let variantLabelMap: [String: String]? = includeAppliesTo ? variantLabels : nil
             let coordLineCount = annotationCoordLines(annotation, variantLabelMap: variantLabelMap).count
             y += CGFloat(coordLineCount) * 16 * s
             y += vSpacing + 1 * s // vSpacing + divider
@@ -85,6 +86,27 @@ extension SheetRenderer {
     func drawInstructions(_ context: CGContext, confirmed: [Annotation], card: CGRect, s: CGFloat) {
         drawInstructions(context, confirmed: confirmed, card: card, labels: [:], variantLabelMap: nil,
                          correspondences: [], showLegend: false, s: s)
+    }
+
+    /// variants モードの版別指示文（docs/spec/16 Change List: `variantInstructions[key]` > `instruction`）。
+    /// instructions.md と同じく、上書きがある版だけ "- Web: …" の箇条書きにする。
+    private func variantInstructionLines(_ a: Annotation, variantLabelMap: [String: String]?) -> [String] {
+        guard let lmap = variantLabelMap, let vis = a.variantInstructions else { return [] }
+        return vis.map { "- \(lmap[$0.variantKey] ?? $0.variantKey): \($0.instruction)" }
+    }
+
+    private func variantInstructionFont(s: CGFloat) -> NSFont { .systemFont(ofSize: 15 * s) }
+    private func variantInstructionLineHeight(s: CGFloat) -> CGFloat { 20 * s }
+
+    /// 版別指示文の高さ。drawInstructions と同じ行・フォント・折り返し幅で数える。
+    private func variantInstructionsHeight(
+        _ a: Annotation, variantLabelMap: [String: String]?, maxWidth: CGFloat, s: CGFloat
+    ) -> CGFloat {
+        let font = variantInstructionFont(s: s)
+        return variantInstructionLines(a, variantLabelMap: variantLabelMap).reduce(0) { height, line in
+            height + CGFloat(max(1, wrappedLineCount(line, font: font, maxWidth: maxWidth)))
+                * variantInstructionLineHeight(s: s)
+        }
     }
 
     /// Annotation 1 件の座標を Change Instructions カード内 "Where:" 行として返す。
@@ -183,6 +205,13 @@ extension SheetRenderer {
                 drawText("Applies to: \(appliesLabels)", at: CGPoint(x: x, y: y),
                          font: appliesFont, hex: 0x6366F1, maxWidth: textWidth)
                 y += 16 * s
+            }
+
+            let variantFont = variantInstructionFont(s: s)
+            for line in variantInstructionLines(annotation, variantLabelMap: variantLabelMap) {
+                drawText(line, at: CGPoint(x: x, y: y), font: variantFont, hex: 0x0F172A, maxWidth: textWidth)
+                y += CGFloat(max(1, wrappedLineCount(line, font: variantFont, maxWidth: textWidth)))
+                    * variantInstructionLineHeight(s: s)
             }
 
             let meta = "Type: \(annotation.type.rawValue.capitalized)  Priority: \(annotation.priority.rawValue.capitalized)"

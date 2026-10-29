@@ -377,4 +377,27 @@ final class SheetRendererTests: XCTestCase {
         XCTAssertTrue(lines.body.contains("Excludes: A2, A9 (removed)"),
                       "excludes must be rendered as display labels; got \(lines.body)")
     }
+
+    // MARK: - Variants instruction overrides
+
+    /// annotated.png の Change Instructions カードも版別の指示文を載せ、その分だけカードを伸ばす
+    /// （docs/spec/16 Change List。載せないと instructions.md が上書きした共通文だけが画像に残る）。
+    func testVariantInstructionOverridesExtendInstructionsCard() {
+        var change = Annotation(id: "A1", type: .layout, mode: .variants,
+                                targetRect: nil, beforeRect: nil, afterRect: nil, callout: nil,
+                                instruction: "Make the CTA full-width.", before: nil, after: nil,
+                                priority: .high, classification: nil, doNotChange: false,
+                                tags: [], status: .confirmed)
+        change.variantRects = [VariantRect(variantKey: "web", rect: RectValue(x: 10, y: 10, width: 100, height: 30))]
+        let renderer = SheetRenderer()
+        func cardHeight() -> CGFloat {
+            renderer.estimateInstructionsHeight(confirmed: [change], columnWidth: 480, includeAppliesTo: true,
+                                                variantLabels: ["web": "Web"], s: 1)
+        }
+        let commonOnly = cardHeight()
+
+        change.variantInstructions = [VariantInstruction(variantKey: "web", instruction: "Stay within the 720px form column.")]
+
+        XCTAssertGreaterThan(cardHeight(), commonOnly)
+    }
 }

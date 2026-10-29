@@ -59,6 +59,22 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertFalse(human.contains("動作："), human)
     }
 
+    /// move から type を変えた後に残った移動先も、Markdown / JSON と同じく human_summary.md へ書き出さない。
+    func testDestinationLeftOnAnotherTypeIsNotExported() throws {
+        var project = ProjectDocument.empty()
+        var change = annotation()
+        change.destinationRect = RectValue(x: 300, y: 40, width: 80, height: 30)
+        change.type = .layout
+        project.annotations = [change]
+
+        let payload = try json(project)
+        let changes = try XCTUnwrap(payload["annotations"] as? [[String: Any]])
+        XCTAssertNil(changes.first?["destinationRect"])
+        XCTAssertFalse(try MarkdownRenderer().render(project: project).contains("Move to:"))
+        let human = try HumanSummaryRenderer().render(project: project)
+        XCTAssertFalse(human.contains("移動先："), human)
+    }
+
     func testAbsentBehaviorSpecKeepsOptionalFieldOmitted() throws {
         var project = ProjectDocument.empty()
         project.annotations = [annotation()]
