@@ -191,6 +191,15 @@ extension ProjectViewModel {
         }
         project.annotations[index].variantRects?.removeAll { $0.variantKey == variantKey }
         project.annotations[index].variantInstructions?.removeAll { $0.variantKey == variantKey }
+        // 空配列は nil に正規化する（deleteVariant / updateVariantInstruction と同じ規約）。
+        // 残すと annotations.json に schema が禁じる空の `variantRects: []` を書き出す。
+        // 注釈自体は残し、領域の無い確定注釈は orphan-annotation 診断で知らせる。
+        if project.annotations[index].variantRects?.isEmpty == true {
+            project.annotations[index].variantRects = nil
+        }
+        if project.annotations[index].variantInstructions?.isEmpty == true {
+            project.annotations[index].variantInstructions = nil
+        }
     }
 
     /// variants パネル（variant 画像）を 1 つ削除し、それを参照する従属データをすべて掃除する。

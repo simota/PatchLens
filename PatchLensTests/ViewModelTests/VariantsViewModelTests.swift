@@ -257,6 +257,25 @@ final class VariantsViewModelTests: XCTestCase {
         XCTAssertEqual(updated?.variantRects?.first?.variantKey, "v2")
     }
 
+    /// 最後の版の rect を外しても空配列を残さない（annotations.json の `variantRects` は非空が契約）。
+    @MainActor
+    func testRemoveVariantRect_lastEntryNormalizesEmptyArraysToNil() async throws {
+        let vm = try await makeWebAppProject()
+        let ann = try XCTUnwrap(vm.addVariantRectAnnotation(
+            viewRect: CGRect(x: 0, y: 0, width: 100, height: 50),
+            variantKey: "v1",
+            mapper: identityMapper()
+        ))
+        vm.updateVariantInstruction("Only on Web.", variantKey: "v1", for: ann.id)
+        XCTAssertNotNil(vm.project.annotations.first { $0.id == ann.id }?.variantInstructions)
+
+        vm.removeVariantRect(annotationID: ann.id, variantKey: "v1")
+
+        let updated = try XCTUnwrap(vm.project.annotations.first { $0.id == ann.id })
+        XCTAssertNil(updated.variantRects)
+        XCTAssertNil(updated.variantInstructions)
+    }
+
     // MARK: - variantAnnotationID（ヒットテスト）
 
     @MainActor
