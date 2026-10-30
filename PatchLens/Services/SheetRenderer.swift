@@ -66,6 +66,13 @@ struct SheetRenderer {
             + confirmed.filter { $0.doNotChange }
     }
 
+    /// Change Instructions カードの版ラベル（variant key → label）。variants 以外は nil で、
+    /// "Applies to:"・版別指示・版別 Where: 行を出さない。高さ見積もりと描画が同じ値を使い、
+    /// instructions.md と同じく project の版ラベルから引く（読み込めたパネル画像には依存しない）。
+    static func instructionsVariantLabelMap(for project: ProjectDocument) -> [String: String]? {
+        project.mode == .variants ? project.variantLabelsByKey : nil
+    }
+
     /// シート全体を描画して CGImage を返す。
     /// 論理レイアウト幅は min(config.outputWidth, maximumOutputDimension) pt。
     /// 最終ピクセル寸法には、シート長辺の上限で制限したデバイス倍率を適用する。
@@ -228,23 +235,13 @@ struct SheetRenderer {
             height: max(instructionsHeight, screenshotHeight)
         )
         // variants モード: variant key → label マップを渡して "Applies to:" 行を有効にする。
-        if variantsCapable {
-            let variantLabelMap = Dictionary(
-                variantPanels.compactMap { pair -> (String, String)? in
-                    guard let v = pair.asset.variant else { return nil }
-                    return (v.key, v.label)
-                }, uniquingKeysWith: { _, latest in latest }
-            )
-            drawInstructions(context, confirmed: confirmed, card: instructionsCard,
-                             labels: project.annotationDisplayLabels,
-                             variantLabelMap: variantLabelMap, correspondences: project.correspondences,
-                             showLegend: config.showLegend, s: s)
-        } else {
-            drawInstructions(context, confirmed: confirmed, card: instructionsCard,
-                             labels: project.annotationDisplayLabels,
-                             variantLabelMap: nil, correspondences: project.correspondences,
-                             showLegend: config.showLegend, s: s)
-        }
+        // 高さ見積もり（makeLayout）と同じ入力を使う。読み込めたパネルだけから作ると、
+        // 画像が欠けた版のラベルが instructions.md と食い違い、全版欠落時はカードに空白が残る。
+        drawInstructions(context, confirmed: confirmed, card: instructionsCard,
+                         labels: project.annotationDisplayLabels,
+                         variantLabelMap: Self.instructionsVariantLabelMap(for: project),
+                         correspondences: project.correspondences,
+                         showLegend: config.showLegend, s: s)
 
         if !zoomInsets.isEmpty {
             let bodyBottom = contentTop + bodyHeight

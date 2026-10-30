@@ -400,4 +400,21 @@ final class SheetRendererTests: XCTestCase {
 
         XCTAssertGreaterThan(cardHeight(), commonOnly)
     }
+
+    /// カードの版ラベルは project の版から引く。読み込めないパネル画像があっても、
+    /// 描画と高さ見積もりが instructions.md と同じラベル（"App"）を使うようにする。
+    func testInstructionsVariantLabelMapUsesProjectVariantsEvenWhenImagesAreMissing() {
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [
+            ImageAsset(id: "web", role: .source, path: "/dev/null/web.png", width: 1440, height: 900, scale: 2,
+                       alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web")),
+            ImageAsset(id: "app", role: .source, path: "/dev/null/app.png", width: 390, height: 844, scale: 3,
+                       alignmentOffset: nil, variant: VariantRef(key: "app", label: "App"))
+        ]
+
+        XCTAssertEqual(SheetRenderer.instructionsVariantLabelMap(for: project), ["web": "Web", "app": "App"])
+
+        project.mode = .single
+        XCTAssertNil(SheetRenderer.instructionsVariantLabelMap(for: project))
+    }
 }

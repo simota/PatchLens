@@ -111,12 +111,13 @@ extension SheetRenderer {
             screenshotHeight = screenshotColWidth * aspect
         }
 
+        let variantLabelMap = Self.instructionsVariantLabelMap(for: project)
         let instructionsHeight = estimateInstructionsHeight(
             confirmed: confirmed,
             columnWidth: instructionsColWidth,
-            includeAppliesTo: project.mode == .variants,
+            includeAppliesTo: variantLabelMap != nil,
             correspondences: project.correspondences,
-            variantLabels: project.variantLabelsByKey,
+            variantLabels: variantLabelMap ?? [:],
             showLegend: config.showLegend,
             s: s
         )
