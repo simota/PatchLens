@@ -115,6 +115,29 @@ final class BadgeLayoutTests: XCTestCase {
         XCTAssertEqual(placed.count, 3)
     }
 
+    func testBadgeBlockedTwiceBySameNeighbourStillLandsInFreeSpace() {
+        // 固定 step で下げると A1 が 2 回続けて塞ぎ、placed 件数 + 1 回の上限で A2 に重なったまま確定していた。
+        let step: CGFloat = 38
+        var placed: [CGRect] = [
+            CGRect(x: 0, y: 95, width: 40, height: 34),   // A1
+            CGRect(x: 0, y: 171, width: 40, height: 34)   // A2
+        ]
+        let existing = placed
+        let desired = CGRect(x: 0, y: 62, width: 40, height: 34)
+        let result = BadgeLayout.resolvedBadgeOrigin(desired: desired, placed: &placed, step: step)
+        for rect in existing {
+            XCTAssertFalse(result.intersects(rect), "確定位置は既存バッジのどれとも重ならない")
+        }
+        XCTAssertEqual(result.origin.y, 133, "A1 の直下（gap 4）の空きに留まり、A2 の先まで飛ばない")
+    }
+
+    func testIdenticalBadgeMovesDownByExactlyOneStep() {
+        var placed: [CGRect] = [CGRect(x: 100, y: 100, width: 40, height: 30)]
+        let desired = CGRect(x: 100, y: 100, width: 40, height: 30)
+        let result = BadgeLayout.resolvedBadgeOrigin(desired: desired, placed: &placed, step: 34)
+        XCTAssertEqual(result.origin.y, 134)
+    }
+
     func testZeroStepDoesNotLoopAndAppends() {
         var placed: [CGRect] = [CGRect(x: 0, y: 0, width: 40, height: 30)]
         let desired = CGRect(x: 0, y: 0, width: 40, height: 30)

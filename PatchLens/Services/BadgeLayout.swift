@@ -98,7 +98,8 @@ enum BadgeLayout {
     /// - Parameters:
     ///   - desired: 希望するバッジ矩形（衝突が無ければそのまま使う）。
     ///   - placed: 同一描画パスで既に確定したバッジ矩形群。確定矩形が追記される（in-out）。
-    ///   - step: 1 回の回避でずらす縦距離（通常はバッジ高さ + gap）。
+    ///   - step: バッジ高さ + gap。`step - desired.height` を衝突相手との縦の間隔として使う
+    ///     （同じ位置に重なったバッジはちょうど step だけ下がる）。
     /// - Returns: 衝突を解消した確定矩形。
     static func resolvedBadgeOrigin(
         desired: CGRect,
@@ -111,12 +112,15 @@ enum BadgeLayout {
             placed.append(candidate)
             return candidate
         }
-        // 最大試行回数。placed 件数 + 1 回あれば理論上すべての既存矩形を回避できる余地がある。
-        let maxAttempts = placed.count + 1
-        var attempts = 0
-        while attempts < maxAttempts, placed.contains(where: { $0.intersects(candidate) }) {
-            candidate.origin.y += step
-            attempts += 1
+        // 交差する矩形のうち最も下のものの直下へ移す。候補は下へしか動かないため、一度越えた
+        // 矩形とは再び交差せず、placed 件数以内の移動で必ず空き位置に着く。固定 step で下げると
+        // 1 つの矩形が 2 回続けて塞ぐことがあり、試行上限で打ち切ると重なったまま確定していた。
+        let gap = max(0, step - candidate.height)
+        for _ in 0...placed.count {
+            guard let blocker = placed.filter({ $0.intersects(candidate) }).max(by: { $0.maxY < $1.maxY }) else {
+                break
+            }
+            candidate.origin.y = blocker.maxY + gap
         }
         placed.append(candidate)
         return candidate
