@@ -15,6 +15,11 @@ extension ProjectViewModel {
         let generation = documentGeneration
         let result = try await imageImportService.loadImage(at: url)
         guard generation == documentGeneration else { return }
+        applyLoadedVariant(result)
+    }
+
+    /// 読み込み済みの画像を新しい variant パネルとして現在のドキュメントへ追加する。
+    func applyLoadedVariant(_ result: (image: CGImage, asset: ImageAsset)) {
         var asset = result.asset
         asset.role = .source
         var index = variantAssets.count + 1

@@ -138,10 +138,13 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        let generation = viewModel.documentGeneration
         Task {
             do {
                 try await viewModel.newProject(fromImagesAt: imageURLs)
             } catch {
+                // 読み込み中に別のプロジェクトへ切り替わっていたら、その上に古い失敗を出さない。
+                guard generation == viewModel.documentGeneration else { return }
                 showOpenError(error)
             }
         }

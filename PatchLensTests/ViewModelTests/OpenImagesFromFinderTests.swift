@@ -67,4 +67,42 @@ final class OpenImagesFromFinderTests: XCTestCase {
                        ["a.png", "b.png", "c.png"])
         XCTAssertEqual(vm.project.images.compactMap { $0.variant?.key }, ["v1", "v2", "v3"])
     }
+
+    /// 読めない画像が混ざっていたら、開いていたプロジェクトを置き換えない（openProject と同じ順序）。
+    /// 以前は新規プロジェクトへ切り替えてから読み込んだため、空や片方だけのプロジェクトが残った。
+    @MainActor
+    func testUnreadableImage_KeepsCurrentProject() async throws {
+        let good = try makeFixturePNG(named: "01-before.png")
+        let bad = good.deletingLastPathComponent().appendingPathComponent("02-after.png")
+        try Data("not an image".utf8).write(to: bad)
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .variants)
+        vm.project.title = "Work in progress"
+
+        do {
+            try await vm.newProject(fromImagesAt: [good, bad])
+            XCTFail("読めない画像があれば throw する")
+        } catch {}
+
+        XCTAssertEqual(vm.project.mode, .variants)
+        XCTAssertEqual(vm.project.title, "Work in progress")
+        XCTAssertTrue(vm.project.images.isEmpty)
+    }
+
+    @MainActor
+    func testUnreadableThirdImage_DoesNotLeavePartialVariants() async throws {
+        let urls = try ["a.png", "b.png"].map { try makeFixturePNG(named: $0) }
+        let bad = urls[0].deletingLastPathComponent().appendingPathComponent("c.png")
+        try Data().write(to: bad)
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+
+        do {
+            try await vm.newProject(fromImagesAt: urls + [bad])
+            XCTFail("読めない画像があれば throw する")
+        } catch {}
+
+        XCTAssertEqual(vm.project.mode, .single)
+        XCTAssertTrue(vm.project.images.isEmpty, "読めた分だけの variants プロジェクトを作らない")
+    }
 }

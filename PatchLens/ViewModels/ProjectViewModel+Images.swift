@@ -11,6 +11,11 @@ extension ProjectViewModel {
         let generation = documentGeneration
         let result = try await imageImportService.loadImage(at: url)
         guard generation == documentGeneration else { return }
+        try applyLoadedImage(result, as: role)
+    }
+
+    /// 読み込み済みの画像を指定 role で現在のドキュメントへ取り込む。
+    private func applyLoadedImage(_ result: (image: CGImage, asset: ImageAsset), as role: ImageAsset.Role) throws {
         // 呼び出し側の事前確認は読み込みの await より前に行われる。待機中に描かれた single の
         // 作業も変換から守るため、履歴へ適用する直前にもう一度確認する。
         if role == .before || role == .after, let message = beforeAfterConversionBlockMessage {
@@ -68,29 +73,34 @@ extension ProjectViewModel {
     /// Finder などから渡された画像で新規プロジェクトを始める。枚数でモードを決める:
     /// 1 枚は single、2 枚は before/after（ファイル名順に before → after）、3 枚以上は variants。
     /// Finder は選択順を保証しないため、ファイル名順に並べて結果を決定的にする。
+    /// 全画像を読み込めてから現在のドキュメントを置き換える（openProject と同じ順序）。
+    /// 1 枚でも読めなければ throw し、開いていたプロジェクトはそのまま残す。
     func newProject(fromImagesAt urls: [URL]) async throws {
         let sorted = urls.sorted {
             $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
         }
-        switch sorted.count {
-        case 0:
-            return
+        guard !sorted.isEmpty else { return }
+        let generation = documentGeneration
+        let documentBeforeLoading = project
+        var loaded: [(image: CGImage, asset: ImageAsset)] = []
+        for url in sorted {
+            loaded.append(try await imageImportService.loadImage(at: url))
+        }
+        // 読み込み中に別のプロジェクトへ切り替わった、または編集された場合は置き換えない。
+        // 未保存変更の確認は読み込み前に済んでおり、その後の編集は確認を経ていない。
+        guard generation == documentGeneration, project == documentBeforeLoading else { return }
+        switch loaded.count {
         case 1:
             newProject(mode: .single)
-            try await loadImage(at: sorted[0], as: .source)
+            try applyLoadedImage(loaded[0], as: .source)
         case 2:
             newProject(mode: .beforeAfter)
-            let generation = documentGeneration
-            try await loadImage(at: sorted[0], as: .before)
-            // before の読み込み中に別のプロジェクトへ切り替わっていたら、after をそちらへ入れない。
-            guard generation == documentGeneration else { return }
-            try await loadImage(at: sorted[1], as: .after)
+            try applyLoadedImage(loaded[0], as: .before)
+            try applyLoadedImage(loaded[1], as: .after)
         default:
             newProject(mode: .variants)
-            let generation = documentGeneration
-            for url in sorted {
-                guard generation == documentGeneration else { return }
-                try await importImageAsNewVariant(at: url)
+            for result in loaded {
+                applyLoadedVariant(result)
             }
         }
     }
