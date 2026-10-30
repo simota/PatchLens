@@ -15,7 +15,9 @@ struct RecentProjectsStore {
         var id: String { path }
     }
 
-    private let key = "recentProjectBookmarks"
+    /// 一覧を保存する UserDefaults のキー。File メニューはこのキーを購読して作り直す。
+    static let defaultsKey = "recentProjectBookmarks"
+    private let key = Self.defaultsKey
     private let maxCount = 10
     private let defaults: UserDefaults
 

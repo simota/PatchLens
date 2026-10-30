@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 
 struct PatchLensFileCommands: Commands {
     @ObservedObject var viewModel: ProjectViewModel
+    /// Clear Menu と stale エントリの削除は UserDefaults だけを書き換え、viewModel は publish しない。
+    /// 同じキーを購読し、変化したら Open Recent を作り直す（購読しないと消えた項目が残る）。
+    @AppStorage(RecentProjectsStore.defaultsKey) private var recentProjectBookmarks: Data?
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -51,6 +54,7 @@ struct PatchLensFileCommands: Commands {
     /// サンドボックス下でも再起動後にそのまま開ける（RecentProjectsStore 参照）。
     @ViewBuilder
     private var openRecentMenu: some View {
+        let _ = recentProjectBookmarks
         let store = RecentProjectsStore()
         let entries = store.entries()
         Menu("Open Recent") {
