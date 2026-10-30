@@ -38,7 +38,7 @@ struct MarkdownRenderer {
         guard project.mode == .variants, let rects = annotation.variantRects, !rects.isEmpty,
               let overrides = annotation.variantInstructions else { return [] }
         let labels = project.variantLabelsByKey
-        return overrides.map { (labels[$0.variantKey] ?? $0.variantKey, $0.instruction) }
+        return overrides.map { (label: labels[$0.variantKey] ?? $0.variantKey, instruction: $0.instruction) }
     }
 
     // MARK: - Field formatting
