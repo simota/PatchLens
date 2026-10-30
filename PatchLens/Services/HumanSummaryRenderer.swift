@@ -163,7 +163,9 @@ struct HumanSummaryRenderer {
         for (index, annotation) in sorted.enumerated() {
             appendChangeBlock(annotation: annotation, indexOneBased: index + 1,
                               label: labels[annotation.id] ?? annotation.id,
-                              variantLabels: variantLabels, to: &lines)
+                              variantLabels: variantLabels,
+                              variantOverrides: MarkdownRenderer.variantInstructionOverrides(for: annotation, in: project),
+                              to: &lines)
         }
     }
 
@@ -171,8 +173,10 @@ struct HumanSummaryRenderer {
     /// 見出しは type ラベルのみに簡潔化し、本文（instruction）は直後の箇条書き先頭に置く（重複排除、spec/18 P3）。
     /// `label`: 注釈の表示ラベル（`A1..An`）。見出しの参照記号に使う。
     /// `variantLabels`: variant キー → ユーザー設定ラベル（座標行の版表記に使う）。
+    /// `variantOverrides`: 版別に上書きした指示文（instructions.md と同じ規則で選んだもの）。
     private func appendChangeBlock(annotation: Annotation, indexOneBased: Int,
                                    label: String, variantLabels: [String: String],
+                                   variantOverrides: [(label: String, instruction: String)],
                                    to lines: inout [String]) {
         let typeLabel = localizer.typeLabelJa(annotation.type)
         let trimmedBody = annotation.instruction
@@ -188,12 +192,9 @@ struct HumanSummaryRenderer {
         }
 
         // variants: 版別に上書きした指示文（docs/spec/16 出力時の優先順位 `variantInstructions[key]` > `instruction`）。
-        // instructions.md と同じく、版（variant 画像）と版別 rect がある注釈だけに出す。
-        if !variantLabels.isEmpty, let rects = annotation.variantRects, !rects.isEmpty {
-            for vi in annotation.variantInstructions ?? [] {
-                let variantLabel = variantLabels[vi.variantKey] ?? vi.variantKey
-                lines.append("- \(MarkdownRenderer.listItemText(variantLabel))：\(oneLine(vi.instruction))")
-            }
+        // instructions.md と同じく、variants モードで版別 rect がある注釈だけに出す。
+        for variantOverride in variantOverrides {
+            lines.append("- \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
         }
 
         // move は 1 行圧縮 + Δ 併記（spec/18 §move 注釈の自然文化）。
@@ -338,6 +339,10 @@ struct HumanSummaryRenderer {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason)")
             } else {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(oneLine(body))")
+            }
+            // 版別に上書きした不変指示（docs/spec/16 の優先順位は constraint にも効く）。
+            for variantOverride in MarkdownRenderer.variantInstructionOverrides(for: c, in: project) {
+                lines.append("  - \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
             }
         }
         lines.append("")

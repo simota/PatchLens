@@ -221,4 +221,44 @@ final class HumanSummaryRendererTests: XCTestCase {
 
         XCTAssertTrue(md.contains("- Web：Stay within the 720px form column."), md)
     }
+
+    /// constraint の版別指示も instructions.md と同じく「変更しない範囲」に版ラベル付きで出す。
+    func testVariantConstraintOverridesAreListedUnderConstraints() throws {
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [
+            ImageAsset(id: "web", role: .source, path: "/dev/null/web.png", width: 1440, height: 900, scale: 2,
+                       alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web"))
+        ]
+        var constraint = makeAnnotation(id: "A1", type: .constraint, instruction: "Do not change this area.",
+                                        doNotChange: true)
+        constraint.mode = .variants
+        constraint.variantRects = [VariantRect(variantKey: "web", rect: RectValue(x: 10, y: 10, width: 100, height: 30))]
+        constraint.variantInstructions = [VariantInstruction(variantKey: "web", instruction: "Keep the logo at 48px.")]
+        project.annotations = [constraint]
+
+        let lines = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+            .components(separatedBy: "\n")
+        guard let heading = lines.firstIndex(of: "## 変更しない範囲") else {
+            return XCTFail("missing constraints section:\n\(lines.joined(separator: "\n"))")
+        }
+        XCTAssertTrue(lines[heading...].contains("  - Web：Keep the logo at 48px."), lines.joined(separator: "\n"))
+    }
+
+    /// 版別指示は instructions.md / annotations.json と同じく mode=variants のときだけ出す。
+    /// variant 付き画像が残る他モードの project でも、他の出力に無い指示を足さない。
+    func testVariantInstructionOverridesAreOmittedOutsideVariantsMode() throws {
+        var project = ProjectDocument.empty(mode: .beforeAfter)
+        project.images = [
+            ImageAsset(id: "web", role: .source, path: "/dev/null/web.png", width: 1440, height: 900, scale: 2,
+                       alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web"))
+        ]
+        var change = makeAnnotation(id: "A1", type: .layout, instruction: "Make the CTA full-width.")
+        change.variantRects = [VariantRect(variantKey: "web", rect: RectValue(x: 10, y: 10, width: 100, height: 30))]
+        change.variantInstructions = [VariantInstruction(variantKey: "web", instruction: "Stay within the 720px form column.")]
+        project.annotations = [change]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertFalse(md.contains("Stay within the 720px form column."), md)
+    }
 }

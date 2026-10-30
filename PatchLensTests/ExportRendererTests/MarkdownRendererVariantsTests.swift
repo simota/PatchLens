@@ -127,4 +127,38 @@ final class MarkdownRendererVariantsTests: XCTestCase {
         XCTAssertFalse(md.contains("Applies to:"),
                        "single mode must not emit 'Applies to:'; got:\n\(md)")
     }
+
+    // MARK: - Do not change の版別指示
+
+    /// 優先順位 `variantInstructions[key]` > `instruction` は constraint にも効く（docs/spec/16）。
+    /// annotated.png / annotations.json に載る版別の不変指示を instructions.md でも落とさない。
+    func testVariants_ConstraintOverridesAreListedUnderDoNotChange() throws {
+        let constraint = makeVariantAnnotation(
+            id: "A1",
+            instruction: "Do not change this area.",
+            variantInstructions: [VariantInstruction(variantKey: "app", instruction: "Keep the logo at 48px.")],
+            doNotChange: true
+        )
+        let project = makeVariantsProject(annotations: [constraint])
+        let lines = try MarkdownRenderer().render(project: project).components(separatedBy: "\n")
+        guard let heading = lines.firstIndex(of: "## Do not change") else {
+            return XCTFail("missing Do not change section:\n\(lines.joined(separator: "\n"))")
+        }
+        XCTAssertEqual(lines[heading + 1], "- A1: Do not change this area.")
+        XCTAssertEqual(lines[heading + 2], "  - App: Keep the logo at 48px.")
+    }
+
+    /// variants 以外のモードでは、残っている版別指示を Do not change にも出さない（Changes と同じ規則）。
+    func testNonVariantsMode_ConstraintOverridesAreOmitted() throws {
+        let constraint = makeVariantAnnotation(
+            id: "A1",
+            instruction: "Do not change this area.",
+            variantInstructions: [VariantInstruction(variantKey: "app", instruction: "Keep the logo at 48px.")],
+            doNotChange: true
+        )
+        var project = makeVariantsProject(annotations: [constraint])
+        project.mode = .single
+        let md = try MarkdownRenderer().render(project: project)
+        XCTAssertFalse(md.contains("Keep the logo at 48px."), md)
+    }
 }

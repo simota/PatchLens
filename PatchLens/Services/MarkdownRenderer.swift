@@ -26,6 +26,21 @@ struct MarkdownRenderer {
         }
     }
 
+    // MARK: - Variant overrides
+
+    /// 版別に上書きした指示文（版ラベル, 指示文）。docs/spec/16 の優先順位 `variantInstructions[key]` >
+    /// `instruction` は変更にも constraint（doNotChange）にも効くため、instructions.md と
+    /// human_summary.md はどちらの節でもこの規則で出す。variants モードで版別 rect を持つ注釈だけが対象。
+    /// 版ラベルが見つからなければ variant キーで代替する。テキストの整形は呼び出し側が行う。
+    static func variantInstructionOverrides(
+        for annotation: Annotation, in project: ProjectDocument
+    ) -> [(label: String, instruction: String)] {
+        guard project.mode == .variants, let rects = annotation.variantRects, !rects.isEmpty,
+              let overrides = annotation.variantInstructions else { return [] }
+        let labels = project.variantLabelsByKey
+        return overrides.map { (labels[$0.variantKey] ?? $0.variantKey, $0.instruction) }
+    }
+
     // MARK: - Field formatting
 
     /// ユーザー入力テキスト（instruction / detail / note）の改行を空白に正規化する。
@@ -180,12 +195,9 @@ struct MarkdownRenderer {
                     lines.append("Rect (\(label)): x=\(px(r.x)), y=\(px(r.y)), w=\(px(r.width)), h=\(px(r.height))")
                 }
                 // 版別指示文オーバーライドがある場合のみ箇条書きを展開する（仕様 Change List 出力）。
-                if let vis = annotation.variantInstructions, !vis.isEmpty {
-                    for vi in vis {
-                        let label = variantLabelMap[vi.variantKey] ?? vi.variantKey
-                        // label はユーザー入力で行頭に来るため、見出し・HTML ブロック等の構文をエスケープする。
-                        lines.append("- \(Self.listItemText(label)): \(oneLine(vi.instruction))")
-                    }
+                for variantOverride in Self.variantInstructionOverrides(for: annotation, in: project) {
+                    // label はユーザー入力で行頭に来るため、見出し・HTML ブロック等の構文をエスケープする。
+                    lines.append("- \(Self.listItemText(variantOverride.label)): \(oneLine(variantOverride.instruction))")
                 }
                 // move: variants でも JSONRenderer と同様に移動先(To)と変位(Delta)を明示する。
                 appendMoveLines(annotation, to: &lines)
@@ -239,6 +251,10 @@ struct MarkdownRenderer {
                     lines.append("- \(cLabel): \(oneLine(c.instruction)) (reason: \(reason.displayName))")
                 } else {
                     lines.append("- \(cLabel): \(oneLine(c.instruction))")
+                }
+                // 版別に上書きした不変指示も落とさない（annotated.png / annotations.json と同じ内容）。
+                for variantOverride in Self.variantInstructionOverrides(for: c, in: project) {
+                    lines.append("  - \(Self.listItemText(variantOverride.label)): \(oneLine(variantOverride.instruction))")
                 }
             }
         }
