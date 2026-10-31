@@ -33,12 +33,28 @@ struct ExportHandoff: Identifiable, Equatable {
     /// エージェントへ貼る依頼文。保護 ID を名指しし、ID ごとの報告を求める（instructions.md の結びと同じ形）。
     /// 結果は約束しない。
     var request: String {
-        var sentences = ["Apply the UI change contract in `\(readmePath.path)`."]
+        var sentences = ["Apply the UI change contract in \(Self.codeSpan(readmePath.path))."]
         if !protectedLabels.isEmpty {
             sentences.append("Keep \(Self.list(protectedLabels)) unchanged.")
         }
         sentences.append("Report what you changed by ID.")
         return sentences.joined(separator: " ")
+    }
+
+    /// パスをコードスパンで囲む。タイトルや親フォルダ名のバッククォートは Export フォルダ名の
+    /// 正規化で消えないため、1 個の区切りで囲むとパスの途中でスパンが閉じ、エージェントが
+    /// 切れたパスを読む。CommonMark に従い、パス中の最長の連続より 1 つ長い区切りを使う。
+    static func codeSpan(_ text: String) -> String {
+        var longestRun = 0
+        var run = 0
+        for character in text {
+            run = character == "`" ? run + 1 : 0
+            longestRun = max(longestRun, run)
+        }
+        let fence = String(repeating: "`", count: longestRun + 1)
+        // 端のバッククォートは区切りと連結するため空白で離す（両端の空白 1 つは表示時に除かれる）。
+        let padded = text.hasPrefix("`") || text.hasSuffix("`") ? " \(text) " : text
+        return fence + padded + fence
     }
 
     /// "A3" / "A3 and A4" / "A3, A4, and A5"

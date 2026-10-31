@@ -16,10 +16,11 @@ final class ExportHandoffTests: XCTestCase {
         )
     }
 
-    private func handoff(_ annotations: [Annotation]) -> ExportHandoff {
+    private func handoff(_ annotations: [Annotation],
+                         folderPath: String = "/tmp/Exports/Sign-in polish_2026-10-28_1804") -> ExportHandoff {
         var project = ProjectDocument.empty()
         project.annotations = annotations
-        let folder = URL(fileURLWithPath: "/tmp/Exports/Sign-in polish_2026-10-28_1804", isDirectory: true)
+        let folder = URL(fileURLWithPath: folderPath, isDirectory: true)
         func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
         let result = ExportResult(
             folderURL: folder, readmePath: file("README.md"), manifestPath: file("manifest.json"),
@@ -53,5 +54,19 @@ final class ExportHandoffTests: XCTestCase {
         XCTAssertEqual(h.summary, "1 change requested")
         XCTAssertFalse(h.request.contains("Keep"))
         XCTAssertTrue(h.request.hasSuffix("Report what you changed by ID."))
+    }
+
+    /// タイトル由来のバッククォートは Export フォルダ名に残る。依頼文のパスがスパンの途中で閉じない。
+    func testKeepsAPathWithBackticksInsideOneCodeSpan() {
+        let h = handoff([annotation("A1")], folderPath: "/tmp/Exports/Fix-`Login`-button_2026-10-31_1200")
+        XCTAssertEqual(h.request,
+            "Apply the UI change contract in ``/tmp/Exports/Fix-`Login`-button_2026-10-31_1200/README.md``. "
+            + "Report what you changed by ID.")
+    }
+
+    func testCodeSpanPadsBackticksAtTheEdgesAndOutrunsTheLongestRun() {
+        XCTAssertEqual(ExportHandoff.codeSpan("/a/b"), "`/a/b`")
+        XCTAssertEqual(ExportHandoff.codeSpan("/a``b"), "```/a``b```")
+        XCTAssertEqual(ExportHandoff.codeSpan("`x`"), "`` `x` ``")
     }
 }
