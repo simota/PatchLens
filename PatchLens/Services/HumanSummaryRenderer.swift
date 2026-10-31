@@ -333,12 +333,12 @@ struct HumanSummaryRenderer {
             let label = constraintLabel(annotation: c)
             let cLabel = labels[c.id] ?? c.id
             let reason = c.constraintReason.map { constraintReasonJa($0) } ?? "保護領域"
-            let body = c.instruction
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if body.isEmpty {
+            // 見出しは指示文の 1 行目なので、本文には 2 行目以降だけを足す（1 行の指示文を二重に書かない）。
+            let detail = constraintDetail(annotation: c)
+            if detail.isEmpty {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason)")
             } else {
-                lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(oneLine(body))")
+                lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(oneLine(detail))")
             }
             // 版別に上書きした不変指示（docs/spec/16 の優先順位は constraint にも効く）。
             for variantOverride in MarkdownRenderer.variantInstructionOverrides(for: c, in: project) {
@@ -354,6 +354,16 @@ struct HumanSummaryRenderer {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return localizer.typeLabelJa(annotation.type) }
         return firstLineOf(trimmed)
+    }
+
+    /// 指示文の 2 行目以降（見出しに使った 1 行目を除く）。1 行だけなら空。
+    private func constraintDetail(annotation: Annotation) -> String {
+        annotation.instruction
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0.isNewline })
+            .dropFirst()
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
     }
 
     private func constraintReasonJa(_ reason: ConstraintReason) -> String {

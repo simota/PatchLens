@@ -115,6 +115,24 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertFalse(md.contains("### 変更 2"), "constraint は変更詳細に出ない")
     }
 
+    /// 保護領域の見出しは指示文の 1 行目。1 行の指示文は本文に繰り返さず、2 行目以降だけを足す。
+    func testConstraintLineDoesNotRepeatItsLabel() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .constraint, instruction: "Keep the logo",
+                           doNotChange: true, constraintReason: .brandLock),
+            makeAnnotation(id: "A2", type: .constraint, instruction: "Keep the nav bar\nIncluding its icons",
+                           doNotChange: true, constraintReason: .layoutLock)
+        ]
+
+        let lines = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+            .components(separatedBy: "\n")
+
+        XCTAssertTrue(lines.contains("- **Keep the logo**（A1）：ブランド要件"), lines.joined(separator: "\n"))
+        XCTAssertTrue(lines.contains("- **Keep the nav bar**（A2）：レイアウト固定 — Including its icons"),
+                      lines.joined(separator: "\n"))
+    }
+
     // MARK: - Type breakdown is sorted and localized
 
     func testTypeBreakdownIsLocalized() throws {
