@@ -102,7 +102,13 @@ struct DiffEngine {
             ) else {
                 throw PatchLensError.diffFailed
             }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            // アルファを白背景に合成してから比較する（docs/spec/08 Step 1 / Step 3）。
+            // 0 初期化のまま描くと透過画素が (0,0,0,0) になり、透過 PNG と白背景のスクショの
+            // ように見た目が同じ組でも全面が変更扱いになる（未変更の doNotChange が偽 `.violated`）。
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            context.fill(bounds)
+            context.draw(image, in: bounds)
         }
         return pixels
     }
@@ -134,6 +140,8 @@ struct DiffEngine {
             let redDelta = Double(Int(beforePixels[offset]) - Int(afterPixels[offset]))
             let greenDelta = Double(Int(beforePixels[offset + 1]) - Int(afterPixels[offset + 1]))
             let blueDelta = Double(Int(beforePixels[offset + 2]) - Int(afterPixels[offset + 2]))
+            // rgbaPixels が白背景に合成済みのため、透明度の差は RGB 距離に現れる。
+            // alpha 成分は常に不透明となり、この判定は合成前のバッファを渡された場合の保険として残す。
             let alphaDelta = abs(Double(beforePixels[offset + 3]) - Double(afterPixels[offset + 3])) / 255.0
             let colorDistance = sqrt(redDelta * redDelta + greenDelta * greenDelta + blueDelta * blueDelta)
 

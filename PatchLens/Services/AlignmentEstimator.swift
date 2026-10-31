@@ -311,7 +311,12 @@ struct AlignmentEstimator {
                 throw PatchLensError.diffFailed
             }
             context.interpolationQuality = .medium
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            // DiffEngine と同じく白背景に合成する（docs/spec/08）。0 初期化のままだと透過画素が
+            // 黒になり、透過 PNG と白背景のスクショで輝度が反転して正しい位置合わせを捨ててしまう。
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(bounds)
+            context.draw(image, in: bounds)
         }
         return pixels.map { Double($0) / 255.0 }
     }

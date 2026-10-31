@@ -41,6 +41,28 @@ final class DiffEngineValidationTests: XCTestCase {
         XCTAssertEqual(try DiffEngine().rawChangedPixelRatio(before: before, after: after, options: options), 1)
     }
 
+    /// 透過画素は白背景に合成してから比べる（docs/spec/08 Step 1 / Step 3）。
+    /// 透過 PNG と白背景のスクショは見た目が同じなので、変更候補にも変更画素にもならない。
+    func testTransparentPixelsCompareAsCompositedOntoWhite() async throws {
+        let transparent = try makeTransparentImage()
+        let white = try makeImage(gray: 1)
+
+        let groups = try await DiffEngine().detectDiffs(before: transparent, after: white)
+
+        XCTAssertTrue(groups.isEmpty, "transparent vs white must not be a change: \(groups)")
+        XCTAssertEqual(try DiffEngine().rawChangedPixelRatio(before: transparent, after: white), 0)
+        // 合成後も、透過（= 白）と黒の違いは変更として残る。
+        XCTAssertEqual(try DiffEngine().rawChangedPixelRatio(before: transparent, after: try makeImage(gray: 0)), 1)
+    }
+
+    private func makeTransparentImage() throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 16, height: 8, bitsPerComponent: 8,
+                                              bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.clear(CGRect(x: 0, y: 0, width: 16, height: 8))
+        return try XCTUnwrap(context.makeImage())
+    }
+
     private func makeImage(gray: CGFloat) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: 16, height: 8, bitsPerComponent: 8,
                                               bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

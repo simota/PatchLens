@@ -29,6 +29,25 @@ final class AlignmentEstimatorTests: XCTestCase {
         }
     }
 
+    /// グレー値 v を「黒 + α = 255 − v」の半透明画素で表した画像。白背景に合成すると v に戻り、
+    /// `makeGray` と同じ見た目になる（透過 PNG と白背景スクショの組を模す）。
+    private func makeTranslucentBlack(width: Int, height: Int, paint: (Int, Int) -> UInt8) -> CGImage {
+        let bpp = 4, bytesPerRow = width * bpp
+        var buf = [UInt8](repeating: 0, count: height * bytesPerRow)
+        for y in 0..<height {
+            for x in 0..<width {
+                // premultipliedLast なので RGB は 0 のまま α だけを書く。
+                buf[y * bytesPerRow + x * bpp + 3] = 255 - paint(x, y)
+            }
+        }
+        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+        return buf.withUnsafeMutableBytes { ptr -> CGImage in
+            CGContext(data: ptr.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                      bytesPerRow: bytesPerRow, space: cs,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+        }
+    }
+
     /// 構造のある決定的・非周期テクスチャ（相関が単一ピークでロックできる）。
     /// 短周期ストライプはエイリアシングで偽ピークを生む（実 UI スクショには無い性質）ため避け、
     /// 低周波の勾配 + 一意位置の高コントラストブロックで唯一の鋭いピークを作る。
@@ -90,6 +109,24 @@ final class AlignmentEstimatorTests: XCTestCase {
         XCTAssertEqual(result.offset.y, 0, accuracy: 4)
         XCTAssertEqual(result.scale, 1.0, accuracy: 0.0001, "identical images need no rescale")
         XCTAssertGreaterThanOrEqual(result.confidence, AlignmentEstimator.minimumConfidence)
+    }
+
+    /// 透過画素は白背景に合成してから相関を取る（docs/spec/08）。黒に合成すると半透明の像は
+    /// 全面が黒に潰れ、白背景の baseline との正しい位置合わせが低 confidence で捨てられる。
+    func testRecoversOffsetWhenVerifyIsTranslucentOverWhite() throws {
+        let w = 320, h = 240
+        let shiftDX = 12, shiftDY = -8
+        let baseline = makeGray(width: w, height: h) { x, y in texture(x, y) }
+        let verify = makeTranslucentBlack(width: w, height: h) { x, y in
+            texture(x - shiftDX, y - shiftDY)
+        }
+
+        let result = try AlignmentEstimator().estimate(baseline: baseline, verify: verify)
+
+        XCTAssertTrue(AlignmentEstimator.isConfident(result),
+                      "translucent verify composited onto white must match the opaque baseline")
+        XCTAssertEqual(result.offset.x, CGFloat(-shiftDX), accuracy: 6)
+        XCTAssertEqual(result.offset.y, CGFloat(-shiftDY), accuracy: 6)
     }
 
     // MARK: - Sub-cell offsets at screenshot resolution
