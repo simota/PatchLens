@@ -226,7 +226,9 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(human.contains("目標：new value"))
         XCTAssertTrue(human.contains("条件：a b"))
         XCTAssertTrue(human.contains("動作：c d"))
-        XCTAssertTrue(human.contains("Logo ## Fake"))
+        // 保護領域の見出しは 1 行目、本文は 2 行目以降だけ。2 行目は同じ項目の中に 1 行で残る。
+        XCTAssertTrue(human.contains("**Logo**"), human)
+        XCTAssertTrue(human.contains("：保護領域 — ## Fake"), human)
         XCTAssertTrue(human.contains("- Remember # Title"))
     }
 
