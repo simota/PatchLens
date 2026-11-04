@@ -68,8 +68,11 @@ verify-fixture-staging: project
 	# make samples と同じ理由（App Sandbox）で、テストホストはコンテナ内 Caches にのみ書ける。
 	# 生成テストが実行されなかった場合に、前回の fixture を検証へ流用しない。
 	rm -rf "$(FIXTURE_STAGING)/golden" "$(FIXTURE_STAGING)/packages"
+	# 通常は 5 fixture で 1 分弱。停止した場合に CI ジョブ全体の上限（40 分）まで黙って待たず、
+	# xcodebuild のテスト時間制限で失敗させ、停止箇所の診断を結果に残す（テスト自体は緩めない）。
 	PATCHLENS_VERIFY_FIXTURE_OUT="$(FIXTURE_STAGING)" xcodebuild test \
 		-project PatchLens.xcodeproj -scheme $(SCHEME) -destination '$(DESTINATION)' \
+		-test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
 		-only-testing:PatchLensTests/VerifyGoldenFixtureTests/testRecordGoldenFixtures
 
 verify-fixtures: verify-fixture-staging ## patchlens verify の golden fixture（PatchLensTests/Fixtures/VerifyGoldenFixtures）を再生成し、手動検証用の実パッケージを fixtures/verify に書き出す
