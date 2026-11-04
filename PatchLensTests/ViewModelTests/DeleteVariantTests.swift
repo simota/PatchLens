@@ -98,4 +98,40 @@ final class DeleteVariantTests: XCTestCase {
 
         XCTAssertTrue(vm.project.zoomInsets.isEmpty, "唯一の variant crop が web だった inset は削除される")
     }
+    /// 削除前から rect の無い orphan 注釈（removeVariantRect が意図して残したもの）は、
+    /// 無関係なパネルの削除で巻き込まれない。
+    @MainActor
+    func testDeleteKeepsOrphanAnnotationUnrelatedToDeletedPanel() {
+        let vm = makeTwoVariantVM()
+        vm.project.annotations = [
+            Annotation(id: "A1", type: .layout, mode: .variants, targetRect: nil, beforeRect: nil,
+                       afterRect: nil, callout: nil, instruction: "keep me", before: nil, after: nil,
+                       priority: .medium, classification: nil, doNotChange: false, tags: [], status: .confirmed,
+                       variantRects: [
+                           VariantRect(variantKey: "web", rect: RectValue(x: 1, y: 1, width: 5, height: 5), callout: nil)
+                       ])
+        ]
+        vm.removeVariantRect(annotationID: "A1", variantKey: "web")
+        XCTAssertNotNil(vm.project.annotations.first { $0.id == "A1" }, "前提: rect を外しても注釈は残る")
+
+        vm.deleteVariant(key: "app")
+
+        let a1 = vm.project.annotations.first { $0.id == "A1" }
+        XCTAssertEqual(a1?.instruction, "keep me", "app パネルと無関係な orphan 注釈は残る")
+    }
+
+    /// サイドバーからのパネル削除は、直前の編集とは別の Undo ステップになる。
+    @MainActor
+    func testDeleteAsUndoStepKeepsPrecedingEditSeparate() {
+        let vm = makeTwoVariantVM()
+        vm.commitUndoCheckpoint()
+        vm.project.images[1].variant?.label = "iOS"
+
+        vm.deleteVariantAsUndoStep(key: "web")
+        XCTAssertEqual(vm.variantAssets.map { $0.variant?.key }, ["app"])
+
+        vm.undo()
+        XCTAssertEqual(vm.variantAssets.map { $0.variant?.key }, ["web", "app"], "Undo でパネルが戻る")
+        XCTAssertEqual(vm.variantAssets.last?.variant?.label, "iOS", "直前のラベル変更は巻き戻らない")
+    }
 }

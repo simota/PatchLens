@@ -116,7 +116,7 @@ struct AssetSidebarView: View {
                     .accessibilityLabel("Replace \(label) image")
                 }
                 Button(role: .destructive) {
-                    viewModel.deleteVariant(key: key)
+                    viewModel.deleteVariantAsUndoStep(key: key)
                 } label: {
                     Image(systemName: "trash")
                 }
@@ -175,7 +175,7 @@ struct AssetSidebarView: View {
                 Label("Replace Image", systemImage: "arrow.triangle.2.circlepath")
             }
             Button(role: .destructive) {
-                viewModel.deleteVariant(key: key)
+                viewModel.deleteVariantAsUndoStep(key: key)
             } label: {
                 Label("Delete \(label) Panel", systemImage: "trash")
             }

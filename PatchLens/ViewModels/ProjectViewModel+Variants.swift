@@ -207,6 +207,15 @@ extension ProjectViewModel {
         }
     }
 
+    /// ユーザー操作としてのパネル削除（サイドバーのゴミ箱・コンテキストメニュー）。
+    /// debounce 待ちの直前の編集（rect のドラッグ・ラベル変更等）と削除を別の Undo ステップにする
+    ///（`deleteAnnotationAsUndoStep` と同じ理由）。
+    func deleteVariantAsUndoStep(key: String) {
+        commitUndoCheckpoint()
+        deleteVariant(key: key)
+        commitUndoCheckpoint()
+    }
+
     /// variants パネル（variant 画像）を 1 つ削除し、それを参照する従属データをすべて掃除する。
     /// `importImageAsNewVariant` の逆操作。掃除しないと variantRects / Correspondence の imageRef /
     /// ZoomInset の variantCropRects が、消えた variantKey を指すダングリング参照として残る。
@@ -217,19 +226,28 @@ extension ProjectViewModel {
         }
         project.images.removeAll { $0.variant?.key == key }
 
-        // 注釈: 該当 variant の rect / instruction を除去。rect が空になった variants 注釈は
+        // 注釈: 該当 variant の rect / instruction を除去。この削除で最後の rect を失った variants 注釈は
         // 無描画（targetRect も無い）なので注釈ごと削除する（deleteAnnotation が従属も掃除）。
+        // 削除前から rect の無い注釈（removeVariantRect が意図して残した orphan）は、
+        // このパネルと無関係なので巻き込まない。
+        var emptied: [Annotation.ID] = []
         for i in project.annotations.indices {
+            let hadRectOnDeletedVariant = project.annotations[i].variantRects?
+                .contains { $0.variantKey == key } == true
             project.annotations[i].variantRects?.removeAll { $0.variantKey == key }
             project.annotations[i].variantInstructions?.removeAll { $0.variantKey == key }
-            // 空配列は nil に正規化する（updateVariantInstruction と同じ規約）。
+            // 空配列は nil に正規化する（removeVariantRect / updateVariantInstruction と同じ規約）。
+            // 残すと annotations.json に schema が禁じる空配列を書き出す。
+            if project.annotations[i].variantRects?.isEmpty == true {
+                project.annotations[i].variantRects = nil
+                if hadRectOnDeletedVariant, project.annotations[i].mode == .variants {
+                    emptied.append(project.annotations[i].id)
+                }
+            }
             if project.annotations[i].variantInstructions?.isEmpty == true {
                 project.annotations[i].variantInstructions = nil
             }
         }
-        let emptied = project.annotations
-            .filter { $0.mode == .variants && ($0.variantRects?.isEmpty ?? true) }
-            .map { $0.id }
         for id in emptied { deleteAnnotation(id: id) }
 
         // ZoomInset: 該当 variant の crop を除去。variants 用 crop が空になったら inset ごと削除。
