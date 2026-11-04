@@ -152,6 +152,26 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("### 変更 1 — 文言変更 (A1)"))
     }
 
+    /// variants の note に版別指示があれば、「補足」でも版ラベル付きで残す。
+    func testVariantNoteOverridesAreKeptUnderSupplement() throws {
+        var project = ProjectDocument.empty(mode: .variants)
+        project.images = [
+            ImageAsset(id: "web", role: .source, path: "/dev/null/web.png", width: 1440, height: 900, scale: 2,
+                       alignmentOffset: nil, variant: VariantRef(key: "web", label: "Web"))
+        ]
+        var note = makeAnnotation(id: "A1", type: .note, instruction: "共有フロー")
+        note.mode = .variants
+        note.variantRects = [VariantRect(variantKey: "web", rect: RectValue(x: 10, y: 10, width: 100, height: 30))]
+        note.variantInstructions = [VariantInstruction(variantKey: "web", instruction: "Web はサインアップと共有")]
+        project.annotations = [note]
+
+        let lines = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+            .components(separatedBy: "\n")
+        let supplement = try XCTUnwrap(lines.firstIndex(of: "## 補足"), lines.joined(separator: "\n"))
+        XCTAssertEqual(lines[supplement + 2], "- 共有フロー")
+        XCTAssertEqual(lines[supplement + 3], "  - Web：Web はサインアップと共有")
+    }
+
     // MARK: - Move
 
     /// destinationRect と destinationAnchor を併用した move は、Δ とアンカーの両方を書く

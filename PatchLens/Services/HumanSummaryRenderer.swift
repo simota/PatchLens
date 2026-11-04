@@ -394,8 +394,14 @@ struct HumanSummaryRenderer {
         for n in notes {
             let body = n.instruction
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            if body.isEmpty { continue }
-            lines.append("- \(MarkdownRenderer.listItemText(body))")
+            // variants の版別に上書きしたメモも落とさない（instructions.md / annotations.json と同じ内容）。
+            // 変更しない範囲の項目と同じく、版ラベル付きで字下げして書く。
+            let overrides = MarkdownRenderer.variantInstructionOverrides(for: n, in: project)
+            if body.isEmpty && overrides.isEmpty { continue }
+            lines.append("- \(body.isEmpty ? "_(指示文が未入力)_" : MarkdownRenderer.listItemText(body))")
+            for variantOverride in overrides {
+                lines.append("  - \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
+            }
         }
 
         if hasConformance {
