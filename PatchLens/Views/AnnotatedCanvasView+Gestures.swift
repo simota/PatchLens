@@ -101,6 +101,8 @@ extension AnnotatedCanvasView {
                             mapper: mapper
                         ) {
                             dragRedactionID = rid
+                            dragStartRedactionRect = viewModel.project.redactions
+                                .first(where: { $0.id == rid })?.rect
                             viewModel.selectedRedactionID = rid
                             viewModel.selectedAnnotationID = nil
                             viewModel.selectedAnnotationIDs.removeAll()
@@ -110,6 +112,8 @@ extension AnnotatedCanvasView {
                        dragTargetID == nil, dragRedactionID == nil,
                        let rid = viewModel.redactionID(atViewPoint: value.startLocation, mapper: mapper) {
                         dragRedactionID = rid
+                        dragStartRedactionRect = viewModel.project.redactions
+                            .first(where: { $0.id == rid })?.rect
                         viewModel.selectedRedactionID = rid
                         viewModel.selectedAnnotationID = nil
                         viewModel.selectedAnnotationIDs.removeAll()
@@ -163,15 +167,13 @@ extension AnnotatedCanvasView {
                     )
                 }
 
-                // 掴んだマスクのドラッグ移動。
-                if dragRedactionID != nil, let last = lastDragLocation {
-                    let delta = CGSize(
-                        width: value.location.x - last.x,
-                        height: value.location.y - last.y
-                    )
-                    viewModel.moveRedaction(
-                        id: dragRedactionID!,
-                        viewTranslation: delta,
+                // 掴んだマスクのドラッグ移動。注釈と同じく開始位置からの総変位で動かし、
+                // onEnded がタップとみなす揺れ（3pt 未満）では動かさない。
+                if let id = dragRedactionID, let original = dragStartRedactionRect {
+                    viewModel.moveGrabbedRedaction(
+                        id: id,
+                        from: original,
+                        viewTranslation: Self.isTapTranslation(value.translation) ? .zero : value.translation,
                         mapper: mapper
                     )
                 }
@@ -192,6 +194,7 @@ extension AnnotatedCanvasView {
                     dragStartAnnotationRect = nil
                     dragInitialSelectionIDs = []
                     dragRedactionID = nil
+                    dragStartRedactionRect = nil
                     lastDragLocation = nil
                     dragCurrent = nil
                     dragRectRole = nil

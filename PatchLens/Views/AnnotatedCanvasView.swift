@@ -23,6 +23,8 @@ struct AnnotatedCanvasView: View {
     @State var dragInitialSelectionIDs: Set<Annotation.ID> = []
     /// 掴んだマスク（Redaction）の ID。注釈グラブと排他で使う。
     @State var dragRedactionID: String?
+    /// 掴んだマスクのドラッグ開始時の rect。総変位で移動先を求め、タップの揺れで動かさないために使う。
+    @State var dragStartRedactionRect: RectValue?
     @State var lastDragLocation: CGPoint?
     /// ドラッグ中の現在位置（ライブプレビュー軌跡用）。確定時に nil へ戻す。
     @State var dragCurrent: CGPoint?

@@ -48,13 +48,19 @@ extension ProjectViewModel {
         }?.id
     }
 
-    /// 掴んだマスクをドラッグ移動する。ビュー座標の変位を画像座標へ変換して rect を平行移動する
-    /// （`moveAnnotation` と同じ規約）。
-    func moveRedaction(id: String, viewTranslation: CGSize, mapper: CoordinateMapper) {
+    /// 掴んだマスクを、ドラッグ開始時の rect `original` からの総変位 `viewTranslation`（ビュー座標）で
+    /// 平行移動する。イベントごとの差分を積み上げず、呼び出し側はタップとみなす揺れでは `.zero` を渡す
+    /// （`moveGrabbedAnnotation` と同じ規約）。選択のためのクリックでマスクがずれると、覆っていた
+    /// 個人情報の端が書き出し画像に露出しうる。
+    func moveGrabbedRedaction(id: String, from original: RectValue, viewTranslation: CGSize, mapper: CoordinateMapper) {
         guard let index = project.redactions.firstIndex(where: { $0.id == id }) else { return }
         let delta = mapper.scaleDragDelta(viewTranslation)
-        project.redactions[index].rect.x += delta.width
-        project.redactions[index].rect.y += delta.height
+        var moved = original
+        moved.x += delta.width
+        moved.y += delta.height
+        // 位置が変わらないなら書き換えない（タップだけで未保存状態や Undo ステップを作らない）。
+        guard project.redactions[index].rect != moved else { return }
+        project.redactions[index].rect = moved
     }
 
     func updateRedaction(id: String, radius: Double) {
