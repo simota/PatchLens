@@ -259,15 +259,21 @@ struct AlignmentEstimator {
         let minOverlap = max(16, (baseW * baseH) / 4)
         guard count >= minOverlap else { return nil }
 
+        // 探索全体で最も回数の多いループ。添字は上の重なり矩形で範囲内が保証されるため、
+        // 配列の境界検査を外したバッファで読む（加算の順序・精度は変えない）。
         var sumA = 0.0, sumB = 0.0, sumAA = 0.0, sumBB = 0.0, sumAB = 0.0
-        for y in yStart..<yEnd {
-            let baseRow = y * baseW
-            let movRow = (y - offsetY) * movingW
-            for x in xStart..<xEnd {
-                let a = base[baseRow + x]
-                let b = moving[movRow + (x - offsetX)]
-                sumA += a; sumB += b
-                sumAA += a * a; sumBB += b * b; sumAB += a * b
+        base.withUnsafeBufferPointer { base in
+            moving.withUnsafeBufferPointer { moving in
+                for y in yStart..<yEnd {
+                    let baseRow = y * baseW
+                    let movRow = (y - offsetY) * movingW - offsetX
+                    for x in xStart..<xEnd {
+                        let a = base[baseRow + x]
+                        let b = moving[movRow + x]
+                        sumA += a; sumB += b
+                        sumAA += a * a; sumBB += b * b; sumAB += a * b
+                    }
+                }
             }
         }
 
