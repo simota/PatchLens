@@ -34,7 +34,7 @@
         },
         "offset": {
           "type": "object",
-          "description": "Translation to register verify onto baseline (px). Convention: baseline(x,y) corresponds to verify(x - offset.x, y - offset.y).",
+          "description": "Translation to register verify onto baseline, in baseline pixels. Convention: baseline(x,y) corresponds to verify(scale * (x - offset.x), scale * (y - offset.y)); with scale 1.0 this is verify(x - offset.x, y - offset.y).",
           "required": ["x", "y"],
           "properties": {
             "x": { "type": "number" },
@@ -68,7 +68,7 @@
           },
           "changedPixelRatio": {
             "type": "number",
-            "description": "Changed-pixel ratio within the annotation region (0..1). The evidence value behind the verdict; 0 when the region was ungradable (verdict then `unclear`).",
+            "description": "Changed-pixel ratio within the annotation region (0..1) after the DiffEngine candidate filter (cell coverage, minimum area, density). `changed` is decided on this value (>= upperRatio); `unchanged` is decided on the unfiltered ratio (<= lowerRatio), so a value below lowerRatio does not by itself mean `unchanged`: changes the filter drops (a 1–2px border, a region under 64 px²) can give 0 with verdict `unclear`. Also 0 when the region was ungradable (verdict then `unclear`).",
             "minimum": 0,
             "maximum": 1
           },
