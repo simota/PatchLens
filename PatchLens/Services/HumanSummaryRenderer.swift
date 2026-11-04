@@ -148,7 +148,10 @@ struct HumanSummaryRenderer {
         lines.append("## 変更詳細")
         lines.append("")
 
-        let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
+        // note は変更依頼ではなく「補足」章に書く（spec/18 §章構成）。ここにも含めると同じメモが 2 回出る。
+        let changeAnnotations = project.annotations.filter {
+            $0.status == .confirmed && !$0.doNotChange && $0.type != .note
+        }
         let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
 
         guard !sorted.isEmpty else {

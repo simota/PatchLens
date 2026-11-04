@@ -133,6 +133,25 @@ final class HumanSummaryRendererTests: XCTestCase {
                       lines.joined(separator: "\n"))
     }
 
+    // MARK: - Notes
+
+    /// note は「補足」章にだけ 1 回書き、「変更詳細」へ変更として重複させない（spec/18 §章構成）。
+    func testNoteIsListedOnceUnderSupplement() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .copy, instruction: "文言を変える"),
+            makeAnnotation(id: "A2", type: .note, instruction: "サインアップと共有の画面")
+        ]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertEqual(md.components(separatedBy: "サインアップと共有の画面").count - 1, 1, md)
+        XCTAssertFalse(md.contains("— メモ (A2)"), "note は変更詳細の見出しを持たない")
+        let supplement = try XCTUnwrap(md.range(of: "## 補足"))
+        XCTAssertNotNil(md.range(of: "- サインアップと共有の画面", range: supplement.upperBound..<md.endIndex), md)
+        XCTAssertTrue(md.contains("### 変更 1 — 文言変更 (A1)"))
+    }
+
     // MARK: - Type breakdown is sorted and localized
 
     func testTypeBreakdownIsLocalized() throws {
