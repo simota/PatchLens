@@ -489,10 +489,14 @@ struct ExportRenderer {
             "2. `instructions.md` — the change instructions. Each item has a stable ID (A1, A2 …). Items under",
             "   \"Do not change\" are constraints and must be preserved.",
             "3. `annotated.png` — visual reference; annotation IDs match `instructions.md`.",
-            "4. `annotations.json` — exact geometry, if you need precise coordinates.",
-            "",
-            "## Files"
+            "4. `annotations.json` — exact geometry, if you need precise coordinates."
         ]
+        // manifest.json の readOrder と同じく、conformance.md があるときだけ読み順の最後に加える。
+        if hasConformance {
+            lines.append("5. `conformance.md` — conformance verdicts for the requested changes.")
+        }
+        lines.append("")
+        lines.append("## Files")
         lines.append(contentsOf: files)
         lines.append("")
         lines.append("## Mode")

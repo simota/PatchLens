@@ -70,6 +70,9 @@ final class ConformanceExportTests: XCTestCase {
         XCTAssertTrue(body.contains("A1"))
         XCTAssertTrue(body.contains("satisfied"))
         XCTAssertTrue(body.contains("human"))
+        // README の読み順も manifest.json の readOrder と同じく conformance.md で終わる。
+        let readme = try String(contentsOf: result.readmePath, encoding: .utf8)
+        XCTAssertTrue(readme.contains("5. `conformance.md`"), readme)
     }
 
     // MARK: - Flag OFF: conformance.md absent, existing output untouched
@@ -84,6 +87,8 @@ final class ConformanceExportTests: XCTestCase {
         XCTAssertNil(result.conformanceMarkdownPath)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("conformance.md").path),
                        "conformance.md must NOT exist when flag OFF")
+        let readme = try String(contentsOf: result.readmePath, encoding: .utf8)
+        XCTAssertFalse(readme.contains("conformance.md"), "書き出していないファイルを読み順に載せない")
         // 既存の 3 ファイルは常に出力される。
         XCTAssertTrue(FileManager.default.fileExists(atPath: result.annotatedImagePath.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: result.markdownPath.path))
