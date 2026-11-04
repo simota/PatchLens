@@ -98,6 +98,16 @@ struct JSONRenderer {
         var reason: String
     }
 
+    /// variants モードのパネル 1 枚。注釈の `variantRects[].variantKey` と Correspondence の
+    /// `imageRef.value`（kind=variant）はこの `key` を指す。`label` は instructions.md の
+    /// `Applies to:` / `Rect (<label>):` と同じ表示名で、寸法はその版の Image Coordinate の範囲。
+    struct AgentVariant: Encodable {
+        var key: String
+        var label: String
+        var imageWidth: Int
+        var imageHeight: Int
+    }
+
     struct AgentPayload: Encodable {
         // J-1: top-level metadata
         var schemaVersion: String
@@ -106,6 +116,8 @@ struct JSONRenderer {
         var imageHeight: Int
         var goal: String
         var mode: String
+        /// variants モードだけ出力する（他モードではキーごと省略）。パネルの並び順を保つ。
+        var variants: [AgentVariant]?
         var directives: [AgentDirective]
         var annotations: [AgentAnnotation]
         var excludedAnnotations: [AgentExcludedAnnotation]
@@ -136,6 +148,14 @@ struct JSONRenderer {
             imageHeight: Int(imageSize.height),
             goal: project.goal,
             mode: project.mode.rawValue,
+            variants: project.mode == .variants
+                ? project.images.compactMap { image in
+                    image.variant.map { variant in
+                        AgentVariant(key: variant.key, label: variant.label,
+                                     imageWidth: image.width, imageHeight: image.height)
+                    }
+                }
+                : nil,
             directives: project.directives.map { d in
                 AgentDirective(
                     id: d.id,

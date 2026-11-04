@@ -43,6 +43,31 @@ final class JSONRendererVariantsTests: XCTestCase {
                        "mode field must be 'variants' in variants mode output; got: \(json["mode"] ?? "nil")")
     }
 
+    // MARK: - variants: キー → ラベル・寸法の対応表
+
+    /// variantRects / Correspondence の variantKey が、instructions.md の版ラベル（Applies to）の
+    /// どれを指すかを annotations.json だけで引ける。版ごとの画像寸法も出す。
+    func testVariants_PayloadListsPanelsWithLabelAndSize() throws {
+        let project = makeVariantsProject(annotations: [])
+        let json = try decode(try JSONRenderer().render(project: project))
+
+        let variants = try XCTUnwrap(json["variants"] as? [[String: Any]], "variants mode must list its panels")
+        XCTAssertEqual(variants.map { $0["key"] as? String }, ["web", "app"], "パネルの並び順を保つ")
+        XCTAssertEqual(variants.map { $0["label"] as? String }, ["Web", "App"])
+        XCTAssertEqual(variants.map { $0["imageWidth"] as? Int }, [1440, 390])
+        XCTAssertEqual(variants.map { $0["imageHeight"] as? Int }, [900, 844])
+    }
+
+    /// single / beforeAfter では variants キー自体を出さない（既存出力の形を変えない）。
+    func testNonVariantModesOmitVariantsKey() throws {
+        for mode in [ProjectMode.single, .beforeAfter] {
+            var project = ProjectDocument.empty()
+            project.mode = mode
+            let json = try decode(try JSONRenderer().render(project: project))
+            XCTAssertNil(json["variants"], "\(mode) must not emit variants")
+        }
+    }
+
     // MARK: - variantRects が注釈に出力され���こと
 
     func testVariants_AnnotationContainsVariantRects() throws {
