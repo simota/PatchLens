@@ -96,7 +96,10 @@ struct HumanSummaryRenderer {
 
     private func appendSummary(project: ProjectDocument, to lines: inout [String]) {
         let confirmed = project.annotations.filter { $0.status == .confirmed }
-        let changes = confirmed.filter { !$0.doNotChange }
+        // note は「変更詳細」ではなく「補足」に書くため、変更件数・優先度からは除いて別行で数える。
+        // 合計（変更 + メモ）は instructions.md の Summary / ハンドオフの件数と一致する。
+        let notes = confirmed.filter { !$0.doNotChange && $0.type == .note }
+        let changes = confirmed.filter { !$0.doNotChange && $0.type != .note }
         let constraints = confirmed.filter { $0.doNotChange }
 
         lines.append("## サマリー")
@@ -128,6 +131,10 @@ struct HumanSummaryRenderer {
         if low > 0    { priorityParts.append("低 \(low)")    }
         if !priorityParts.isEmpty {
             lines.append("- 優先度: \(priorityParts.joined(separator: " / "))")
+        }
+
+        if !notes.isEmpty {
+            lines.append("- メモ: \(notes.count) 件（「補足」に記載）")
         }
 
         // 保護領域

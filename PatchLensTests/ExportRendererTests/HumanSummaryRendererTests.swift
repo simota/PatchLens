@@ -150,6 +150,10 @@ final class HumanSummaryRendererTests: XCTestCase {
         let supplement = try XCTUnwrap(md.range(of: "## 補足"))
         XCTAssertNotNil(md.range(of: "- サインアップと共有の画面", range: supplement.upperBound..<md.endIndex), md)
         XCTAssertTrue(md.contains("### 変更 1 — 文言変更 (A1)"))
+        // サマリーの件数も変更詳細と一致させ、note は別行で数える。
+        XCTAssertTrue(md.contains("- 変更: 1 件（文言変更 1）"), md)
+        XCTAssertTrue(md.contains("- 優先度: 中 1"), md)
+        XCTAssertTrue(md.contains("- メモ: 1 件（「補足」に記載）"), md)
     }
 
     /// variants の note に版別指示があれば、「補足」でも版ラベル付きで残す。
