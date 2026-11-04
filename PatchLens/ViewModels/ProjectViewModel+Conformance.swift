@@ -12,6 +12,9 @@ extension ProjectViewModel {
     /// 誤った採点結果を書き込んでしまう）。UI 表示と実行の両方をこれでゲートする。
     var conformancePassAvailable: Bool { featureFlags.conformancePass && project.mode != .variants }
 
+    /// Verify パネルの Run 可否・結果一覧・手動上書きが扱う採点対象（CLI と同じ規則を共有）。
+    var gradableConformanceAnnotations: [Annotation] { ConformancePassRunner.gradableAnnotations(in: project) }
+
     /// 採点の baseline 画像。single=修正前 source、beforeAfter=期待 after。
     /// ロール選択は CLI と共有（`ConformancePassRunner.baselineRole`）。
     private var conformanceBaselineImage: CGImage? {

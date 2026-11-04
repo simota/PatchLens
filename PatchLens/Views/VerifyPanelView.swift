@@ -106,7 +106,7 @@ struct VerifyPanelView: View {
 
     private var canRunPass: Bool {
         !isRunning && !isImporting && viewModel.project.verifyImageRef != nil
-            && !ConformancePassRunner.gradableAnnotations(in: viewModel.project).isEmpty
+            && !viewModel.gradableConformanceAnnotations.isEmpty
     }
 
     /// verify 画像はあるのに採点対象が無いと Run は無効になる。理由を表示しないと操作が止まって見えるため、
@@ -114,7 +114,7 @@ struct VerifyPanelView: View {
     @ViewBuilder
     private var runBlockedReason: some View {
         if viewModel.project.verifyImageRef != nil,
-           ConformancePassRunner.gradableAnnotations(in: viewModel.project).isEmpty {
+           viewModel.gradableConformanceAnnotations.isEmpty {
             Label("Confirm at least one change or Do Not Change annotation to run the pass. Notes are not graded.",
                   systemImage: "info.circle")
                 .font(.caption)
@@ -246,7 +246,7 @@ struct VerifyPanelView: View {
 
     private var verdictList: some View {
         // 非アクションの note は採点しないため、結果一覧と手動上書きの対象にも含めない。
-        let gradable = ConformancePassRunner.gradableAnnotations(in: viewModel.project)
+        let gradable = viewModel.gradableConformanceAnnotations
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Annotation Results")
