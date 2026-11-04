@@ -152,6 +152,37 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("### 変更 1 — 文言変更 (A1)"))
     }
 
+    // MARK: - Move
+
+    /// destinationRect と destinationAnchor を併用した move は、Δ とアンカーの両方を書く
+    ///（instructions.md / annotations.json と同じく、アンカーを落とさない）。
+    func testMoveWithRectAndAnchorKeepsBoth() throws {
+        var move = makeAnnotation(id: "A1", type: .move, instruction: "ログインボタンを移動",
+                                  targetRect: RectValue(x: 100, y: 400, width: 120, height: 40))
+        move.destinationRect = RectValue(x: 420, y: 220, width: 120, height: 40)
+        move.moveDelta = MoveDelta(dx: 320, dy: -180)
+        move.destinationAnchor = DestinationAnchor(relativeTo: "header", placement: .insideEnd)
+        var project = ProjectDocument.empty()
+        project.annotations = [move]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- 移動の変位：Δ (+320, -180) ／ 移動先：header（inside-end）"), md)
+    }
+
+    /// アンカーだけの move は従来どおりアンカー文だけを書く。
+    func testMoveWithAnchorOnly() throws {
+        var move = makeAnnotation(id: "A1", type: .move, instruction: "移動")
+        move.destinationAnchor = DestinationAnchor(relativeTo: "footer", placement: .above)
+        var project = ProjectDocument.empty()
+        project.annotations = [move]
+
+        let md = try HumanSummaryRenderer().render(project: project, now: fixedDate)
+
+        XCTAssertTrue(md.contains("- 移動先：footer（above）"), md)
+        XCTAssertFalse(md.contains("移動の変位"), md)
+    }
+
     // MARK: - Type breakdown is sorted and localized
 
     func testTypeBreakdownIsLocalized() throws {

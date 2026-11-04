@@ -251,22 +251,22 @@ struct HumanSummaryRenderer {
     }
 
     /// move 注釈の 1 行サマリー（spec/18 §move 注釈の自然文化）。
-    /// `destinationRect` がある場合は Δ を併記。`destinationAnchor` だけならアンカー文に変換。
+    /// `destinationRect` がある場合は Δ を併記。`destinationAnchor` があればアンカー文も書く
+    ///（rect と併用されていても落とさない。instructions.md / annotations.json は両方を出す）。
     private func moveSentence(annotation: Annotation) -> String? {
+        var parts: [String] = []
         if annotation.destinationRect != nil {
-            // Δ (+dx, +dy) を併記。relativeTo / placement は補足扱いとし、ここでは数値変位を主軸にする。
-            let delta = annotation.moveDelta.map { d -> String in
-                "Δ (\(signed(d.dx)), \(signed(d.dy)))"
+            // Δ (+dx, +dy) を併記。数値変位を主軸にし、アンカーがあれば後ろに続ける。
+            if let d = annotation.moveDelta {
+                parts.append("移動の変位：Δ (\(signed(d.dx)), \(signed(d.dy)))")
+            } else if annotation.destinationAnchor == nil {
+                parts.append("移動先：別領域")
             }
-            if let delta {
-                return "移動の変位：\(delta)"
-            }
-            return "移動先：別領域"
         }
         if let anchor = annotation.destinationAnchor {
-            return "移動先：\(oneLine(anchor.relativeTo))（\(anchor.placement.rawValue)）"
+            parts.append("移動先：\(oneLine(anchor.relativeTo))（\(anchor.placement.rawValue)）")
         }
-        return nil
+        return parts.isEmpty ? nil : parts.joined(separator: " ／ ")
     }
 
     /// 移動量の符号付き Int 表記（dx>=0 で "+8", dx<0 で "-3"）。
