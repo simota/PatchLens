@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.3.0",
-  "projectId": "example-correspondence-webapp-parity",
+  "id": "00000000-0000-4000-8000-000000000004",
   "title": "Web/App search bar parity",
   "goal": "Bring the App search bar to parity with the Web one.",
   "screenName": "Search",

@@ -8,8 +8,6 @@
     "id",
     "title",
     "mode",
-    "images",
-    "annotations",
     "exportConfig"
   ],
   "properties": {

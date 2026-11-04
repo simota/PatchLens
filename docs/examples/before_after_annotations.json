@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "projectId": "example-before-after-settings",
+  "id": "00000000-0000-4000-8000-000000000002",
   "title": "Profile settings layout alignment",
   "goal": "Match the target layout while preserving existing behavior.",
   "mode": "beforeAfter",

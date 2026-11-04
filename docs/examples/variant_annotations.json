@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.2.0",
-  "projectId": "example-variants-signup-cta",
+  "id": "00000000-0000-4000-8000-000000000003",
   "title": "Sign-up CTA across Web and App",
   "goal": "Make the primary CTA full-width and align it to the form content on every platform.",
   "screenName": "Sign up",
