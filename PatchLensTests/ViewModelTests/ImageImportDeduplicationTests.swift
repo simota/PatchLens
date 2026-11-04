@@ -84,21 +84,47 @@ final class ImageImportDeduplicationTests: XCTestCase {
         XCTAssertEqual(asset.height, 480)
     }
 
-    /// Multiple roles (source + before) must not interfere with each other.
+    /// Multiple roles (before + after) must not interfere with each other.
     @MainActor
     func testLoadImage_DifferentRolesCoexist() async throws {
+        let beforeURL = try makeFixturePNG(width: 800, height: 600,
+                                           color: CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        let afterURL = try makeFixturePNG(width: 400, height: 300,
+                                          color: CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+
+        let vm = ProjectViewModel(project: .empty(mode: .beforeAfter))
+        try await vm.loadImage(at: beforeURL, as: .before)
+        try await vm.loadImage(at: afterURL, as: .after)
+
+        XCTAssertEqual(vm.project.images.filter { $0.role == .before }.count, 1)
+        XCTAssertEqual(vm.project.images.filter { $0.role == .after }.count, 1)
+        XCTAssertEqual(vm.project.images.count, 2, "before and after must coexist as separate assets")
+    }
+
+    /// single → before/after の変換では、パネルに表示されなくなる旧 source を残さない。
+    /// 残すと書き出しの画像寸法・倍率・source-images/ が、比較していない画像から決まる。
+    @MainActor
+    func testConvertingSingleToBeforeAfterDropsTheOldSource() async throws {
         let sourceURL = try makeFixturePNG(width: 800, height: 600,
                                            color: CGColor(red: 1, green: 0, blue: 0, alpha: 1))
         let beforeURL = try makeFixturePNG(width: 400, height: 300,
                                            color: CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+        let afterURL = try makeFixturePNG(width: 400, height: 300,
+                                          color: CGColor(red: 0, green: 0, blue: 1, alpha: 1))
 
         let vm = ProjectViewModel()
+        XCTAssertEqual(vm.project.mode, .single)
         try await vm.loadImage(at: sourceURL, as: .source)
         try await vm.loadImage(at: beforeURL, as: .before)
+        try await vm.loadImage(at: afterURL, as: .after)
 
-        XCTAssertEqual(vm.project.images.filter { $0.role == .source }.count, 1)
-        XCTAssertEqual(vm.project.images.filter { $0.role == .before }.count, 1)
-        XCTAssertEqual(vm.project.images.count, 2, "source and before must coexist as separate assets")
+        XCTAssertEqual(vm.project.mode, .beforeAfter)
+        XCTAssertEqual(vm.project.images.map(\.role), [.before, .after])
+        XCTAssertNil(vm.image(for: .source), "旧 source の画像キャッシュも引けない")
+
+        // 画像取り込みは履歴にも適用されるため、Undo でも旧 source は戻らない。
+        vm.undo()
+        XCTAssertFalse(vm.project.images.contains { $0.role == .source })
     }
 
     /// 差し替え前の diff を新画像へ持ち越さず、Undo / Redo も新画像の入力状態を維持する。

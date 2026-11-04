@@ -35,6 +35,12 @@ extension ProjectViewModel {
                 document.verdicts = []
             }
             document.images.removeAll { $0.role == role }
+            if (role == .before || role == .after) && document.mode == .single {
+                // single → before/after の変換。旧 source はパネルに表示されないまま残り、
+                // 書き出しの画像寸法・倍率・source-images/ を決めてしまうため外す
+                //（変換は注釈等の無い状態でしか許可しないので、失う作業は無い）。
+                document.images.removeAll { $0.role == .source }
+            }
             document.images.append(asset)
             if role == .before || role == .after {
                 // 候補の矩形・採用状態は検出した画像ペアにだけ有効。画像取り込みは履歴にも
@@ -45,6 +51,7 @@ extension ProjectViewModel {
         }
         imageCache[role.rawValue] = result.image
         if role == .before || role == .after {
+            imageCache[ImageAsset.Role.source.rawValue] = nil
             setEditorMode(.beforeAfter)
         }
     }
