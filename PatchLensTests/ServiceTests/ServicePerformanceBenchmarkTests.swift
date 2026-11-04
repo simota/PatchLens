@@ -37,14 +37,20 @@ final class ServicePerformanceBenchmarkTests: XCTestCase {
     func testBenchmarkConformanceGrade() async throws {
         let baseline = makeScene(width: width, height: height, shift: 0, changed: false)
         let verify = makeScene(width: width, height: height, shift: 0, changed: true)
-        let annotations = (0..<8).map { index in
-            Annotation(
-                id: "A\(index + 1)", type: index.isMultiple(of: 2) ? .layout : .constraint, mode: .single,
-                targetRect: RectValue(x: CGFloat(20 + index * 80), y: CGFloat(40 + (index % 3) * 120),
-                                      width: 160, height: 110),
+        // 型推論の探索が爆発しないよう、クロージャの型と各部分式を明示する
+        // （Xcode 16.4 で "unable to type-check this expression in reasonable time" になった）。
+        let annotations: [Annotation] = (0..<8).map { (index: Int) -> Annotation in
+            let isChange: Bool = index.isMultiple(of: 2)
+            let type: AnnotationType = isChange ? AnnotationType.layout : AnnotationType.constraint
+            let x: CGFloat = CGFloat(20 + index * 80)
+            let y: CGFloat = CGFloat(40 + (index % 3) * 120)
+            let rect = RectValue(x: x, y: y, width: 160, height: 110)
+            return Annotation(
+                id: "A\(index + 1)", type: type, mode: .single,
+                targetRect: rect,
                 beforeRect: nil, afterRect: nil, callout: nil, instruction: "",
                 before: nil, after: nil, priority: .medium, classification: nil,
-                doNotChange: !index.isMultiple(of: 2), tags: [], status: .confirmed
+                doNotChange: !isChange, tags: [], status: .confirmed
             )
         }
         let alignments = [
