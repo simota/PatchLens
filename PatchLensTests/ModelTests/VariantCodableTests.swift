@@ -42,6 +42,34 @@ final class VariantCodableTests: XCTestCase {
         XCTAssertEqual(decoded.variantInstructions?.last?.variantKey, "app")
     }
 
+    /// 空白だけの版別指示は読み込み時に除く。全件空白なら nil（エディタで空にした場合と同じ）。
+    /// 残すと共通 instruction を空文で上書きし、annotations.json に空の指示を書き出す。
+    func testBlankVariantInstructionsAreDroppedOnDecode() throws {
+        func decode(_ instructions: String) throws -> Annotation {
+            let json = """
+            {
+              "id": "A1", "type": "layout", "mode": "variants", "instruction": "Shared",
+              "priority": "high", "doNotChange": false, "tags": [], "status": "confirmed",
+              "variantRects": [
+                { "variantKey": "web", "rect": { "x": 0, "y": 0, "width": 10, "height": 10 } },
+                { "variantKey": "app", "rect": { "x": 0, "y": 0, "width": 10, "height": 10 } }
+              ],
+              "variantInstructions": \(instructions)
+            }
+            """
+            return try JSONDecoder().decode(Annotation.self, from: Data(json.utf8))
+        }
+
+        let mixed = try decode(#"[{ "variantKey": "web", "instruction": "  \n" }, { "variantKey": "app", "instruction": "App only" }]"#)
+        XCTAssertEqual(mixed.variantInstructions, [VariantInstruction(variantKey: "app", instruction: "App only")])
+
+        let allBlank = try decode(#"[{ "variantKey": "web", "instruction": " " }]"#)
+        XCTAssertNil(allBlank.variantInstructions)
+
+        let empty = try decode("[]")
+        XCTAssertNil(empty.variantInstructions)
+    }
+
     /// variant フィールド欠落の旧注釈 JSON は nil 復元される（後方互換）。
     func testAnnotationWithoutVariantFieldsDecodesNil() throws {
         let json = """

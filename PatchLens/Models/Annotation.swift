@@ -208,7 +208,11 @@ struct Annotation: Codable, Identifiable, Equatable {
         beforeRect = try container.decodeIfPresent(RectValue.self, forKey: .beforeRect)
         afterRect = try container.decodeIfPresent(RectValue.self, forKey: .afterRect)
         variantRects = try container.decodeIfPresent([VariantRect].self, forKey: .variantRects)
+        // 空白だけの版別指示は未入力と同じ扱い（エディタの updateVariantInstruction と同じ規約）。
+        // 残すと共通の instruction を空文で上書きし、annotations.json に schema が禁じる空文を書き出す。
         variantInstructions = try container.decodeIfPresent([VariantInstruction].self, forKey: .variantInstructions)
+            .map { $0.filter { !$0.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+            .flatMap { $0.isEmpty ? nil : $0 }
         destinationRect = try container.decodeIfPresent(RectValue.self, forKey: .destinationRect)
         destinationAnchor = try container.decodeIfPresent(DestinationAnchor.self, forKey: .destinationAnchor)
         moveDelta = try container.decodeIfPresent(MoveDelta.self, forKey: .moveDelta)
