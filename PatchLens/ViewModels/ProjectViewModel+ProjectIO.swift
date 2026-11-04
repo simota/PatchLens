@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 extension ProjectViewModel {
     func newProject(mode: ProjectMode) {
@@ -152,7 +153,13 @@ extension ProjectViewModel {
             // 各ファイルは先頭から順に書くため、途中で失敗すると instructions.md 等だけがあり
             // manifest.json / README.md の無いフォルダが残る。エージェントは完成品と区別できない。
             // このフォルダは今回の Export 専用に新規作成したものなので、丸ごと取り除く。
-            try? FileManager.default.removeItem(at: exportDir)
+            do {
+                try FileManager.default.removeItem(at: exportDir)
+            } catch let cleanupError {
+                // 元の export エラーをそのまま利用者へ返す。片付けの失敗は記録のみ。
+                Logger(subsystem: "com.patchlens.PatchLens", category: "export")
+                    .error("Could not remove incomplete export folder: \(cleanupError.localizedDescription)")
+            }
             throw error
         }
     }

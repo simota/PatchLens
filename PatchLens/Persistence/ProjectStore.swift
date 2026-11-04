@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// `.patchlens` パッケージ（project.json + images/）の保存・読み込み（docs/spec/10）。
 ///
@@ -8,6 +9,7 @@ import Foundation
 /// ローダ（`asset.path` を絶対パスとして開く）は従来どおり動作する。
 /// 旧形式（絶対パス直書き）のパッケージも、絶対パスはそのまま使うため後方互換で読める。
 struct ProjectStore {
+    private static let logger = Logger(subsystem: "com.patchlens.PatchLens", category: "persistence")
     private let fileManager = FileManager.default
 
     // MARK: - Save
@@ -205,7 +207,13 @@ struct ProjectStore {
             guard (try? entry.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
                 continue
             }
-            try? fileManager.removeItem(at: entry)
+            // 孤児画像の整理は保存の成否に影響させない（project.json は既に書き込み済み）。
+            // 失敗しても次回の保存で再試行されるが、原因を追えるよう記録だけ残す。
+            do {
+                try fileManager.removeItem(at: entry)
+            } catch {
+                Self.logger.error("Could not prune orphan image \(entry.lastPathComponent): \(error.localizedDescription)")
+            }
         }
     }
 

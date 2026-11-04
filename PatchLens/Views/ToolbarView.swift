@@ -118,6 +118,9 @@ struct ToolbarView: View {
             if viewModel.project.mode == .beforeAfter {
                 Button(viewModel.isDetectingDiffs ? "Detecting..." : "Detect Diffs", action: detectDiffs)
                     .disabled(viewModel.isDetectingDiffs || !canDetectDiffs)
+                    .help(canDetectDiffs
+                          ? "Find candidate differences between the before and after images"
+                          : "Open both a before and an after image to detect differences")
                 Button("Accept All") { viewModel.acceptAllDiffGroups() }
                     .disabled(!hasCandidateDiffs || !viewModel.canCreateAnnotation)
                     .help(viewModel.annotationCapacityMessage ?? "Add annotations from all candidate differences")

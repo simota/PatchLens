@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// 最近使ったプロジェクトの一覧を UserDefaults で保持する。
 ///
@@ -36,11 +37,19 @@ struct RecentProjectsStore {
     /// 開く／保存に成功した URL を先頭へ記録する。呼び出し時点で URL への
     /// security-scoped アクセスを保持していること（bookmark 生成に必要）。
     func add(_ url: URL, replacing previousEntry: Entry? = nil) {
-        guard let bookmark = try? url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        ) else { return }
+        let bookmark: Data
+        do {
+            bookmark = try url.bookmarkData(
+                options: .withSecurityScope,
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+        } catch {
+            // 一覧に載らないだけで、開く／保存そのものは成功している。理由を追えるよう記録する。
+            Logger(subsystem: "com.patchlens.PatchLens", category: "recent-projects")
+                .error("Could not create a bookmark for a recent project: \(error.localizedDescription)")
+            return
+        }
         let entry = Entry(name: url.lastPathComponent, path: url.path, bookmark: bookmark)
         add(entry, replacing: previousEntry)
     }
