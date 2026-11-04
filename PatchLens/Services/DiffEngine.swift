@@ -36,23 +36,10 @@ struct DiffEngine {
         after: CGImage,
         options: DiffOptions = .default
     ) async throws -> [DiffGroup] {
-        try validate(options)
-        guard before.width == after.width, before.height == after.height,
-              before.width > 0, before.height > 0 else {
-            throw PatchLensError.diffFailed
-        }
-
-        let width = before.width
-        let height = before.height
-        let beforePixels = try rgbaPixels(from: before)
-        let afterPixels = try rgbaPixels(from: after)
-        let changedMask = makeChangedMask(
-            beforePixels: beforePixels,
-            afterPixels: afterPixels,
-            options: options
+        let analysis = try analyze(before: before, after: after, options: options)
+        return makeGroups(
+            from: analysis.mask, width: analysis.width, height: analysis.height, options: options
         )
-
-        return makeGroups(from: changedMask, width: width, height: height, options: options)
     }
 
     /// 候補抽出フィルタ（セル被覆率・最小面積・密度）を一切通さない、生の変更画素比率（0...1）。
@@ -64,18 +51,56 @@ struct DiffEngine {
         after: CGImage,
         options: DiffOptions = .default
     ) throws -> Double {
+        try analyze(before: before, after: after, options: options).rawRatio
+    }
+
+    /// `detectDiffs` と `rawChangedPixelRatio` を 1 回の画素取得・マスク計算で同時に返す。
+    /// 2 つを別々に呼ぶと同じ画像対を 2 回 RGBA へ描画しマスクも 2 回作るため、両方が要る
+    /// Conformance 採点はこちらを使う。結果は個別に呼んだ場合と同一（同じマスクから導出する）。
+    func detectDiffsWithRawRatio(
+        before: CGImage,
+        after: CGImage,
+        options: DiffOptions = .default
+    ) throws -> (groups: [DiffGroup], rawRatio: Double) {
+        let analysis = try analyze(before: before, after: after, options: options)
+        let groups = makeGroups(
+            from: analysis.mask, width: analysis.width, height: analysis.height, options: options
+        )
+        return (groups, analysis.rawRatio)
+    }
+
+    private struct MaskAnalysis {
+        var mask: [Bool]
+        var width: Int
+        var height: Int
+        var rawRatio: Double
+    }
+
+    /// 入力検証 → 白背景合成した RGBA 取得 → 変更マスク作成までの共通前処理。
+    private func analyze(
+        before: CGImage,
+        after: CGImage,
+        options: DiffOptions
+    ) throws -> MaskAnalysis {
         try validate(options)
         guard before.width == after.width, before.height == after.height,
               before.width > 0, before.height > 0 else {
             throw PatchLensError.diffFailed
         }
-        let mask = makeChangedMask(
-            beforePixels: try rgbaPixels(from: before),
-            afterPixels: try rgbaPixels(from: after),
+
+        let beforePixels = try rgbaPixels(from: before)
+        let afterPixels = try rgbaPixels(from: after)
+        let (mask, changedCount) = makeChangedMask(
+            beforePixels: beforePixels,
+            afterPixels: afterPixels,
             options: options
         )
-        let changed = mask.lazy.filter { $0 }.count
-        return Double(changed) / Double(mask.count)
+        return MaskAnalysis(
+            mask: mask,
+            width: before.width,
+            height: before.height,
+            rawRatio: Double(changedCount) / Double(mask.count)
+        )
     }
 
     private func rgbaPixels(from image: CGImage) throws -> [UInt8] {
@@ -127,28 +152,74 @@ struct DiffEngine {
         }
     }
 
+    /// 変更マスクと変更画素数を返す。
+    ///
+    /// 判定式は「RGB ユークリッド距離 `sqrt(Δr²+Δg²+Δb²) > colorThreshold` または
+    /// `|Δa| / 255 > alphaThreshold`」。Δ は 8bit 整数差なので二乗和 D は 0...195075 の整数で、
+    /// Double でも厳密に表せる。IEEE 754 の `sqrt` と除算は正しく丸められ単調なので、
+    /// 判定が真になる D（|Δa|）の集合は「ある整数以上」の区間になる。その境界を元と同じ式で
+    /// 一度だけ求め、画素ごとの sqrt / 浮動小数変換を整数比較に置き換える（判定結果はビット単位で同一）。
     private func makeChangedMask(
         beforePixels: [UInt8],
         afterPixels: [UInt8],
         options: DiffOptions
-    ) -> [Bool] {
+    ) -> (mask: [Bool], changedCount: Int) {
         let pixelCount = beforePixels.count / 4
         var mask = [Bool](repeating: false, count: pixelCount)
+        let minimumColorDistanceSquared = Self.minimumExceedingColorDistanceSquared(options.colorThreshold)
+        let minimumAlphaDelta = Self.minimumExceedingAlphaDelta(options.alphaThreshold)
+        var changedCount = 0
 
-        for pixelIndex in 0..<pixelCount {
-            let offset = pixelIndex * 4
-            let redDelta = Double(Int(beforePixels[offset]) - Int(afterPixels[offset]))
-            let greenDelta = Double(Int(beforePixels[offset + 1]) - Int(afterPixels[offset + 1]))
-            let blueDelta = Double(Int(beforePixels[offset + 2]) - Int(afterPixels[offset + 2]))
-            // rgbaPixels が白背景に合成済みのため、透明度の差は RGB 距離に現れる。
-            // alpha 成分は常に不透明となり、この判定は合成前のバッファを渡された場合の保険として残す。
-            let alphaDelta = abs(Double(beforePixels[offset + 3]) - Double(afterPixels[offset + 3])) / 255.0
-            let colorDistance = sqrt(redDelta * redDelta + greenDelta * greenDelta + blueDelta * blueDelta)
+        beforePixels.withUnsafeBufferPointer { before in
+            afterPixels.withUnsafeBufferPointer { after in
+                mask.withUnsafeMutableBufferPointer { maskBuffer in
+                    for pixelIndex in 0..<pixelCount {
+                        let offset = pixelIndex * 4
+                        let redDelta = Int(before[offset]) - Int(after[offset])
+                        let greenDelta = Int(before[offset + 1]) - Int(after[offset + 1])
+                        let blueDelta = Int(before[offset + 2]) - Int(after[offset + 2])
+                        // rgbaPixels が白背景に合成済みのため、透明度の差は RGB 距離に現れる。
+                        // alpha 成分は常に不透明となり、この判定は合成前のバッファを渡された場合の保険として残す。
+                        let alphaDelta = abs(Int(before[offset + 3]) - Int(after[offset + 3]))
+                        let distanceSquared = redDelta * redDelta + greenDelta * greenDelta + blueDelta * blueDelta
 
-            mask[pixelIndex] = colorDistance > options.colorThreshold || alphaDelta > options.alphaThreshold
+                        let changed = distanceSquared >= minimumColorDistanceSquared
+                            || alphaDelta >= minimumAlphaDelta
+                        maskBuffer[pixelIndex] = changed
+                        if changed { changedCount += 1 }
+                    }
+                }
+            }
         }
 
-        return mask
+        return (mask, changedCount)
+    }
+
+    /// RGB 差の二乗和 D の取り得る最大値（255² × 3）。
+    private static let maximumColorDistanceSquared = 255 * 255 * 3
+
+    /// `sqrt(Double(D)) > threshold` を満たす最小の整数 D（どれも満たさなければ最大値 + 1）。
+    /// 判定式は makeChangedMask の旧実装と同一で、sqrt の単調性により二分探索できる。
+    static func minimumExceedingColorDistanceSquared(_ threshold: Double) -> Int {
+        var low = 0
+        var high = maximumColorDistanceSquared + 1
+        while low < high {
+            let mid = (low + high) / 2
+            if sqrt(Double(mid)) > threshold {
+                high = mid
+            } else {
+                low = mid + 1
+            }
+        }
+        return low
+    }
+
+    /// `Double(Δa) / 255.0 > threshold` を満たす最小の整数 Δa（どれも満たさなければ 256）。
+    static func minimumExceedingAlphaDelta(_ threshold: Double) -> Int {
+        for delta in 0...255 where Double(delta) / 255.0 > threshold {
+            return delta
+        }
+        return 256
     }
 
     /// グリッドセグメンテーションでグループ化する。
@@ -240,6 +311,12 @@ struct DiffEngine {
     ) -> Component {
         var stack = [start]
         visited[start] = true
+        func visit(_ neighbor: Int) {
+            if active[neighbor] && !visited[neighbor] {
+                visited[neighbor] = true
+                stack.append(neighbor)
+            }
+        }
 
         var minCol = start % cols
         var maxCol = minCol
@@ -256,16 +333,12 @@ struct DiffEngine {
             minRow = min(minRow, row)
             maxRow = max(maxRow, row)
 
-            let neighbors = [
-                col > 0 ? cellIndex - 1 : nil,
-                col + 1 < cols ? cellIndex + 1 : nil,
-                row > 0 ? cellIndex - cols : nil,
-                row + 1 < rows ? cellIndex + cols : nil
-            ]
-            for neighbor in neighbors.compactMap({ $0 }) where active[neighbor] && !visited[neighbor] {
-                visited[neighbor] = true
-                stack.append(neighbor)
-            }
+            // 近傍の走査順（左・右・上・下）は stack の積み順を通じて結果に影響しないが、
+            // 旧実装と同じ順序を保つ。セルごとの一時配列は確保しない。
+            if col > 0 { visit(cellIndex - 1) }
+            if col + 1 < cols { visit(cellIndex + 1) }
+            if row > 0 { visit(cellIndex - cols) }
+            if row + 1 < rows { visit(cellIndex + cols) }
         }
 
         // セル境界 → ピクセル境界へ変換し、画像範囲にクランプする。

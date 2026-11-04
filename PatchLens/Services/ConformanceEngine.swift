@@ -360,19 +360,14 @@ struct ConformanceEngine {
         let regionArea = baseCrop.width * baseCrop.height
         guard regionArea > 0 else { return nil }
 
-        let groups = try await diffEngine.detectDiffs(
+        // groups（フィルタ後）と raw（フィルタ前の生 popcount）は同じ変更マスクから導出する。
+        // 別々に呼ぶと同じクロップ対を 2 回描画・マスク化するため、1 回の解析で両方を得る。
+        let analysis = try diffEngine.detectDiffsWithRawRatio(
             before: baseCrop, after: verifyCrop, options: diffOptions
         )
-        let changedPixels = groups.reduce(0) { $0 + $1.diffPixels }
+        let changedPixels = analysis.groups.reduce(0) { $0 + $1.diffPixels }
         let filtered = min(1.0, Double(changedPixels) / Double(regionArea))
-        // raw（フィルタ前）は DiffEngine 具象実装の生 popcount。プロトコル注入の別実装
-        //（テストスタブ等）では filtered を上限見積もりとして流用する。
-        let raw: Double
-        if let engine = diffEngine as? DiffEngine {
-            raw = try engine.rawChangedPixelRatio(before: baseCrop, after: verifyCrop, options: diffOptions)
-        } else {
-            raw = filtered
-        }
+        let raw = analysis.rawRatio
         return (raw: raw, filtered: filtered)
     }
 
