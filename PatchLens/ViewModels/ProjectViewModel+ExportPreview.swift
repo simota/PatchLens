@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // MARK: - Export Preview markdown cache（demand R-3）
@@ -14,6 +15,15 @@ extension ProjectViewModel {
         let text = Self.renderExportPreviewMarkdown(project: project)
         exportPreviewMarkdownCache = (project: project, text: text)
         return text
+    }
+
+    /// Visual Preflight（`ExportPreviewView`）が表示する最終 PNG。export と同じ `ExportRenderer.renderImage`
+    /// を、UI スレッドを塞がないよう detached タスクで描画する。古い要求の破棄は呼び出し側が行う。
+    static func renderExportPreviewImage(project: ProjectDocument) async throws -> CGImage {
+        let config = project.exportConfig
+        return try await Task.detached(priority: .userInitiated) {
+            try await ExportRenderer().renderImage(project: project, config: config)
+        }.value
     }
 
     /// renderMarkdown は throws なので失敗時はメッセージ文字列を返す（ExportPreviewView の既存挙動）。

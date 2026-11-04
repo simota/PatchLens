@@ -82,6 +82,7 @@ struct VerifyPanelView: View {
                     .accessibilityIdentifier("verify-run-button")
             }
             verifyImageStatus
+            runBlockedReason
             Divider()
             DisclosureGroup {
                 manualOffsetControl
@@ -105,7 +106,22 @@ struct VerifyPanelView: View {
 
     private var canRunPass: Bool {
         !isRunning && !isImporting && viewModel.project.verifyImageRef != nil
-            && viewModel.project.annotations.contains { $0.status == .confirmed && ConformanceEngine.isGradable($0) }
+            && !ConformancePassRunner.gradableAnnotations(in: viewModel.project).isEmpty
+    }
+
+    /// verify 画像はあるのに採点対象が無いと Run は無効になる。理由を表示しないと操作が止まって見えるため、
+    /// 次に何をすればよいかを示す（verify 画像が無い場合は `verifyImageStatus` が案内する）。
+    @ViewBuilder
+    private var runBlockedReason: some View {
+        if viewModel.project.verifyImageRef != nil,
+           ConformancePassRunner.gradableAnnotations(in: viewModel.project).isEmpty {
+            Label("Confirm at least one change or Do Not Change annotation to run the pass. Notes are not graded.",
+                  systemImage: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("verify-run-blocked-reason")
+        }
     }
 
     /// ファイル名を折り詰めても、ヘルプと読み上げでは全体を確認できる。
@@ -230,7 +246,7 @@ struct VerifyPanelView: View {
 
     private var verdictList: some View {
         // 非アクションの note は採点しないため、結果一覧と手動上書きの対象にも含めない。
-        let gradable = viewModel.project.annotations.filter { $0.status == .confirmed && ConformanceEngine.isGradable($0) }
+        let gradable = ConformancePassRunner.gradableAnnotations(in: viewModel.project)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Annotation Results")

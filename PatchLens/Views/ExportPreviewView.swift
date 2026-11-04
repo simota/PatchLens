@@ -340,8 +340,8 @@ struct ExportPreviewView: View {
 
     private func diagnosticContent(_ diagnostic: ReadabilityDiagnostics.Diagnostic) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: diagnosticImage(diagnostic.severity))
-                .foregroundStyle(diagnosticColor(diagnostic.severity))
+            Image(systemName: diagnostic.severity.symbolName)
+                .foregroundStyle(diagnostic.severity.tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(diagnostic.message)
@@ -377,22 +377,6 @@ struct ExportPreviewView: View {
         viewModel.selectedAnnotationID = id
     }
 
-    private func diagnosticImage(_ severity: ReadabilityDiagnostics.Severity) -> String {
-        switch severity {
-        case .error: return "exclamationmark.octagon.fill"
-        case .warning: return "exclamationmark.triangle.fill"
-        case .info: return "info.circle"
-        }
-    }
-
-    private func diagnosticColor(_ severity: ReadabilityDiagnostics.Severity) -> Color {
-        switch severity {
-        case .error: return .red
-        case .warning: return .orange
-        case .info: return .secondary
-        }
-    }
-
     @MainActor
     private func renderPreview() async {
         let requestID = UUID()
@@ -406,11 +390,8 @@ struct ExportPreviewView: View {
         isRendering = true
         previewError = nil
         let project = viewModel.project
-        let config = project.exportConfig
         do {
-            let cgImage = try await Task.detached(priority: .userInitiated) {
-                try await ExportRenderer().renderImage(project: project, config: config)
-            }.value
+            let cgImage = try await ProjectViewModel.renderExportPreviewImage(project: project)
             guard !Task.isCancelled, renderRequestID == requestID, project == viewModel.project else { return }
             previewImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
         } catch {

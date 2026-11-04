@@ -99,8 +99,8 @@ struct ReadabilityHUDView: View {
 
     private func row(_ diagnostic: ReadabilityDiagnostics.Diagnostic, selectable: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: diagnosticImage(diagnostic.severity))
-                .foregroundStyle(diagnosticColor(diagnostic.severity))
+            Image(systemName: diagnostic.severity.symbolName)
+                .foregroundStyle(diagnostic.severity.tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(diagnostic.message)
@@ -140,11 +140,11 @@ struct ReadabilityHUDView: View {
     }
 
     private func summaryImage(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> String {
-        diagnosticImage(highestSeverity(diagnostics))
+        highestSeverity(diagnostics).symbolName
     }
 
     private func summaryColor(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> Color {
-        diagnosticColor(highestSeverity(diagnostics))
+        highestSeverity(diagnostics).tint
     }
 
     private func highestSeverity(_ diagnostics: [ReadabilityDiagnostics.Diagnostic]) -> ReadabilityDiagnostics.Severity {
@@ -152,17 +152,21 @@ struct ReadabilityHUDView: View {
         if diagnostics.contains(where: { $0.severity == .warning }) { return .warning }
         return .info
     }
+}
 
-    private func diagnosticImage(_ severity: ReadabilityDiagnostics.Severity) -> String {
-        switch severity {
+/// 診断の重大度の表示表現。HUD と Visual Preflight が同じ記号と色を使い、
+/// 色だけでなく記号の形でも重大度を区別できるようにする（docs/spec/14）。
+extension ReadabilityDiagnostics.Severity {
+    var symbolName: String {
+        switch self {
         case .error: return "exclamationmark.octagon.fill"
         case .warning: return "exclamationmark.triangle.fill"
         case .info: return "info.circle"
         }
     }
 
-    private func diagnosticColor(_ severity: ReadabilityDiagnostics.Severity) -> Color {
-        switch severity {
+    var tint: Color {
+        switch self {
         case .error: return .red
         case .warning: return .orange
         case .info: return .secondary

@@ -21,6 +21,12 @@ enum ConformancePassRunner {
         }
     }
 
+    /// Verify パネルの結果一覧・手動上書き・Run の可否が数える採点対象（confirmed かつ採点可能な種別）。
+    /// `grade` が `ConformanceEngine` に渡す集合（confirmed）から、エンジン自身が飛ばす note を除いたものと一致する。
+    static func gradableAnnotations(in project: ProjectDocument) -> [Annotation] {
+        project.annotations.filter { $0.status == .confirmed && ConformanceEngine.isGradable($0) }
+    }
+
     /// `AlignmentEstimator` の既定設定での登録推定。重い同期計算（NCC 全探索）なので、
     /// UI スレッドを持つ呼び出し側（GUI）は自身で `Task.detached` に包んで呼ぶこと。
     static func estimateAlignment(baseline: CGImage, verify: CGImage) throws -> AlignmentResult {
