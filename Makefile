@@ -97,7 +97,7 @@ cli-driver-test: ## CLI契約検証スクリプトの検出能力を合成プロ
 	python3 -B -m unittest discover -s scripts -p 'test_cli_contract_driver.py'
 
 export-validation-test: ## 書き出し束の読み取り専用検証CLIを実データ・異常入力で検証（Xcode不要）
-	python3 -B -m unittest discover -s scripts -p 'test_export_validation.py'
+	python3 -B -m unittest discover -s scripts -p 'test_*validation.py'
 
 run: build ## ビルドしてアプリを起動（CONFIG=Release で Release 版）
 	open "$(APP)"

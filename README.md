@@ -14,7 +14,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し
 - `.patchlens` パッケージによるローカル保存
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
-- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`
+- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査に対応）
 
 ## 必要な環境
 
@@ -76,11 +76,20 @@ python3 scripts/validate_export.py "/path/to/PatchLens-export"
 python3 scripts/validate_export.py "/path/to/PatchLens-export" --json
 ```
 
+PNGの転送破損も調べる場合は `--check-images`、警告をCIの失敗条件にする場合は `--strict` を付けます。
+複数フォルダを指定すると、各フォルダの結果と全体の判定を一度に取得できます。
+
+```sh
+python3 scripts/validate_export.py "/path/to/export-one" "/path/to/export-two" --check-images --strict --json
+```
+
 `manifest.json` に記載されたファイルの存在、`annotations.json` とのモード・寸法・注釈 ID・座標の一致、
 注釈間や版間の参照を読み取り専用で検査します。終了コードは `0` が検査範囲内で整合、`1` が不整合・
-読み込み失敗、`2` が引数の誤りです。入力ファイルの修正や外部への送信は行いません。
+読み込み失敗（`--strict` では警告も含む）、`2` が引数の誤り、`130` が中断です。
+入力ファイルの修正や外部への送信は行いません。従来の1フォルダ指定は同じレポート形式・既定判定を保ちます。
 
-この検査は画像の見た目、修正指示の正しさ、個人情報のマスク完了を保証しません。
+`--check-images` はPNGの構造・CRC・圧縮データ・走査行を上限付きで検査します。画像の見た目、
+修正指示の正しさ、個人情報のマスク完了を保証しません。APNGはこの追加検査では未対応として報告します。
 実装後のスクリーンショットを採点するときは、上の `patchlens verify` を使用します。
 検証対象・互換性・制限は [書き出し束の検証仕様](docs/spec/19_export_bundle_validation.md) を参照してください。
 

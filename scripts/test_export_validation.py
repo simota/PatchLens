@@ -1,10 +1,13 @@
 """Synthetic export bundles plus a committed production export exercise the read-only CLI."""
 
 from copy import deepcopy
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,8 +15,9 @@ import time
 import tracemalloc
 import unittest
 from unittest.mock import patch
+import zlib
 
-from validate_export import CORE_FILES, MAX_JSON_BYTES, validate_export
+from validate_export import CORE_FILES, JSON_READ_BYTES, MAX_JSON_BYTES, Validator, main, validate_export
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -434,6 +438,430 @@ class ExportValidationTests(unittest.TestCase):
         self.assert_valid(report)
         self.assertEqual(report["counts"]["annotations"], 5000)
         print(json.dumps({"export_validation_benchmark": {"annotations": 5000, "seconds": round(elapsed, 4), "peak_bytes": peak}}))
+
+
+def static_png(width=2, height=1):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raster = (b"\x00" + b"\x00\x7f\xff\xff" * width) * height
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raster)) + chunk(b"IEND", b""))
+
+
+class ExportWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="patchlens-workflows-", dir=Path.cwd())
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.serial = 0
+
+    def bundle(self, mode="single", *, name=None, png=False, legacy=False):
+        self.serial += 1
+        folder = self.root / (name or f"export {self.serial}")
+        folder.mkdir()
+        manifest, payload = export_documents(mode)
+        if legacy:
+            payload.pop("variants", None)
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (folder / "annotations.json").write_text(json.dumps(payload), encoding="utf-8")
+        for filename in ("README.md", "instructions.md"):
+            (folder / filename).write_text("synthetic bundle", encoding="utf-8")
+        (folder / "annotated.png").write_bytes(static_png() if png else b"legacy unchecked image bytes")
+        return folder
+
+    def add_entry(self, folder, name):
+        path = folder / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["files"].append({"name": name, "role": "optional"})
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def cli(self, *arguments):
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), *map(str, arguments)],
+                              capture_output=True, timeout=30, check=False)
+
+    def codes(self, report):
+        return [issue["code"] for issue in report["issues"]]
+
+    def snapshot(self, folder):
+        return {str(path.relative_to(folder)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in folder.rglob("*") if path.is_file()}
+
+    def test_batch_covers_all_modes_in_input_order(self):
+        folders = [self.bundle(mode) for mode in ("single", "beforeAfter", "variants")]
+        result = self.cli(*folders, "--json")
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        report = json.loads(result.stdout)
+        self.assertEqual(report["batchReportVersion"], "1.0")
+        self.assertTrue(report["valid"])
+        self.assertTrue(report["policyPassed"])
+        self.assertEqual([item["folder"] for item in report["results"]], list(map(str, folders)))
+        self.assertEqual([item["report"]["mode"] for item in report["results"]], ["single", "beforeAfter", "variants"])
+        self.assertEqual(report["summary"], {"total": 3, "valid": 3, "invalid": 0,
+                                            "withWarnings": 0, "policyPassed": 3, "policyFailed": 0})
+        self.assertNotIn("policy", report)
+
+    def test_batch_continues_after_missing_and_invalid_folders(self):
+        good = self.bundle()
+        broken = self.bundle()
+        (broken / "annotations.json").write_text("{", encoding="utf-8")
+        folders = [self.root / "missing", broken, good]
+        result = self.cli(*folders, "--json")
+        self.assertEqual((result.returncode, result.stderr), (1, b""))
+        report = json.loads(result.stdout)
+        self.assertFalse(report["valid"])
+        self.assertFalse(report["policyPassed"])
+        self.assertEqual(report["summary"]["invalid"], 2)
+        self.assertEqual([item["report"]["valid"] for item in report["results"]], [False, False, True])
+
+    def test_single_default_report_has_legacy_shape_and_does_not_inspect_png(self):
+        folder = self.bundle()
+        with patch("png_validation.inspect_png", side_effect=AssertionError("PNG must be opt-in")):
+            report = validate_export(folder)
+        self.assertTrue(report["valid"])
+        self.assertEqual(list(report), ["reportVersion", "valid", "mode", "counts", "issues", "limitations"])
+        self.assertEqual(report["reportVersion"], "1.0")
+        self.assertIn("PNG format and decoding are not checked", " ".join(report["limitations"]))
+        result = self.cli(folder, "--json")
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        self.assertEqual(json.loads(result.stdout), report)
+
+    def test_strict_warnings_preserve_valid_and_severity(self):
+        folder = self.bundle("variants", legacy=True)
+        default = self.cli(folder, "--json")
+        strict = self.cli(folder, "--json", "--strict")
+        self.assertEqual((default.returncode, strict.returncode), (0, 1))
+        before, after = json.loads(default.stdout), json.loads(strict.stdout)
+        self.assertTrue(after["valid"])
+        self.assertEqual(after.pop("policy"), {"warningsAsErrors": True, "passed": False})
+        self.assertEqual(before, after)
+        self.assertEqual(after["issues"][0]["severity"], "warning")
+        text = self.cli(folder, "--strict")
+        self.assertEqual(text.returncode, 1)
+        self.assertIn(b"Policy: FAIL", text.stdout)
+        self.assertEqual(default.stderr + strict.stderr + text.stderr, b"")
+
+    def test_strict_clean_error_and_batch_policy(self):
+        clean = self.bundle()
+        warning = self.bundle("variants", legacy=True)
+        for folder, expected in ((clean, True), (self.root / "missing", False)):
+            result = self.cli(folder, "--strict", "--json")
+            report = json.loads(result.stdout)
+            self.assertEqual(result.returncode, 0 if expected else 1)
+            self.assertEqual(report["policy"]["passed"], expected)
+        result = self.cli(clean, warning, "--json", "--strict")
+        report = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(report["valid"])
+        self.assertFalse(report["policyPassed"])
+        self.assertEqual(report["summary"]["withWarnings"], 1)
+        self.assertEqual(report["summary"]["policyFailed"], 1)
+        self.assertEqual([item["report"]["policy"]["passed"] for item in report["results"]], [True, False])
+
+    def test_batch_preserves_duplicates_unicode_spaces_and_escaped_controls(self):
+        folder = self.bundle(name="画面 with spaces \x1b[31m")
+        result = self.cli(folder, folder, "--json")
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        report = json.loads(result.stdout)
+        self.assertEqual([item["folder"] for item in report["results"]], [str(folder), str(folder)])
+        self.assertEqual(report["results"][0], report["results"][1])
+        self.assertNotIn(b"\x1b", result.stdout)
+        text = self.cli(folder, folder)
+        self.assertEqual(text.returncode, 0)
+        self.assertNotIn(b"\x1b", text.stdout)
+        self.assertEqual(text.stdout.count(b"Folder: "), 2)
+
+    def test_batch_argument_limit_is_checked_before_reading(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch("validate_export.Validator.run") as run, redirect_stdout(stdout), redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as raised:
+                main(["unused"] * 33 + ["--json"])
+        self.assertEqual(raised.exception.code, 2)
+        run.assert_not_called()
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("at most 32", stderr.getvalue())
+        folder = self.bundle()
+        result = self.cli(*([folder] * 32), "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout)["summary"]["total"], 32)
+
+    def test_batch_bounds_diagnostic_fields_without_changing_single(self):
+        folder = self.bundle()
+        path = folder / "annotations.json"
+        payload = json.loads(path.read_text())
+        payload["annotations"][0]["id"] = "A" + "x" * 6000
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        self.add_entry(folder, "x" * 6000 + ".png")
+        single = validate_export(folder)
+        self.assertTrue(any(len(issue["path"]) > 2048 for issue in single["issues"]))
+        self.assertTrue(any(len(issue["message"]) > 2048 for issue in single["issues"]))
+        result = self.cli(folder, folder, "--json")
+        self.assertEqual(result.returncode, 1)
+        for item in json.loads(result.stdout)["results"]:
+            issues = item["report"]["issues"]
+            self.assertTrue(any("[truncated]" in issue["path"] for issue in issues))
+            self.assertTrue(any("[truncated]" in issue["message"] for issue in issues))
+            for issue in issues:
+                self.assertLessEqual(len(issue["path"]), 2048)
+                self.assertLessEqual(len(issue["message"]), 2048)
+
+    def test_batch_is_deterministic_read_only_and_can_retry(self):
+        good, bad = self.bundle(), self.bundle()
+        (bad / "instructions.md").write_bytes(b"")
+        before = self.snapshot(self.root)
+        first = self.cli(good, bad, "--json")
+        self.assertEqual(first.returncode, 1)
+        self.assertEqual(first.stdout, self.cli(good, bad, "--json").stdout)
+        self.assertEqual(before, self.snapshot(self.root))
+        (bad / "instructions.md").write_text("repaired input", encoding="utf-8")
+        self.assertEqual(self.cli(good, bad, "--json").returncode, 0)
+
+    def test_interrupt_emits_no_completed_report_and_closes_file_descriptors(self):
+        folder = self.bundle(png=True)
+        opened = []
+        original_open = os.open
+
+        def track_open(*args, **kwargs):
+            fd = original_open(*args, **kwargs)
+            opened.append(fd)
+            return fd
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch("validate_export.os.open", side_effect=track_open), \
+                patch("png_validation.inspect_png", side_effect=KeyboardInterrupt), \
+                redirect_stdout(stdout), redirect_stderr(stderr):
+            result = main([str(folder), str(folder), "--json", "--check-images"])
+        self.assertEqual(result, 130)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("interrupted", stderr.getvalue())
+        self.assertTrue(opened)
+        for fd in set(opened):
+            with self.assertRaises(OSError):
+                os.fstat(fd)
+
+    def test_normal_and_failed_batch_close_file_descriptors(self):
+        good, bad = self.bundle(png=True), self.bundle(png=True)
+        (bad / "annotated.png").write_bytes(b"broken")
+        opened = []
+        original_open = os.open
+
+        def track_open(*args, **kwargs):
+            fd = original_open(*args, **kwargs)
+            opened.append(fd)
+            return fd
+
+        with patch("validate_export.os.open", side_effect=track_open), redirect_stdout(io.StringIO()):
+            self.assertEqual(main([str(good), str(bad), "--check-images", "--json"]), 1)
+        for fd in set(opened):
+            with self.assertRaises(OSError):
+                os.fstat(fd)
+
+    def test_png_checks_cover_all_modes_without_comparing_source_dimensions(self):
+        folders = [self.bundle(mode, png=True) for mode in ("single", "beforeAfter", "variants")]
+        for folder in folders:
+            report = validate_export(folder, check_images=True)
+            self.assertTrue(report["valid"], report)
+            self.assertEqual(report["imageChecks"]["checkedFiles"], 1)
+            self.assertEqual(report["imageChecks"]["files"][0]["width"], 2)
+            self.assertEqual(report["imageChecks"]["files"][0]["height"], 1)
+            self.assertEqual(report["imageChecks"]["decodedBytesCharged"], 9)
+        result = self.cli(*folders, "--json", "--check-images", "--strict")
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        self.assertTrue(json.loads(result.stdout)["policyPassed"])
+
+    def test_png_checks_accept_the_committed_production_export(self):
+        folder = REPOSITORY / "artifacts/promo/assets/export"
+        before = self.snapshot(folder)
+        report = validate_export(folder, check_images=True)
+        self.assertTrue(report["valid"], report["issues"])
+        checks = report["imageChecks"]
+        self.assertEqual(checks["checkedFiles"], 1)
+        self.assertEqual((checks["files"][0]["width"], checks["files"][0]["height"]), (2600, 2748))
+        self.assertEqual(checks["bytesRead"], (folder / "annotated.png").stat().st_size)
+        self.assertEqual(before, self.snapshot(folder))
+
+    def test_png_checks_include_declared_optional_images_and_source_directory(self):
+        folder = self.bundle(png=True)
+        for filename in ("human_annotated.png", "source-images/"):
+            self.add_entry(folder, filename)
+        (folder / "human_annotated.png").write_bytes(static_png(3, 2))
+        (folder / "source-images").mkdir()
+        (folder / "source-images/source.PNG").write_bytes(static_png(4, 3))
+        (folder / "source-images/notes.txt").write_text("not PNG", encoding="utf-8")
+        (folder / "undeclared.png").write_bytes(b"not inspected")
+        report = validate_export(folder, check_images=True)
+        self.assertTrue(report["valid"], report)
+        self.assertEqual([item["path"] for item in report["imageChecks"]["files"]],
+                         ["annotated.png", "human_annotated.png", "source-images/source.PNG"])
+
+    def test_png_aliases_are_checked_once_for_symlinks_and_hardlinks(self):
+        from png_validation import inspect_png
+        folder = self.bundle(png=True)
+        (folder / "alias.png").symlink_to("annotated.png")
+        os.link(folder / "annotated.png", folder / "hardlink.png")
+        self.add_entry(folder, "alias.png")
+        self.add_entry(folder, "hardlink.png")
+        with patch("png_validation.inspect_png", wraps=inspect_png) as inspect:
+            report = validate_export(folder, check_images=True)
+        self.assertTrue(report["valid"], report)
+        self.assertEqual(inspect.call_count, 1)
+        self.assertEqual(report["imageChecks"]["checkedFiles"], 1)
+        self.assertEqual(report["imageChecks"]["aliasesSkipped"], 2)
+
+    def test_png_inspection_does_not_follow_external_links_or_open_fifo(self):
+        outside = self.root / "outside.png"
+        outside.write_bytes(static_png())
+        for kind in ("symlink", "fifo"):
+            with self.subTest(kind=kind):
+                folder = self.bundle(png=True)
+                image = folder / "annotated.png"
+                image.unlink()
+                if kind == "symlink":
+                    image.symlink_to(outside)
+                else:
+                    os.mkfifo(image)
+                with patch("png_validation.inspect_png", side_effect=AssertionError("unsafe input")):
+                    report = validate_export(folder, check_images=True)
+                self.assertFalse(report["valid"])
+                self.assertIn("unsafe_path" if kind == "symlink" else "invalid_file_type", self.codes(report))
+                self.assertEqual(report["imageChecks"]["checkedFiles"], 0)
+                self.assertEqual(report["imageChecks"]["failedFiles"], 1)
+
+    def test_missing_and_empty_png_entries_are_counted_as_failed(self):
+        for empty in (True, False):
+            with self.subTest(empty=empty):
+                folder = self.bundle(png=True)
+                image = folder / "annotated.png"
+                if empty:
+                    image.write_bytes(b"")
+                else:
+                    image.unlink()
+                report = validate_export(folder, check_images=True)
+                self.assertFalse(report["valid"])
+                self.assertEqual(report["imageChecks"]["failedFiles"], 1)
+                self.assertEqual(report["imageChecks"]["checkedFiles"], 0)
+                self.assertIn("empty_file" if empty else "unreadable_file", self.codes(report))
+
+    def test_png_read_error_is_counted_once(self):
+        from png_validation import PNGValidationError
+        folder = self.bundle(png=True)
+        error = PNGValidationError("unreadable_file", "Cannot read PNG stream.")
+        error.bytes_read = 8
+        with patch("png_validation.inspect_png", side_effect=error):
+            report = validate_export(folder, check_images=True)
+        self.assertFalse(report["valid"])
+        self.assertEqual(report["imageChecks"]["failedFiles"], 1)
+        self.assertEqual(report["imageChecks"]["bytesRead"], 8)
+        self.assertEqual(self.codes(report).count("unreadable_file"), 1)
+
+    def test_png_failure_reports_file_and_repair_can_be_retried(self):
+        folder = self.bundle(png=True)
+        image = folder / "annotated.png"
+        image.write_bytes(static_png()[:-1] + b"\x00")  # Break IEND's CRC after decoding the raster.
+        before = self.snapshot(folder)
+        result = self.cli(folder, "--json", "--check-images")
+        report = json.loads(result.stdout)
+        self.assertEqual((result.returncode, result.stderr), (1, b""))
+        self.assertEqual(report["issues"][0]["path"], "annotated.png")
+        self.assertEqual(report["imageChecks"]["failedFiles"], 1)
+        self.assertEqual(report["imageChecks"]["checkedFiles"], 0)
+        self.assertEqual(before, self.snapshot(folder))
+        image.write_bytes(static_png())
+        self.assertEqual(self.cli(folder, "--check-images").returncode, 0)
+
+    def test_png_count_and_byte_budgets_report_unchecked_images(self):
+        folder = self.bundle(png=True)
+        self.add_entry(folder, "second.png")
+        (folder / "second.png").write_bytes(static_png())
+        for variable, limit in (("MAX_IMAGE_FILES", 1), ("MAX_IMAGE_TOTAL_BYTES", len(static_png()) * 2 - 1)):
+            with self.subTest(variable=variable), patch("validate_export." + variable, limit):
+                report = validate_export(folder, check_images=True)
+                self.assertFalse(report["valid"])
+                self.assertIn("resource_limit", self.codes(report))
+                self.assertEqual(report["imageChecks"]["checkedFiles"], 1)
+                self.assertEqual(report["imageChecks"]["skippedFiles"], 1)
+                self.assertEqual(report["imageChecks"]["bytesRead"], len(static_png()))
+
+    def test_failed_png_consumes_decoded_and_file_budgets(self):
+        from png_validation import inspect_png
+        folder = self.bundle(png=True)
+        (folder / "annotated.png").write_bytes(static_png()[:-1] + b"\x00")
+        self.add_entry(folder, "second.png")
+        (folder / "second.png").write_bytes(static_png())
+        for variable, limit in (("MAX_IMAGE_TOTAL_DECODED_BYTES", 9),
+                                ("MAX_IMAGE_TOTAL_BYTES", len(static_png()) * 2 - 1)):
+            with self.subTest(variable=variable), patch("validate_export." + variable, limit), \
+                    patch("png_validation.inspect_png", wraps=inspect_png) as inspect:
+                report = validate_export(folder, check_images=True)
+                self.assertFalse(report["valid"])
+                self.assertEqual(report["imageChecks"]["failedFiles"], 1)
+                self.assertEqual(report["imageChecks"]["skippedFiles"], 1)
+                self.assertEqual(report["imageChecks"]["decodedBytesCharged"], 9)
+                self.assertEqual(inspect.call_count, 1)
+
+    def test_batch_image_failure_does_not_skip_later_valid_images(self):
+        broken, valid = self.bundle(), self.bundle(png=True)
+        result = self.cli(broken, valid, "--json", "--check-images")
+        report = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(report["summary"]["invalid"], 1)
+        self.assertEqual(report["results"][0]["report"]["imageChecks"]["failedFiles"], 1)
+        self.assertEqual(report["results"][1]["report"]["imageChecks"]["checkedFiles"], 1)
+
+    def test_json_reads_use_bounded_chunks_and_accept_exact_limit_only(self):
+        folder = self.bundle()
+        path = folder / "annotations.json"
+        payload = path.read_bytes()
+        path.write_bytes(payload + b" " * (MAX_JSON_BYTES - len(payload)))
+        requests = []
+        original_fdopen = os.fdopen
+
+        class RecordingStream:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def read(self, size):
+                requests.append(size)
+                return self.stream.read(size)
+
+        with patch("validate_export.os.fdopen", side_effect=lambda *a, **k: RecordingStream(original_fdopen(*a, **k))):
+            self.assertTrue(validate_export(folder)["valid"])
+        self.assertLessEqual(max(requests), JSON_READ_BYTES)
+        self.assertIn(1, requests)  # EOF probe after a JSON exactly at the size limit.
+        with path.open("ab") as stream:
+            stream.write(b" ")
+        report = validate_export(folder)
+        self.assertFalse(report["valid"])
+        self.assertIn("resource_limit", self.codes(report))
+
+    def test_json_growing_beyond_stat_size_is_not_truncated_to_a_valid_prefix(self):
+        folder = self.bundle()
+        path = folder / "annotations.json"
+        payload = path.read_bytes()
+        original_open = Validator.open_entry
+
+        def stale_size(validator, name, directory=False):
+            fd, info = original_open(validator, name, directory)
+            if name == "annotations.json":
+                fields = list(info)
+                fields[6] = len(payload)
+                info = os.stat_result(fields)
+            return fd, info
+
+        for suffix, code in ((b" trailing junk", "invalid_json"),
+                             (b" " * (MAX_JSON_BYTES - len(payload) + 1), "resource_limit")):
+            with self.subTest(code=code):
+                path.write_bytes(payload + suffix)
+                with patch.object(Validator, "open_entry", stale_size):
+                    report = validate_export(folder)
+                self.assertFalse(report["valid"])
+                self.assertIn(code, self.codes(report))
 
 
 if __name__ == "__main__":

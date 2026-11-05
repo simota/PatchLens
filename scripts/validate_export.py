@@ -12,10 +12,17 @@ import sys
 
 
 REPORT_VERSION = "1.0"
+BATCH_REPORT_VERSION = "1.0"
 MAX_JSON_BYTES = 16 * 1024 * 1024
+JSON_READ_BYTES = 64 * 1024
 MAX_JSON_DEPTH = 64
 MAX_DIRECTORY_ENTRIES = 10000
 MAX_ISSUES = 100
+MAX_EXPORT_FOLDERS = 32
+MAX_BATCH_DIAGNOSTIC_CHARS = 2048
+MAX_IMAGE_FILES = 128
+MAX_IMAGE_TOTAL_BYTES = 512 * 1024 * 1024
+MAX_IMAGE_TOTAL_DECODED_BYTES = 2 * 1024 * 1024 * 1024
 CORE_FILES = ("manifest.json", "instructions.md", "annotated.png", "annotations.json")
 MODES = ("single", "beforeAfter", "variants")
 RECT_FIELDS = ("rect", "beforeRect", "afterRect")
@@ -48,7 +55,7 @@ def reject_constant(value):
 
 
 class Validator:
-    def __init__(self, folder):
+    def __init__(self, folder, *, check_images=False, issue_text_limit=None):
         self.folder = Path(folder)
         self.root = None
         self.root_fd = None
@@ -57,9 +64,19 @@ class Validator:
         self.counts = {}
         self.visited_directories = set()
         self.directory_entries = 0
+        self.check_images = check_images
+        self.issue_text_limit = issue_text_limit
+        self.visited_images = set()
+        self.image_checks = dict(checkedFiles=0, failedFiles=0, skippedFiles=0,
+                                 aliasesSkipped=0, bytesRead=0, decodedBytesCharged=0, files=[])
 
     def issue(self, code, path, message, severity="error"):
         if len(self.issues) < MAX_ISSUES:
+            if self.issue_text_limit is not None:
+                marker = " ... [truncated]"
+                limit = self.issue_text_limit
+                path = path if len(path) <= limit else path[:limit - len(marker)] + marker
+                message = message if len(message) <= limit else message[:limit - len(marker)] + marker
             self.issues.append(dict(code=code, path=path, message=message, severity=severity))
         elif len(self.issues) == MAX_ISSUES:
             self.issues.append(dict(code="issue_limit", path=".", severity="error",
@@ -169,7 +186,45 @@ class Validator:
             raise InvalidExport("invalid_file_type", name, "Expected a directory." if directory else "Expected a regular file.")
         return fd, info
 
+    def check_image(self, name, fd, info):
+        # Import only on the opt-in path: normal consistency checks do not decode PNG data.
+        from png_validation import MAX_DECODED_BYTES, MAX_PNG_BYTES, PNGValidationError, inspect_png
+
+        identity = (info.st_dev, info.st_ino)
+        if identity in self.visited_images:
+            self.image_checks["aliasesSkipped"] += 1
+            return
+        if len(self.visited_images) >= MAX_IMAGE_FILES:
+            self.image_checks["skippedFiles"] += 1
+            self.issue("resource_limit", name, "PNG file count limit exceeded; this image was not checked.")
+            return
+        self.visited_images.add(identity)
+        byte_budget = min(MAX_PNG_BYTES, MAX_IMAGE_TOTAL_BYTES - self.image_checks["bytesRead"])
+        decoded_budget = min(MAX_DECODED_BYTES,
+                             MAX_IMAGE_TOTAL_DECODED_BYTES - self.image_checks["decodedBytesCharged"])
+        if info.st_size > byte_budget or byte_budget <= 0 or decoded_budget <= 0:
+            self.image_checks["skippedFiles"] += 1
+            self.issue("resource_limit", name, "PNG size or bundle processing budget exceeded; this image was not checked.")
+            return
+        try:
+            # check_entry owns fd. The stream must not close it a second time.
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                metadata = inspect_png(stream, max_bytes=byte_budget, max_decoded_bytes=decoded_budget)
+        except PNGValidationError as error:
+            self.image_checks["failedFiles"] += 1
+            self.image_checks["bytesRead"] += error.bytes_read
+            # On failure the decoder conservatively charges the expected raster size.
+            # This is a budget counter, not a claim about measured decompression work.
+            self.image_checks["decodedBytesCharged"] += error.decoded_bytes
+            self.issue(error.code, name, error.message)
+        else:
+            self.image_checks["checkedFiles"] += 1
+            self.image_checks["bytesRead"] += metadata["bytes"]
+            self.image_checks["decodedBytesCharged"] += metadata["decodedBytes"]
+            self.image_checks["files"].append(dict(path=name, **metadata))
+
     def check_entry(self, name, directory=False):
+        image_entry = self.check_images and not directory and type(name) is str and name.lower().endswith(".png")
         try:
             fd, info = self.open_entry(name, directory)
             try:
@@ -193,11 +248,17 @@ class Validator:
                         self.check_entry(child_name)
                 elif not info.st_size:
                     raise InvalidExport("empty_file", name, "File is empty.")
+                elif image_entry:
+                    self.check_image(name, fd, info)
             finally:
                 os.close(fd)
         except InvalidExport as error:
+            if image_entry:
+                self.image_checks["failedFiles"] += 1
             self.issue(error.code, error.path, error.message)
         except OSError as error:
+            if image_entry:
+                self.image_checks["failedFiles"] += 1
             self.issue("unreadable_file", name, f"Cannot inspect package entry ({error.strerror}).")
 
     def load_json(self, name):
@@ -206,9 +267,16 @@ class Validator:
             with os.fdopen(fd, "rb") as stream:
                 if info.st_size > MAX_JSON_BYTES:
                     raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
-                data = stream.read(MAX_JSON_BYTES + 1)
-            if len(data) > MAX_JSON_BYTES:
-                raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
+                data = bytearray()
+                while True:
+                    # Read to EOF, not to the initial stat size: a growing file must not
+                    # turn a valid prefix into an apparently successful complete JSON.
+                    chunk = stream.read(min(JSON_READ_BYTES, MAX_JSON_BYTES - len(data) + 1))
+                    if not chunk:
+                        break
+                    if len(data) + len(chunk) > MAX_JSON_BYTES:
+                        raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
+                    data.extend(chunk)
             result = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
             # Iterator stack keeps validation overhead proportional to depth, not array length.
             pending = [(iter((result,)), 1)]
@@ -383,35 +451,108 @@ class Validator:
         finally:
             if self.root_fd is not None:
                 os.close(self.root_fd)
-        return dict(reportVersion=REPORT_VERSION, valid=not any(i["severity"] == "error" for i in self.issues),
-                    mode=self.mode, counts=self.counts, issues=self.issues, limitations=LIMITATIONS)
+        limitations = list(LIMITATIONS)
+        if self.check_images:
+            limitations[1] = ("Static PNG structure, CRC and compressed scanlines are checked with bounded resources; "
+                              "pixel reconstruction, palette indices, colors and display are not checked.")
+            limitations.extend([
+                "APNG animation is unsupported and produces an error; ancillary chunk semantics are not verified.",
+                "PNG dimensions need not match manifest.image, which describes the source image rather than the rendered sheet.",
+                "decodedBytesCharged includes conservative failed-image budget charges, not only measured decoded bytes.",
+            ])
+        report = dict(reportVersion=REPORT_VERSION, valid=not any(i["severity"] == "error" for i in self.issues),
+                      mode=self.mode, counts=self.counts, issues=self.issues, limitations=limitations)
+        if self.check_images:
+            report["imageChecks"] = self.image_checks
+        return report
 
 
-def validate_export(folder):
-    return Validator(folder).run()
+def validate_export(folder, *, check_images=False):
+    return Validator(folder, check_images=check_images).run()
+
+
+def apply_policy(report, strict):
+    passed = report["valid"] and (not strict or not any(i["severity"] == "warning" for i in report["issues"]))
+    if strict:
+        report["policy"] = dict(warningsAsErrors=True, passed=passed)
+    return passed
+
+
+def validate_batch(folders, *, check_images=False, strict=False):
+    results = []
+    for folder in folders:
+        report = Validator(folder, check_images=check_images,
+                           issue_text_limit=MAX_BATCH_DIAGNOSTIC_CHARS).run()
+        apply_policy(report, strict)
+        results.append(dict(folder=folder, report=report))
+    valid = sum(item["report"]["valid"] for item in results)
+    warnings = sum(any(i["severity"] == "warning" for i in item["report"]["issues"]) for item in results)
+    passed = sum(item["report"].get("policy", {}).get("passed", item["report"]["valid"]) for item in results)
+    report = dict(batchReportVersion=BATCH_REPORT_VERSION, valid=valid == len(results),
+                  policyPassed=passed == len(results),
+                  summary=dict(total=len(results), valid=valid, invalid=len(results) - valid,
+                               withWarnings=warnings, policyPassed=passed, policyFailed=len(results) - passed),
+                  results=results)
+    if strict:
+        report["policy"] = dict(warningsAsErrors=True, passed=report["policyPassed"])
+    return report
+
+
+def print_report(report):
+    print("PASS: export consistency checks passed." if report["valid"] else "FAIL: export consistency checks failed.")
+    print(f"Mode: {report['mode'] or 'unknown'}; counts: {json.dumps(report['counts'])}")
+    if "policy" in report:
+        result = "PASS" if report["policy"]["passed"] else "FAIL"
+        print(f"Policy: {result} (strict: warnings are failures; consistency validity is unchanged).")
+    if "imageChecks" in report:
+        checks = report["imageChecks"]
+        print(f"PNG checks: {checks['checkedFiles']} passed; {checks['failedFiles']} failed; "
+              f"{checks['skippedFiles']} not checked; {checks['aliasesSkipped']} duplicate image references.")
+    for item in report["issues"]:
+        # ascii() also keeps hostile filesystem names from injecting terminal control sequences.
+        print(f"[{item['severity']} {item['code']}] {ascii(item['path'])}: {ascii(item['message'])}")
+    for limitation in report["limitations"]:
+        print("Scope: " + limitation)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="PatchLens export 束の整合性を読み取り専用で検証します。",
         epilog="manifest 1.0.0 / annotation schema <= 1.5.0。旧版の省略された追加配列は空として扱います。"
                "JSON: 各16 MiB、最大64階層。宣言済みディレクトリ内は最大10,000項目。"
-               "macOS/Linux、Python 3.9以降。終了コード: 0=整合（警告ありも含む）、1=不整合/読込失敗、2=引数誤り。 "
+               "最大32束、入力順に逐次検査（重複も別結果）。batch診断は各field最大2,048文字。"
+               "macOS/Linux、Python 3.9以降。終了コード: 0=全件policy合格、1=不整合/読込/policy失敗、2=引数誤り、130=中断。 "
+               "既定検査（--check-imagesなし）の範囲: "
                + " ".join(LIMITATIONS))
-    parser.add_argument("export_folder", metavar="export-folder", help="既存のexportフォルダ（.patchlensプロジェクトではありません）")
+    parser.add_argument("export_folder", metavar="export-folder", nargs="+", help="明示した1〜32個のexportフォルダ（.patchlensプロジェクトやZIPではありません）")
     parser.add_argument("--json", action="store_true", help="機械可読レポートだけを標準出力へ出す")
+    parser.add_argument("--strict", action="store_true", help="警告でもexit 1にする（validとwarningの意味は変えずpolicyを追加）")
+    parser.add_argument("--check-images", action="store_true", help="宣言された静止PNGの構造・CRC・圧縮行を資源上限付きで追加検査（APNG未対応、表示やマスク完了の保証なし）")
     args = parser.parse_args(argv)
-    report = validate_export(args.export_folder)
-    if args.json:
-        print(json.dumps(report, ensure_ascii=True, indent=2))
-    else:
-        print("PASS: export consistency checks passed." if report["valid"] else "FAIL: export consistency checks failed.")
-        print(f"Mode: {report['mode'] or 'unknown'}; counts: {json.dumps(report['counts'])}")
-        for item in report["issues"]:
-            # ascii() also keeps hostile filesystem names from injecting terminal control sequences.
-            print(f"[{item['severity']} {item['code']}] {ascii(item['path'])}: {ascii(item['message'])}")
-        for limitation in report["limitations"]:
-            print("Scope: " + limitation)
-    return 0 if report["valid"] else 1
+    if len(args.export_folder) > MAX_EXPORT_FOLDERS:
+        parser.error(f"at most {MAX_EXPORT_FOLDERS} export folders may be checked at once")
+    try:
+        batch = len(args.export_folder) > 1
+        if batch:
+            report = validate_batch(args.export_folder, check_images=args.check_images, strict=args.strict)
+            passed = report["policyPassed"]
+        else:
+            report = validate_export(args.export_folder[0], check_images=args.check_images)
+            passed = apply_policy(report, args.strict)
+        # Wait for every result before emitting output. An interrupt never fabricates a completed batch.
+        if args.json:
+            print(json.dumps(report, ensure_ascii=True, indent=2))
+        elif batch:
+            print("PASS: all export folders passed policy." if passed else "FAIL: one or more export folders failed policy.")
+            print("Summary: " + json.dumps(report["summary"]))
+            for item in report["results"]:
+                print("\nFolder: " + ascii(item["folder"]))
+                print_report(item["report"])
+        else:
+            print_report(report)
+        return 0 if passed else 1
+    except KeyboardInterrupt:
+        print("Validation interrupted; no completed report is available.", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
