@@ -55,7 +55,7 @@ def reject_constant(value):
 
 
 class Validator:
-    def __init__(self, folder, *, check_images=False, issue_text_limit=None):
+    def __init__(self, folder, *, check_images=False, check_instructions=False, issue_text_limit=None):
         self.folder = Path(folder)
         self.root = None
         self.root_fd = None
@@ -65,6 +65,8 @@ class Validator:
         self.visited_directories = set()
         self.directory_entries = 0
         self.check_images = check_images
+        self.check_instructions = check_instructions
+        self.instruction_checks = None
         self.issue_text_limit = issue_text_limit
         self.visited_images = set()
         self.image_checks = dict(checkedFiles=0, failedFiles=0, skippedFiles=0,
@@ -446,6 +448,12 @@ class Validator:
                 self.manifest(manifest)
                 if annotations is not None:
                     self.payload(annotations, manifest)
+                    if self.check_instructions and not any(i["severity"] == "error" for i in self.issues):
+                        # Reuse the validated payload. Do not reopen files or run semantic
+                        # rules on malformed/inconsistent data (including failed PNG checks).
+                        from instruction_validation import inspect_instructions
+                        self.instruction_checks = inspect_instructions(
+                            annotations, mode=self.mode, emit=self.issue)
         except (OSError, ValueError, RuntimeError) as error:
             self.issue("unreadable_folder", ".", f"Cannot inspect export folder ({type(error).__name__}).")
         finally:
@@ -464,11 +472,22 @@ class Validator:
                       mode=self.mode, counts=self.counts, issues=self.issues, limitations=limitations)
         if self.check_images:
             report["imageChecks"] = self.image_checks
+        if self.check_instructions:
+            report["instructionChecks"] = self.instruction_checks if self.instruction_checks is not None else dict(
+                checkVersion="1.0", completed=False, passed=False, checkedAnnotations=0,
+                checkedCorrespondences=0, warningCount=0, errorCount=0,
+                skipReason="Existing export checks failed; resolve the reported errors and run again.")
+            limitations.extend([
+                "Instruction checks cover structured text, regions and selected type-specific requirements; "
+                "not Markdown meaning, visual layout, unexported drafts or implementation correctness.",
+                "Move destination requirements are checked only in single mode; before/after and variant moves "
+                "need mode-specific review. This is not the complete native Visual Preflight.",
+            ])
         return report
 
 
-def validate_export(folder, *, check_images=False):
-    return Validator(folder, check_images=check_images).run()
+def validate_export(folder, *, check_images=False, check_instructions=False):
+    return Validator(folder, check_images=check_images, check_instructions=check_instructions).run()
 
 
 def apply_policy(report, strict):
@@ -478,10 +497,11 @@ def apply_policy(report, strict):
     return passed
 
 
-def validate_batch(folders, *, check_images=False, strict=False):
+def validate_batch(folders, *, check_images=False, check_instructions=False, strict=False):
     results = []
     for folder in folders:
         report = Validator(folder, check_images=check_images,
+                           check_instructions=check_instructions,
                            issue_text_limit=MAX_BATCH_DIAGNOSTIC_CHARS).run()
         apply_policy(report, strict)
         results.append(dict(folder=folder, report=report))
@@ -508,6 +528,15 @@ def print_report(report):
         checks = report["imageChecks"]
         print(f"PNG checks: {checks['checkedFiles']} passed; {checks['failedFiles']} failed; "
               f"{checks['skippedFiles']} not checked; {checks['aliasesSkipped']} duplicate image references.")
+    if "instructionChecks" in report:
+        checks = report["instructionChecks"]
+        if checks["completed"]:
+            result = "PASS" if checks["passed"] else "ISSUES FOUND"
+            print(f"Instruction checks: {result}; {checks['checkedAnnotations']} annotations; "
+                  f"{checks['checkedCorrespondences']} correspondences; "
+                  f"{checks['warningCount']} warnings; {checks['errorCount']} errors.")
+        else:
+            print("Instruction checks: NOT RUN (existing export checks failed; fix the errors and retry).")
     for item in report["issues"]:
         # ascii() also keeps hostile filesystem names from injecting terminal control sequences.
         print(f"[{item['severity']} {item['code']}] {ascii(item['path'])}: {ascii(item['message'])}")
@@ -521,22 +550,25 @@ def main(argv=None):
                "JSON: 各16 MiB、最大64階層。宣言済みディレクトリ内は最大10,000項目。"
                "最大32束、入力順に逐次検査（重複も別結果）。batch診断は各field最大2,048文字。"
                "macOS/Linux、Python 3.9以降。終了コード: 0=全件policy合格、1=不整合/読込/policy失敗、2=引数誤り、130=中断。 "
-               "既定検査（--check-imagesなし）の範囲: "
+               "既定検査（追加検査flagなし）の範囲: "
                + " ".join(LIMITATIONS))
     parser.add_argument("export_folder", metavar="export-folder", nargs="+", help="明示した1〜32個のexportフォルダ（.patchlensプロジェクトやZIPではありません）")
     parser.add_argument("--json", action="store_true", help="機械可読レポートだけを標準出力へ出す")
     parser.add_argument("--strict", action="store_true", help="警告でもexit 1にする（validとwarningの意味は変えずpolicyを追加）")
     parser.add_argument("--check-images", action="store_true", help="宣言された静止PNGの構造・CRC・圧縮行を資源上限付きで追加検査（APNG未対応、表示やマスク完了の保証なし）")
+    parser.add_argument("--check-instructions", action="store_true", help="構造化指示の説明・対象領域・型別必須項目を追加検査（警告を不合格にするには --strict、文章の意味は対象外）")
     args = parser.parse_args(argv)
     if len(args.export_folder) > MAX_EXPORT_FOLDERS:
         parser.error(f"at most {MAX_EXPORT_FOLDERS} export folders may be checked at once")
     try:
         batch = len(args.export_folder) > 1
         if batch:
-            report = validate_batch(args.export_folder, check_images=args.check_images, strict=args.strict)
+            report = validate_batch(args.export_folder, check_images=args.check_images,
+                                    check_instructions=args.check_instructions, strict=args.strict)
             passed = report["policyPassed"]
         else:
-            report = validate_export(args.export_folder[0], check_images=args.check_images)
+            report = validate_export(args.export_folder[0], check_images=args.check_images,
+                                     check_instructions=args.check_instructions)
             passed = apply_policy(report, args.strict)
         # Wait for every result before emitting output. An interrupt never fabricates a completed batch.
         if args.json:

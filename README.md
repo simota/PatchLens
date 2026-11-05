@@ -14,7 +14,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し
 - `.patchlens` パッケージによるローカル保存
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
-- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査に対応）
+- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査に対応）
 
 ## 必要な環境
 
@@ -82,6 +82,20 @@ PNGの転送破損も調べる場合は `--check-images`、警告をCIの失敗�
 ```sh
 python3 scripts/validate_export.py "/path/to/export-one" "/path/to/export-two" --check-images --strict --json
 ```
+
+実装に使う前に、空の指示文、対象領域の欠落、singleモードの移動先、文言変更や動作説明の不足も
+確認する場合は `--check-instructions` を付けます。警告を受け入れ失敗にするには `--strict` を併用します。
+
+```sh
+python3 scripts/validate_export.py "/path/to/PatchLens-export" --check-instructions --strict --json
+# 同梱の合成データによる実エクスポートを、画像と構造化指示の両方から検査する
+python3 scripts/validate_export.py artifacts/promo/assets/export --check-images --check-instructions --strict
+```
+
+JSONの `instructionChecks.completed` は追加検査を実行できたか、`passed` はその検査で指摘がなかったかを表します。
+通常の注釈の不足は警告、画像間対応の空の指示文はエラーです。既存の整合性検査でエラーがある場合は
+指示検査を実行せず、未実行と明示します。この機能は文章の意味・Markdownとの一致・画面の見た目を判定せず、
+アプリのVisual Preflight全体を置き換えるものではありません。
 
 `manifest.json` に記載されたファイルの存在、`annotations.json` とのモード・寸法・注釈 ID・座標の一致、
 注釈間や版間の参照を読み取り専用で検査します。終了コードは `0` が検査範囲内で整合、`1` が不整合・
