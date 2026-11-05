@@ -14,9 +14,9 @@ extension ReadabilityDiagnostics {
         let localizer = HumanReadableLocalizer()
         let confirmed = project.annotations.filter { $0.status == .confirmed }
 
-        // empty-human-summary (warning): confirmed 注釈も correspondence も 0 件 = human_summary.md 本文がほぼ空。
-        // correspondence は instructions.md / human_summary.md に展開される実コンテンツなので空扱いにしない。
-        if confirmed.isEmpty && project.correspondences.isEmpty {
+        // empty-human-summary (warning): confirmed 注釈・対応・全体方針がすべて空。
+        // correspondence / directive は human_summary.md の補足に本文を持つため空扱いにしない。
+        if confirmed.isEmpty && project.correspondences.isEmpty && project.directives.isEmpty {
             diagnostics.append(Diagnostic(
                 severity: .warning,
                 code: "empty-human-summary",

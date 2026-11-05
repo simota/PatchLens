@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""PatchLens の export 束を変更せず、消費契約とファイル間の参照を検査する。"""
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
+import stat
+import sys
+
+
+REPORT_VERSION = "1.0"
+MAX_JSON_BYTES = 16 * 1024 * 1024
+MAX_JSON_DEPTH = 64
+MAX_DIRECTORY_ENTRIES = 10000
+MAX_ISSUES = 100
+CORE_FILES = ("manifest.json", "instructions.md", "annotated.png", "annotations.json")
+MODES = ("single", "beforeAfter", "variants")
+RECT_FIELDS = ("rect", "beforeRect", "afterRect")
+COORD_MIN, COORD_MAX = -(2 ** 63), 2 ** 63 - 1024
+LIMITATIONS = [
+    "Checks file presence, JSON structure and cross-file references; not full JSON Schema validation.",
+    "PNG format and decoding are not checked: existence/nonempty does not guarantee it can be displayed.",
+    "Does not verify Markdown intent, rendered pixels, completed redaction, or authenticity.",
+    "Legacy variants without panel metadata cannot have panel existence verified; this produces a warning.",
+    "Validate a local folder that is not being modified during the check; no files are repaired or written.",
+]
+
+
+class InvalidExport(Exception):
+    def __init__(self, code, path, message):
+        self.code, self.path, self.message = code, path, message
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError("Non-finite JSON number")
+
+
+class Validator:
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.root = None
+        self.root_fd = None
+        self.issues = []
+        self.mode = None
+        self.counts = {}
+        self.visited_directories = set()
+        self.directory_entries = 0
+
+    def issue(self, code, path, message, severity="error"):
+        if len(self.issues) < MAX_ISSUES:
+            self.issues.append(dict(code=code, path=path, message=message, severity=severity))
+        elif len(self.issues) == MAX_ISSUES:
+            self.issues.append(dict(code="issue_limit", path=".", severity="error",
+                                    message="Further issues omitted; fix reported issues and run again."))
+
+    def require(self, condition, code, path, message):
+        if not condition:
+            self.issue(code, path, message)
+        return condition
+
+    def obj(self, value, path):
+        return value if self.require(type(value) is dict, "invalid_type", path, "Expected an object.") else {}
+
+    def array(self, value, path):
+        return value if self.require(type(value) is list, "invalid_type", path, "Expected an array.") else []
+
+    def string(self, value, path, empty=False):
+        valid = type(value) is str and (empty or bool(value.strip()))
+        return value if self.require(valid, "invalid_type", path, "Expected a string" + ("." if empty else " that is not blank.")) else None
+
+    def number(self, value, path, minimum=None, maximum=None, integer=False):
+        valid = type(value) in (int, float)
+        if valid and type(value) is float:
+            valid = math.isfinite(value) and (not integer or value.is_integer())
+        if valid:
+            valid = (minimum is None or value >= minimum) and (maximum is None or value <= maximum)
+        return value if self.require(valid, "invalid_number", path, "Expected a finite number in the supported range (not a boolean).") else None
+
+    def index(self, value, path, key="id"):
+        result = {}
+        for i, item in enumerate(self.array(value, path)):
+            location = f"{path}[{i}]"
+            item = self.obj(item, location)
+            identifier = self.string(item.get(key), f"{location}.{key}")
+            if identifier is not None:
+                if identifier in result:
+                    self.issue("duplicate_id", f"{location}.{key}", f"Duplicate {key}: {identifier!r}.")
+                else:
+                    result[identifier] = (item, location)
+        return result
+
+    def rect(self, value, path):
+        value = self.obj(value, path)
+        numbers = [self.number(value.get(k), f"{path}.{k}",
+                               0 if k in ("width", "height") else COORD_MIN, COORD_MAX)
+                   for k in ("x", "y", "width", "height")]
+        if None in numbers:
+            return None
+        x, y, width, height = numbers
+        self.require(x + width <= COORD_MAX and y + height <= COORD_MAX,
+                     "invalid_rect", path, "Rectangle edges exceed the supported coordinate range.")
+        # Negative origins, zero sizes and off-image geometry are valid existing exports.
+        return tuple(numbers)
+
+    def annotation_details(self, annotation, location):
+        for key in ("before", "after", "reason"):
+            if key in annotation:
+                self.string(annotation[key], location + "." + key, empty=True)
+        for key, strings, numbers in (
+            ("numericDelta", ("property", "unit"), ("beforeValue", "afterValue")),
+            ("moveDelta", (), ("dx", "dy")),
+            ("destinationAnchor", ("relativeTo", "placement"), ()),
+            ("behaviorSpec", ("trigger", "action"), ())):
+            if key in annotation:
+                value = self.obj(annotation[key], location + "." + key)
+                for field in strings:
+                    self.string(value.get(field), f"{location}.{key}.{field}", empty=True)
+                for field in numbers:
+                    self.number(value.get(field), f"{location}.{key}.{field}")
+                if key == "behaviorSpec" and "condition" in value:
+                    self.string(value["condition"], location + ".behaviorSpec.condition", empty=True)
+
+    def open_entry(self, name, directory=False):
+        """Resolve internal links, then open relative to pinned directories without following new links."""
+        if (type(name) is not str or not name or "\\" in name
+                or PurePosixPath(name).is_absolute() or PureWindowsPath(name).drive
+                or any(p in ("", ".", "..") for p in name.rstrip("/").split("/"))
+                or any(ord(c) < 32 for c in name)):
+            raise InvalidExport("unsafe_path", "manifest.json.files", "Paths must be relative package paths without '..', drive names or control characters.")
+        try:
+            resolved = (self.root / name).resolve()
+            relative = resolved.relative_to(self.root)
+        except ValueError:
+            raise InvalidExport("unsafe_path", name, "Path or symbolic link leaves the export folder.") from None
+        except (OSError, RuntimeError):
+            raise InvalidExport("unsafe_path", name, "Cannot safely resolve this path or symbolic link.") from None
+        if not relative.parts:
+            raise InvalidExport("unsafe_path", name, "A file entry cannot refer to the export root.")
+        parent_fd = os.dup(self.root_fd)
+        try:
+            for component in relative.parts[:-1]:
+                next_fd = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+                os.close(parent_fd)
+                parent_fd = next_fd
+            before = os.stat(relative.name, dir_fd=parent_fd, follow_symlinks=False)
+            if not (stat.S_ISDIR(before.st_mode) if directory else stat.S_ISREG(before.st_mode)):
+                raise InvalidExport("invalid_file_type", name, "Expected a directory." if directory else "Expected a regular file.")
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            fd = os.open(relative.name, flags | (os.O_DIRECTORY if directory else 0), dir_fd=parent_fd)
+        except OSError as error:
+            raise InvalidExport("unreadable_file", name, f"Cannot open package entry ({error.strerror}).") from None
+        finally:
+            os.close(parent_fd)
+        info = os.fstat(fd)
+        if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)):
+            os.close(fd)
+            raise InvalidExport("invalid_file_type", name, "Expected a directory." if directory else "Expected a regular file.")
+        return fd, info
+
+    def check_entry(self, name, directory=False):
+        try:
+            fd, info = self.open_entry(name, directory)
+            try:
+                if directory:
+                    identity = (info.st_dev, info.st_ino)
+                    if identity in self.visited_directories:
+                        return
+                    self.visited_directories.add(identity)
+                    children = []
+                    with os.scandir(fd) as entries:
+                        for entry in entries:
+                            self.directory_entries += 1
+                            if self.directory_entries > MAX_DIRECTORY_ENTRIES:
+                                raise InvalidExport("resource_limit", name, "Directory entry limit exceeded.")
+                            children.append(entry.name)
+                    if not children:
+                        raise InvalidExport("empty_file", name, "Declared directory is empty.")
+                    for child in sorted(children):
+                        child_name = name.rstrip("/") + "/" + child
+                        # The exporter writes flat source-images; do not traverse unknown directory trees.
+                        self.check_entry(child_name)
+                elif not info.st_size:
+                    raise InvalidExport("empty_file", name, "File is empty.")
+            finally:
+                os.close(fd)
+        except InvalidExport as error:
+            self.issue(error.code, error.path, error.message)
+        except OSError as error:
+            self.issue("unreadable_file", name, f"Cannot inspect package entry ({error.strerror}).")
+
+    def load_json(self, name):
+        try:
+            fd, info = self.open_entry(name)
+            with os.fdopen(fd, "rb") as stream:
+                if info.st_size > MAX_JSON_BYTES:
+                    raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
+                data = stream.read(MAX_JSON_BYTES + 1)
+            if len(data) > MAX_JSON_BYTES:
+                raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
+            result = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+            # Iterator stack keeps validation overhead proportional to depth, not array length.
+            pending = [(iter((result,)), 1)]
+            while pending:
+                values, depth = pending[-1]
+                try:
+                    value = next(values)
+                except StopIteration:
+                    pending.pop()
+                    continue
+                if depth > MAX_JSON_DEPTH:
+                    raise InvalidExport("resource_limit", name, "JSON nesting exceeds 64 levels.")
+                if type(value) is dict:
+                    pending.append((iter(value.values()), depth + 1))
+                    for key in value:
+                        key.encode("utf-8")
+                elif type(value) is list:
+                    pending.append((iter(value), depth + 1))
+                elif type(value) is str:
+                    value.encode("utf-8")  # Reject isolated surrogate escapes before reporting any values.
+                elif type(value) is float and not math.isfinite(value):
+                    raise ValueError("Non-finite JSON number")
+            return self.obj(result, name)
+        except InvalidExport as error:
+            self.issue(error.code, error.path, error.message)
+        except RecursionError:
+            self.issue("resource_limit", name, "JSON nesting exceeds the parser limit.")
+        except (OSError, ValueError, UnicodeError) as error:
+            self.issue("invalid_json", name, f"Cannot read valid UTF-8 JSON ({type(error).__name__}).")
+        return None
+
+    def manifest(self, data):
+        for field, expected in (("schemaVersion", "1.0.0"), ("generator", "PatchLens"), ("kind", "ui-change-request")):
+            self.require(data.get(field) == expected, "manifest_contract", f"manifest.json.{field}", f"Expected {expected!r}.")
+        mode = self.string(data.get("mode"), "manifest.json.mode")
+        if self.require(mode in MODES, "unsupported_mode", "manifest.json.mode", "Unsupported project mode."):
+            self.mode = mode
+        coordinate = self.obj(data.get("coordinateSystem"), "manifest.json.coordinateSystem")
+        for key, expected in (("origin", "top-left"), ("unit", "image-pixel")):
+            self.require(coordinate.get(key) == expected, "coordinate_system", f"manifest.json.coordinateSystem.{key}", f"Expected {expected!r}.")
+        image = self.obj(data.get("image"), "manifest.json.image")
+        for key in ("width", "height"):
+            self.number(image.get(key), f"manifest.json.image.{key}", 0, COORD_MAX, integer=True)
+        scale = self.number(image.get("scale"), "manifest.json.image.scale", 0)
+        self.require(scale is None or scale > 0, "invalid_number", "manifest.json.image.scale", "Scale must be positive.")
+        files = self.index(data.get("files"), "manifest.json.files", "name")
+        self.counts["listedFiles"] = len(files)
+        for name, (item, path) in files.items():
+            self.string(item.get("role"), path + ".role")
+            self.check_entry(name, name.endswith("/"))
+        for name in CORE_FILES:
+            self.require(name in files, "missing_manifest_entry", "manifest.json.files", f"Required entry is missing: {name}.")
+        self.check_entry("README.md")  # README is required but deliberately not listed by ManifestRenderer.
+        order = self.array(data.get("readOrder"), "manifest.json.readOrder")
+        self.require(order[:4] == list(CORE_FILES), "read_order", "manifest.json.readOrder", "The first four entries must be manifest.json, instructions.md, annotated.png, annotations.json.")
+        seen = set()
+        for i, name in enumerate(order):
+            name = self.string(name, f"manifest.json.readOrder[{i}]")
+            if name is not None:
+                self.require(name in files and not name.endswith("/"), "missing_reference", "manifest.json.readOrder", f"Read-order file is not listed: {name!r}.")
+                self.require(name not in seen, "duplicate_reference", "manifest.json.readOrder", f"Repeated file: {name!r}.")
+                seen.add(name)
+        truth = self.obj(data.get("sourceOfTruth"), "manifest.json.sourceOfTruth")
+        for key, expected in (("intent", "instructions.md"), ("geometry", "annotations.json"), ("visual", "annotated.png")):
+            self.require(truth.get(key) == expected, "source_of_truth", f"manifest.json.sourceOfTruth.{key}", f"Expected {expected!r}.")
+        if "note" in truth:
+            self.string(truth["note"], "manifest.json.sourceOfTruth.note", empty=True)
+
+    def payload(self, data, manifest):
+        path = "annotations.json"
+        version = self.string(data.get("schemaVersion"), path + ".schemaVersion")
+        valid_version = version is not None and len(version) <= 64 and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+        self.require(bool(valid_version) and tuple(map(int, version.split("."))) <= (1, 5, 0),
+                     "unsupported_version", path + ".schemaVersion", "Supported numeric annotation schema versions are at most 1.5.0.")
+        self.require(data.get("mode") == self.mode, "mode_mismatch", path + ".mode", "Mode must agree with manifest.json.")
+        for key in ("screenName", "goal"):
+            if key in data:
+                self.string(data[key], path + "." + key, empty=True)
+        for key, source_key in (("imageWidth", "width"), ("imageHeight", "height")):
+            number = self.number(data.get(key), path + "." + key, 0, COORD_MAX, integer=True)
+            self.require(number == self.obj(manifest.get("image"), "manifest.json.image").get(source_key),
+                         "dimension_mismatch", path + "." + key, "Image dimensions must agree with manifest.json.")
+        indexes = {key: self.index(data.get(key, []), path + "." + key)
+                   for key in ("excludedAnnotations", "relations", "directives", "correspondences")}
+        indexes["annotations"] = self.index(data.get("annotations"), path + ".annotations")
+        self.counts.update({key: len(value) for key, value in indexes.items()})
+        active = indexes["annotations"]
+        manifest_annotations = self.index(manifest.get("annotations"), "manifest.json.annotations")
+        for identifier in (*active, *manifest_annotations):
+            self.require(identifier in active and identifier in manifest_annotations, "annotation_id_mismatch",
+                         path + ".annotations", f"ID {identifier!r} must occur in both annotation maps.")
+        variants = None
+        if "variants" in data:
+            variants = self.index(data["variants"], path + ".variants", "key")
+            for item, location in variants.values():
+                self.string(item.get("label"), location + ".label", empty=True)
+                for key in ("imageWidth", "imageHeight"):
+                    self.number(item.get(key), location + "." + key, 0, COORD_MAX, integer=True)
+        elif self.mode == "variants":
+            self.issue("legacy_variant_metadata", path + ".variants", "Panel metadata is absent; panel existence and dimensions cannot be verified.", "warning")
+        self.counts["variants"] = len(variants) if variants is not None else (None if self.mode == "variants" else 0)
+        for identifier, (annotation, location) in active.items():
+            for key in ("type", "priority", "instruction"):
+                self.string(annotation.get(key), location + "." + key, empty=(key == "instruction"))
+            self.annotation_details(annotation, location)
+            if "doNotChange" in annotation:
+                self.require(type(annotation["doNotChange"]) is bool, "invalid_type", location + ".doNotChange", "Expected a boolean.")
+            manifest_item, manifest_path = manifest_annotations.get(identifier, ({}, "manifest.json.annotations"))
+            for key in RECT_FIELDS:
+                rect = self.rect(annotation[key], location + "." + key) if key in annotation else None
+                other = self.rect(manifest_item[key], manifest_path + "." + key) if key in manifest_item else None
+                if identifier in manifest_annotations:
+                    self.require((key in annotation) == (key in manifest_item) and rect == other,
+                                 "geometry_mismatch", location + "." + key, "Geometry must agree with manifest.json.")
+            if "destinationRect" in annotation:
+                self.rect(annotation["destinationRect"], location + ".destinationRect")
+            rects = self.index(annotation.get("variantRects", []), location + ".variantRects", "variantKey")
+            for key, (item, rect_path) in rects.items():
+                self.rect(item.get("rect"), rect_path + ".rect")
+                self.require(self.mode == "variants", "unexpected_variant", rect_path, "Variant rectangles require variants mode.")
+                if variants is not None:
+                    self.require(key in variants, "missing_variant", rect_path + ".variantKey", f"Unknown variant {key!r}.")
+            overrides = self.index(annotation.get("variantInstructions", []), location + ".variantInstructions", "variantKey")
+            for key, (item, override_path) in overrides.items():
+                self.string(item.get("instruction"), override_path + ".instruction")
+                self.require(key in rects, "missing_variant_rect", override_path + ".variantKey", "Instruction override requires a rectangle on the same annotation.")
+        for identifier, (item, location) in indexes["excludedAnnotations"].items():
+            self.string(item.get("reason"), location + ".reason")
+            self.require(identifier not in active, "conflicting_annotation_status", location + ".id", "An excluded ID cannot also be exported as a confirmed annotation.")
+        for item, location in indexes["relations"].values():
+            self.string(item.get("relation"), location + ".relation")
+            for key in ("from", "to"):
+                identifier = self.string(item.get(key), location + "." + key)
+                self.require(identifier in active, "missing_annotation", location + "." + key, "Relation endpoints must reference confirmed annotations.")
+        for item, location in indexes["directives"].values():
+            for key in ("type", "appliesTo", "priority"):
+                self.string(item.get(key), location + "." + key)
+            if "regionRect" in item:
+                self.rect(item["regionRect"], location + ".regionRect")
+            for i, reference in enumerate(self.array(item.get("excludes", []), location + ".excludes")):
+                identifier = self.string(reference, f"{location}.excludes[{i}]")
+                if identifier is not None and identifier not in active and identifier not in indexes["excludedAnnotations"]:
+                    self.issue("unresolved_directive_exclusion", f"{location}.excludes[{i}]", "May reference an unexported candidate or removed annotation; cannot verify from this export alone.", "warning")
+        for item, location in indexes["correspondences"].values():
+            for key in ("parity", "priority", "instruction"):
+                self.string(item.get(key), location + "." + key, empty=(key == "instruction"))
+            for endpoint in ("reference", "target"):
+                endpoint_path = location + "." + endpoint
+                end = self.obj(item.get(endpoint), endpoint_path)
+                self.rect(end.get("rect"), endpoint_path + ".rect")
+                ref = self.obj(end.get("imageRef"), endpoint_path + ".imageRef")
+                kind = self.string(ref.get("kind"), endpoint_path + ".imageRef.kind")
+                value = self.string(ref.get("value"), endpoint_path + ".imageRef.value")
+                if self.mode == "variants":
+                    valid = kind == "variant" and value is not None and (variants is None or value in variants)
+                else:
+                    valid = kind == "role" and value in (("source",) if self.mode == "single" else ("before", "after"))
+                self.require(valid, "missing_image_reference", endpoint_path + ".imageRef", "Image reference does not belong to this mode or its declared variants.")
+
+    def run(self):
+        try:
+            self.root = self.folder.resolve(strict=True)
+            self.root_fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            manifest = self.load_json("manifest.json")
+            annotations = self.load_json("annotations.json")
+            if manifest is not None:
+                self.manifest(manifest)
+                if annotations is not None:
+                    self.payload(annotations, manifest)
+        except (OSError, ValueError, RuntimeError) as error:
+            self.issue("unreadable_folder", ".", f"Cannot inspect export folder ({type(error).__name__}).")
+        finally:
+            if self.root_fd is not None:
+                os.close(self.root_fd)
+        return dict(reportVersion=REPORT_VERSION, valid=not any(i["severity"] == "error" for i in self.issues),
+                    mode=self.mode, counts=self.counts, issues=self.issues, limitations=LIMITATIONS)
+
+
+def validate_export(folder):
+    return Validator(folder).run()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="PatchLens export 束の整合性を読み取り専用で検証します。",
+        epilog="manifest 1.0.0 / annotation schema <= 1.5.0。旧版の省略された追加配列は空として扱います。"
+               "JSON: 各16 MiB、最大64階層。宣言済みディレクトリ内は最大10,000項目。"
+               "macOS/Linux、Python 3.9以降。終了コード: 0=整合（警告ありも含む）、1=不整合/読込失敗、2=引数誤り。 "
+               + " ".join(LIMITATIONS))
+    parser.add_argument("export_folder", metavar="export-folder", help="既存のexportフォルダ（.patchlensプロジェクトではありません）")
+    parser.add_argument("--json", action="store_true", help="機械可読レポートだけを標準出力へ出す")
+    args = parser.parse_args(argv)
+    report = validate_export(args.export_folder)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=True, indent=2))
+    else:
+        print("PASS: export consistency checks passed." if report["valid"] else "FAIL: export consistency checks failed.")
+        print(f"Mode: {report['mode'] or 'unknown'}; counts: {json.dumps(report['counts'])}")
+        for item in report["issues"]:
+            # ascii() also keeps hostile filesystem names from injecting terminal control sequences.
+            print(f"[{item['severity']} {item['code']}] {ascii(item['path'])}: {ascii(item['message'])}")
+        for limitation in report["limitations"]:
+            print("Scope: " + limitation)
+    return 0 if report["valid"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

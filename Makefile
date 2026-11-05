@@ -15,7 +15,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -95,6 +95,9 @@ cli-test: cli verify-fixture-staging ## 実CLIのstdout/stderr・終了コード
 
 cli-driver-test: ## CLI契約検証スクリプトの検出能力を合成プロセスで検証（Xcode不要）
 	python3 -B -m unittest discover -s scripts -p 'test_cli_contract_driver.py'
+
+export-validation-test: ## 書き出し束の読み取り専用検証CLIを実データ・異常入力で検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_export_validation.py'
 
 run: build ## ビルドしてアプリを起動（CONFIG=Release で Release 版）
 	open "$(APP)"

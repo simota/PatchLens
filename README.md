@@ -14,6 +14,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し
 - `.patchlens` パッケージによるローカル保存
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
+- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`
 
 ## 必要な環境
 
@@ -46,6 +47,7 @@ make test
 | `make cli` | ヘッドレス検証 CLI をビルド |
 | `make cli-test` | 実 CLI の終了コード・標準出力・標準エラーを5つの golden シナリオと不正入力で検証 |
 | `make cli-driver-test` | CLI 検証スクリプトの回帰テストを実行（Python 3、Xcode 不要） |
+| `make export-validation-test` | 書き出し束の検証 CLI の回帰テストを実行（Python 3、Xcode 不要） |
 | `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
 
 Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
@@ -63,6 +65,27 @@ build/Build/Products/Debug/patchlens verify \
 
 `make cli-test` は CLI 本体をビルドし、合成プロジェクトでプロセスとしての契約を検証します。
 コミット済みの golden JSON は更新しません。意図的に期待値を再生成する場合は `make verify-fixtures` を使います。
+
+## 受け取った書き出しフォルダを確認する
+
+書き出したフォルダをコピー・共有した後、実装に使う前に欠損やデータの食い違いを確認できます。
+macOS / Linux の Python 3.9 以降で、標準ライブラリだけを使います。macOS アプリのビルドや起動は必要ありません。
+
+```sh
+python3 scripts/validate_export.py "/path/to/PatchLens-export"
+python3 scripts/validate_export.py "/path/to/PatchLens-export" --json
+```
+
+`manifest.json` に記載されたファイルの存在、`annotations.json` とのモード・寸法・注釈 ID・座標の一致、
+注釈間や版間の参照を読み取り専用で検査します。終了コードは `0` が検査範囲内で整合、`1` が不整合・
+読み込み失敗、`2` が引数の誤りです。入力ファイルの修正や外部への送信は行いません。
+
+この検査は画像の見た目、修正指示の正しさ、個人情報のマスク完了を保証しません。
+実装後のスクリーンショットを採点するときは、上の `patchlens verify` を使用します。
+検証対象・互換性・制限は [書き出し束の検証仕様](docs/spec/19_export_bundle_validation.md) を参照してください。
+
+人間向けの出力を有効にすると、`human_summary.md` から全体のデザイン方針と画像間の対応も確認できます。
+複数 variant の変更禁止項目には、対象版と版ごとの座標を表示します。
 
 ## サンプルとドキュメント
 

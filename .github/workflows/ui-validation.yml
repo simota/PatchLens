@@ -14,6 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  portable-validation:
+    name: Portable export and validation tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test Python and shell tools without Xcode
+        shell: bash
+        run: |
+          python3 --version
+          make cli-driver-test
+          make distribution-signing-test
+          make export-validation-test
+
   test:
     name: Unit, acceptance, and UI tests
     runs-on: macos-15
@@ -46,6 +64,7 @@ jobs:
         run: |
           make distribution-signing-test 2>&1 | tee artifacts/distribution-signing-test.log
           make cli-driver-test 2>&1 | tee artifacts/cli-driver-test.log
+          make export-validation-test 2>&1 | tee artifacts/export-validation-test.log
 
       - name: Run the repository test suite
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}

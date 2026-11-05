@@ -80,4 +80,16 @@ final class ReadabilityDiagnosticsHumanReadableTests: XCTestCase {
         XCTAssertFalse(diagnostics.contains { $0.code == "empty-human-summary" },
                        "correspondence は instructions.md / human_summary.md に出力される実コンテンツのため、空サマリ警告でブロックしない")
     }
+
+    func testDirectiveOnlySummaryIsNotReportedAsEmpty() throws {
+        var project = ProjectDocument.empty()
+        project.directives = [ProjectDirective(id: "D1", type: .restyle, note: "余白を統一する")]
+
+        let summary = try HumanSummaryRenderer().render(project: project)
+        XCTAssertTrue(summary.contains("### 全体のデザイン方針"))
+        XCTAssertTrue(summary.contains("余白を統一する"))
+        let diagnostics = ReadabilityDiagnostics().run(on: project, config: defaultOnConfig)
+        XCTAssertFalse(diagnostics.contains { $0.code == "empty-human-summary" },
+                       "全体方針だけでも human_summary.md に実コンテンツを出力する")
+    }
 }

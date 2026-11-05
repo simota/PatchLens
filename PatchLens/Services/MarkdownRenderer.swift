@@ -41,6 +41,16 @@ struct MarkdownRenderer {
         return overrides.map { (label: labels[$0.variantKey] ?? $0.variantKey, instruction: $0.instruction) }
     }
 
+    /// 版別の指示文がなくても、保護領域がどの版の矩形かを両 Markdown に残す。
+    /// 指示文の有無ではなく variantRects を根拠にし、他モードに残った版情報は出力しない。
+    static func variantTargets(
+        for annotation: Annotation, in project: ProjectDocument
+    ) -> [(label: String, rect: RectValue)] {
+        guard project.mode == .variants, let rects = annotation.variantRects else { return [] }
+        let labels = project.variantLabelsByKey
+        return rects.map { (label: labels[$0.variantKey] ?? $0.variantKey, rect: $0.rect) }
+    }
+
     // MARK: - Field formatting
 
     /// ユーザー入力テキスト（instruction / detail / note）の改行を空白に正規化する。
@@ -65,6 +75,16 @@ struct MarkdownRenderer {
     /// 項目末までをコードにする。ラベル（`- A1: …` 等）が先に来る行は対象外。
     static func listItemText(_ text: String) -> String {
         escapingBlockSyntax(text.components(separatedBy: .newlines).joined(separator: " "))
+    }
+
+    /// 追加の補足・対象版フィールドへ埋め込む値。改行を畳み、HTML をタグとして解釈させない。
+    /// 固定ラベルの後ろでも `<script>` や `</details>` は意味を持つため、行頭の保護とは別に行う。
+    /// 既存フィールドの表記は変更せず、この helper を使う新しい表示にだけ適用する。
+    static func inlineFieldText(_ text: String) -> String {
+        text.components(separatedBy: .newlines).joined(separator: " ")
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
     }
 
     private static func escapingBlockSyntax(_ line: String) -> String {
@@ -255,6 +275,15 @@ struct MarkdownRenderer {
                 // 版別に上書きした不変指示も落とさない（annotated.png / annotations.json と同じ内容）。
                 for variantOverride in Self.variantInstructionOverrides(for: c, in: project) {
                     lines.append("  - \(Self.listItemText(variantOverride.label)): \(oneLine(variantOverride.instruction))")
+                }
+                // 共通指示だけの制約でも対象版を特定できるようにする。既存の指示・override 行は保つ。
+                let targets = Self.variantTargets(for: c, in: project)
+                if !targets.isEmpty {
+                    lines.append("  - Applies to: \(targets.map { Self.inlineFieldText($0.label) }.joined(separator: ", "))")
+                    for target in targets {
+                        let r = target.rect
+                        lines.append("  - Rect (\(Self.inlineFieldText(target.label))): x=\(px(r.x)), y=\(px(r.y)), w=\(px(r.width)), h=\(px(r.height))")
+                    }
                 }
             }
         }

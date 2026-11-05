@@ -14,7 +14,7 @@ import CoreGraphics
 /// 3. サマリー（件数 / type 別内訳 / 優先度 / 保護領域 / Correspondence）
 /// 4. 変更詳細（confirmed 注釈、move は 1 行圧縮、座標は <details> 折りたたみ）
 /// 5. 変更しない範囲（constraint 注釈）
-/// 6. 補足（note / Conformance）
+/// 6. 補足（note / Directive / Correspondence / Conformance）
 ///
 /// `status != confirmed` は LLM 向けと同様に除外。並び順は `MarkdownRenderer.sortedChangeAnnotations`
 /// を再利用（priority 降順、同 priority 内は ID 昇順）。
@@ -354,6 +354,19 @@ struct HumanSummaryRenderer {
             for variantOverride in MarkdownRenderer.variantInstructionOverrides(for: c, in: project) {
                 lines.append("  - \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
             }
+            let targets = MarkdownRenderer.variantTargets(for: c, in: project)
+            if !targets.isEmpty {
+                lines.append("  - 対象版：\(targets.map { supplementalField($0.label) }.joined(separator: ", "))")
+                lines.append("")
+                lines.append("  <details><summary>座標</summary>")
+                lines.append("")
+                for target in targets {
+                    lines.append("  - \(MarkdownRenderer.listItemText(supplementalField(target.label)))：\(rectJa(target.rect))")
+                }
+                lines.append("")
+                lines.append("  </details>")
+                lines.append("")
+            }
         }
         lines.append("")
     }
@@ -394,7 +407,8 @@ struct HumanSummaryRenderer {
             $0.status == .confirmed && $0.type == .note
         }
         let hasConformance = !project.verdicts.isEmpty
-        guard !notes.isEmpty || hasConformance else { return }
+        guard !notes.isEmpty || hasConformance
+                || !project.directives.isEmpty || !project.correspondences.isEmpty else { return }
 
         lines.append("## 補足")
         lines.append("")
@@ -411,6 +425,9 @@ struct HumanSummaryRenderer {
             }
         }
 
+        appendDirectives(project: project, to: &lines)
+        appendCorrespondences(project: project, to: &lines)
+
         if hasConformance {
             lines.append("")
             lines.append("### 検証結果")
@@ -421,5 +438,130 @@ struct HumanSummaryRenderer {
             lines.append("- 達成: \(satisfied) 件 ／ 未達: \(violated) 件 ／ 判定不能: \(unclear) 件")
         }
         lines.append("")
+    }
+
+    /// レビュー担当者も全体方針の範囲・除外・完了条件を同じモデルから確認できるようにする。
+    /// 自由文は翻訳・要約せず保持し、既存の一行フィールド／箇条書きの整形規則を使う。
+    private func appendDirectives(project: ProjectDocument, to lines: inout [String]) {
+        guard !project.directives.isEmpty else { return }
+        // 除外参照ごとに全注釈の写像を作り直さず、表示ラベルと removed の規則を共有する。
+        let labels = project.annotationDisplayLabels
+        lines.append("")
+        lines.append("### 全体のデザイン方針")
+        for directive in project.directives {
+            lines.append("")
+            lines.append("#### \(supplementalField(directive.id)) — \(directiveTypeJa(directive.type))")
+            lines.append("")
+            lines.append("- 適用範囲：\(directiveScopeJa(directive.appliesTo))")
+            if !directive.excludes.isEmpty {
+                let excludes = directive.excludes.map { supplementalField(labels[$0] ?? "\($0) (removed)") }
+                lines.append("- 除外：\(excludes.joined(separator: ", "))")
+            }
+            if let reference = directive.referenceStyle {
+                if let preset = reference.named {
+                    lines.append("- 参照スタイル：\(preset.displayName)")
+                    lines.append("- スタイルの特徴：\(supplementalField(preset.character))")
+                    if !preset.tokenSignature.isEmpty {
+                        let tokens = preset.tokenSignature.map { "\($0.token)=\($0.value)" }
+                        lines.append("- 参照トークン：\(tokens.joined(separator: "; "))")
+                    }
+                    if let caution = preset.accessibilityCaution {
+                        lines.append("- アクセシビリティ上の注意：\(supplementalField(caution))")
+                    }
+                }
+                if let imageID = reference.referenceImageId {
+                    lines.append("- 参照画像：\(supplementalField(imageID))")
+                }
+                if let note = reference.note, !note.isEmpty {
+                    lines.append("- 参照の補足：\(supplementalField(note))")
+                }
+            }
+            if !directive.tokenIntents.isEmpty {
+                lines.append("- トークン変更：")
+                for token in directive.tokenIntents {
+                    var line = "  - \(MarkdownRenderer.listItemText(supplementalField(token.token)))：\(supplementalField(token.direction))"
+                    if let target = token.target { line += " → \(supplementalField(target))" }
+                    if let scale = token.scale { line += "（\(supplementalField(scale))）" }
+                    lines.append(line)
+                }
+            }
+            if !directive.doNot.isEmpty {
+                lines.append("- 禁止事項：")
+                for item in directive.doNot { lines.append("  - \(MarkdownRenderer.listItemText(supplementalField(item)))") }
+            }
+            if !directive.acceptanceCriteria.isEmpty {
+                lines.append("- 受入基準：")
+                for item in directive.acceptanceCriteria { lines.append("  - \(MarkdownRenderer.listItemText(supplementalField(item)))") }
+            }
+            if let note = directive.note, !note.isEmpty {
+                lines.append("- 補足：\(supplementalField(note))")
+            }
+            lines.append("- 優先度：\(localizer.priorityJa(directive.priority))")
+        }
+    }
+
+    private func supplementalField(_ text: String) -> String {
+        MarkdownRenderer.inlineFieldText(text)
+    }
+
+    private func directiveTypeJa(_ type: DirectiveType) -> String {
+        switch type {
+        case .modernize:           return "モダン化"
+        case .restyle:             return "スタイル変更"
+        case .rebrand:             return "ブランド変更"
+        case .densityChange:       return "密度調整"
+        case .accessibilityUplift:  return "アクセシビリティ改善"
+        case .darkMode:            return "ダークモード"
+        case .custom:              return "カスタム"
+        }
+    }
+
+    private func directiveScopeJa(_ scope: DirectiveScope) -> String {
+        switch scope.scope {
+        case .wholeImage:
+            return "画像全体"
+        case .region:
+            return scope.regionRect.map { "指定領域（\(rectJa($0))）" } ?? "指定領域（座標未設定）"
+        case .componentClass:
+            return "コンポーネント：\(scope.componentClass.map(supplementalField) ?? "未設定")"
+        }
+    }
+
+    /// 基準と対象の向きは変更せず、構造化された parity と元の指示を一緒に渡す。
+    /// 座標内の kind=value は、同じ表示ラベルの画像が複数あっても参照を区別するために残す。
+    private func appendCorrespondences(project: ProjectDocument, to lines: inout [String]) {
+        guard !project.correspondences.isEmpty else { return }
+        let variantLabels = project.variantLabelsByKey
+        lines.append("")
+        lines.append("### 画像間の対応")
+        for correspondence in project.correspondences {
+            let reference = supplementalField(correspondence.reference.imageRef.label(variantLabels: variantLabels))
+            let target = supplementalField(correspondence.target.imageRef.label(variantLabels: variantLabels))
+            lines.append("")
+            lines.append("#### \(supplementalField(correspondence.id)) — \(localizer.parityLabelJa(correspondence.parity))（\(correspondence.parity.label)）")
+            lines.append("")
+            lines.append("- 基準 → 対象：\(reference) → \(target)")
+            lines.append("- 対応方針：\(correspondenceActionJa(correspondence.parity, reference: reference, target: target))")
+            if let detail = correspondence.detail {
+                lines.append("- 補足：\(supplementalField(detail))")
+            }
+            lines.append("- 優先度：\(localizer.priorityJa(correspondence.priority))")
+            lines.append("")
+            lines.append("<details><summary>座標</summary>")
+            lines.append("")
+            lines.append("- 基準（\(reference) / \(supplementalField(correspondence.reference.imageRef.display))）：\(rectJa(correspondence.reference.rect))")
+            lines.append("- 対象（\(target) / \(supplementalField(correspondence.target.imageRef.display))）：\(rectJa(correspondence.target.rect))")
+            lines.append("")
+            lines.append("</details>")
+        }
+    }
+
+    private func correspondenceActionJa(_ parity: ParityKind, reference: String, target: String) -> String {
+        switch parity {
+        case .missing:     return "\(reference) にある要素を \(target) に追加する。"
+        case .mismatch:    return "\(target) を \(reference) に合わせる。"
+        case .extra:       return "\(reference) にない余分な要素を \(target) から取り除く。"
+        case .shouldMatch: return "\(target) と \(reference) を揃える。"
+        }
     }
 }
