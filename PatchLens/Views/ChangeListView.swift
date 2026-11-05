@@ -3,8 +3,14 @@ import SwiftUI
 /// Changes list。全注釈の出力状態を、キャンバスと同じIDで一覧表示する。
 struct ChangeListView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
+    /// 一覧の検索・状態絞り込み（表示専用、保存しない）。
+    @State private var filter = AnnotationListFilter()
+    /// 検索欄の作り直し用。IMEStableTextField はフォーカス中に上流の変更を取り込まないため、
+    /// 解除時は欄を作り直して表示中の語も確実に消す。
+    @State private var searchFieldIdentity = 0
 
     var body: some View {
+        let visibleAnnotations = filter.apply(to: viewModel.project)
         List(selection: $viewModel.selectedAnnotationID) {
             Section {
                 if viewModel.project.annotations.isEmpty {
@@ -21,7 +27,20 @@ struct ChangeListView: View {
                     .padding(.vertical, 8)
                     .selectionDisabled(true)
                 }
-                ForEach(viewModel.project.annotations) { annotation in
+                if !viewModel.project.annotations.isEmpty, filter.isActive, visibleAnnotations.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("No matching changes", systemImage: "line.3.horizontal.decrease.circle")
+                            .font(.subheadline.weight(.medium))
+                        Button("Show all changes") {
+                            clearFilter()
+                        }
+                        .buttonStyle(.link)
+                        .accessibilityIdentifier("change-list-clear-filter-empty")
+                    }
+                    .padding(.vertical, 8)
+                    .selectionDisabled(true)
+                }
+                ForEach(visibleAnnotations) { annotation in
                     traceRow(annotation)
                         .tag(annotation.id)
                         .accessibilityElement(children: .combine)
@@ -52,6 +71,9 @@ struct ChangeListView: View {
                         .accessibilityHint("Opens Visual Preflight")
                         .accessibilityIdentifier("change-list-readability-issues")
                     }
+                    if !viewModel.project.annotations.isEmpty {
+                        filterControls(visibleCount: visibleAnnotations.count)
+                    }
                 }
             }
 
@@ -70,6 +92,55 @@ struct ChangeListView: View {
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier("change-list")
+    }
+
+    /// 検索欄と状態の絞り込み。絞り込み中は表示件数と解除操作を示し、行が隠れていることを見落とさない。
+    @ViewBuilder
+    private func filterControls(visibleCount: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                IMEStableTextField("Search changes", text: $filter.query)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Search changes")
+                    .accessibilityIdentifier("change-list-search")
+                    .id(searchFieldIdentity)
+                Picker("Show", selection: $filter.scope) {
+                    ForEach(AnnotationListScope.allCases) { scope in
+                        Text(scope.title).tag(scope)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .help("Show changes by status")
+                .accessibilityLabel("Show changes by status")
+                .accessibilityIdentifier("change-list-scope")
+            }
+            if filter.isActive {
+                HStack(spacing: 6) {
+                    Text("Showing \(visibleCount) of \(viewModel.project.annotations.count)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Button("Clear") {
+                        clearFilter()
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .accessibilityLabel("Clear search and status filter")
+                    .accessibilityIdentifier("change-list-clear-filter")
+                }
+            }
+        }
+        .textCase(nil)
+        .padding(.top, 2)
+    }
+
+    private func clearFilter() {
+        filter = AnnotationListFilter()
+        searchFieldIdentity += 1
     }
 
     private func traceRow(_ annotation: Annotation) -> some View {

@@ -219,6 +219,11 @@ final class ProjectViewModel: ObservableObject {
     /// View ローカルの @State だと同じ失敗が呼び出し元によって別々の alert 状態に分かれてしまう
     /// ため、isDetectingDiffs と同様に VM 側で一本化する。
     @Published var diffErrorMessage: String?
+    /// 差分候補の統合対象として選択中の ID（docs/spec/08 Merge）。永続化・Undo 対象外の一時状態。
+    /// 再検出・分割・ドキュメント切替で候補 ID が振り直されるため、使用時に現存する候補だけへ絞り込む。
+    @Published var selectedDiffGroupIDs: Set<DiffGroup.ID> = []
+    /// 直近の統合・分割の結果説明（例: 分割できなかった理由）。Results 欄に表示する一時状態。
+    @Published var diffOperationMessage: String?
 
     /// ドキュメント世代。newProject / openProject のたびに進む。
     /// 長い await を挟む非同期処理（差分検出・採点・画像取り込み）は開始時の世代を捕捉し、
@@ -386,6 +391,8 @@ final class ProjectViewModel: ObservableObject {
     /// ドキュメント世代を進める。`+ProjectIO` の newProject/openProject から呼ぶ。
     func bumpDocumentGeneration() {
         documentGeneration += 1
+        selectedDiffGroupIDs = []
+        diffOperationMessage = nil
     }
 
     // MARK: - File access (security-scoped)

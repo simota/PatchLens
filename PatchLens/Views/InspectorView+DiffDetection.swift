@@ -82,11 +82,79 @@ extension InspectorView {
         }
     }
 
+    /// Results 冒頭の統合操作と直近の統合・分割の結果。
+    /// 統合は「選択 → Merge」の 2 段階にし、行の Add / Dismiss と誤操作しないよう分ける。
+    @ViewBuilder
+    var diffResultsToolbar: some View {
+        let mergeable = viewModel.mergeableSelectedDiffGroupIDs
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button(mergeable.count >= 2 ? "Merge \(mergeable.count) selected" : "Merge selected") {
+                    if let merged = viewModel.mergeSelectedDiffGroups() {
+                        viewModel.diffOperationMessage = "Merged \(mergeable.joined(separator: ", ")) into \(merged.id)."
+                    }
+                }
+                .disabled(mergeable.count < 2 || viewModel.isDetectingDiffs)
+                .help("Combine the selected changes into one change, then add it as a single annotation.")
+                .accessibilityIdentifier("diff-merge-selected")
+                if !mergeable.isEmpty {
+                    Button("Clear selection") {
+                        viewModel.selectedDiffGroupIDs = []
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Text(mergeable.count < 2
+                 ? "Select two or more changes to merge them. Split re-checks one change at a finer size."
+                 : "\(mergeable.joined(separator: ", ")) will become one change.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let message = viewModel.diffOperationMessage {
+                Label(message, systemImage: "info.circle")
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("diff-operation-message")
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// 候補 1 件を領域内の再検出で分割する。検出と同じ実行中フラグで並行実行を防ぐ。
+    func runSplitDiffGroup(_ group: DiffGroup) {
+        guard !viewModel.isDetectingDiffs else { return }
+        viewModel.isDetectingDiffs = true
+        viewModel.diffOperationMessage = nil
+        Task {
+            do {
+                let parts = try await viewModel.splitDiffGroup(group.id)
+                viewModel.diffOperationMessage = parts.isEmpty
+                    ? "\(group.id) could not be split further. Its changed pixels form one connected area."
+                    : "Split \(group.id) into \(parts.map(\.id).joined(separator: ", "))."
+            } catch {
+                viewModel.diffErrorMessage = error.localizedDescription
+            }
+            viewModel.isDetectingDiffs = false
+        }
+    }
+
     /// 差分候補 1 件の行。Accept で編集可能な注釈に昇格、Ignore で候補から除外する。
     @ViewBuilder
     func detectedDiffRow(for group: DiffGroup) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
+                Toggle(isOn: Binding(
+                    get: { viewModel.selectedDiffGroupIDs.contains(group.id) },
+                    set: { _ in viewModel.toggleDiffGroupSelection(group.id) }
+                )) {
+                    EmptyView()
+                }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(viewModel.isDetectingDiffs)
+                .help("Select to merge with other changes")
+                .accessibilityLabel("Select change \(group.id) to merge")
                 // group.id は "D1" 形式の完全な ID（接頭辞を重ねない）。
                 // 黄文字はライトモードの白背景で低コントラストになるため、塗り背景＋黒文字のチップにする。
                 Text(group.id)
@@ -115,6 +183,13 @@ extension InspectorView {
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Dismiss change \(group.id)")
+                Button("Split") {
+                    runSplitDiffGroup(group)
+                }
+                .buttonStyle(.borderless)
+                .disabled(viewModel.isDetectingDiffs)
+                .help("Re-check this area at a finer size and separate changes that are not connected")
+                .accessibilityLabel("Split change \(group.id)")
             }
         }
         .padding(.vertical, 4)

@@ -19,8 +19,15 @@ struct DiffLayerView: View {
             ForEach(viewModel.project.diffGroups) { group in
                 if group.status == .candidate, let rect = rect(for: group) {
                     let viewRect = mapper.imageToView(rect)
+                    // 統合対象として選択中の候補は実線・太線にし、色の濃淡だけに頼らず選択を示す。
+                    let isSelectedForMerge = viewModel.selectedDiffGroupIDs.contains(group.id)
                     Rectangle()
-                        .stroke(Color.yellow.opacity(max(0.35, group.confidence)), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .stroke(
+                            Color.yellow.opacity(isSelectedForMerge ? 1 : max(0.35, group.confidence)),
+                            style: isSelectedForMerge
+                                ? StrokeStyle(lineWidth: 3)
+                                : StrokeStyle(lineWidth: 2, dash: [5, 4])
+                        )
                         .frame(width: viewRect.width, height: viewRect.height)
                         .position(x: viewRect.midX, y: viewRect.midY)
 

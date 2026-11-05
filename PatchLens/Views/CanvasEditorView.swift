@@ -94,11 +94,9 @@ struct CanvasEditorView: View {
     }
 
     private func importBeforeAfterImages(_ urls: [URL]) async throws {
-        let generation = viewModel.documentGeneration
         if urls.count >= 2 {
-            try await viewModel.importImages(at: [urls[0]], as: .before)
-            guard generation == viewModel.documentGeneration else { return }
-            try await viewModel.importImages(at: [urls[1]], as: .after)
+            // 2 枚とも読み込めた場合だけ置き換える（片方の失敗で before だけ差し替わらない）。
+            try await viewModel.importBeforeAfterPair(before: urls[0], after: urls[1])
         } else if let url = urls.first {
             // 1 枚のみ: 空いている before/after スロットへ割り当てる。
             try await viewModel.importImageIntoNextBeforeAfterSlot(at: url)

@@ -112,6 +112,24 @@ extension ProjectViewModel {
         }
     }
 
+    /// before / after の 2 枚を、両方の読み込みに成功してから一度に取り込む。
+    ///
+    /// 1 枚ずつ `loadImage` すると、after の読み込み（decode）失敗時に before だけが差し替わり、
+    /// 既存の after と組み合わさった意図しない比較ペアが残る（差分候補・評価も破棄済み）。
+    /// ここでは読み込みを先に済ませ、どちらかが失敗したら現在のドキュメントを一切変更せず throw する。
+    /// 読み込み中に New / Open でドキュメントが切り替わった場合は何もしない。
+    func importBeforeAfterPair(before beforeURL: URL, after afterURL: URL) async throws {
+        let generation = documentGeneration
+        let beforeResult = try await imageImportService.loadImage(at: beforeURL)
+        guard generation == documentGeneration else { return }
+        let afterResult = try await imageImportService.loadImage(at: afterURL)
+        guard generation == documentGeneration else { return }
+        // single からの変換を拒否する場合は before の適用前に throw され、何も変わらない。
+        // before の適用後は beforeAfter になるため、after の適用で変換拒否は起きない。
+        try applyLoadedImage(beforeResult, as: .before)
+        try applyLoadedImage(afterResult, as: .after)
+    }
+
     /// beforeAfter モードで 1 枚を空いているスロットへ取り込む。
     /// before 未設定なら before、次に after 未設定なら after、両方あれば before を置換する。
     /// 画像を 1 枚ずつ読み込む操作（before を選んでから after を選ぶ）でも after が確実に埋まる。

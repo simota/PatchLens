@@ -162,6 +162,7 @@ struct InspectorView: View {
 
                     if !candidateDiffGroups.isEmpty {
                         DisclosureGroup(isExpanded: $isResultsExpanded) {
+                            diffResultsToolbar
                             ForEach(candidateDiffGroups) { group in
                                 detectedDiffRow(for: group)
                             }
