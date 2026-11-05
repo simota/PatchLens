@@ -11,7 +11,8 @@ struct ChangeListView: View {
 
     var body: some View {
         let visibleAnnotations = filter.apply(to: viewModel.project)
-        List(selection: $viewModel.selectedAnnotationID) {
+        // ⌘ / ⇧ クリックで複数選択できる。複数選択は Inspector の一括編集・複製・並び替えの対象になる。
+        List(selection: selectionBinding) {
             Section {
                 if viewModel.project.annotations.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
@@ -91,7 +92,56 @@ struct ChangeListView: View {
             }
         }
         .listStyle(.sidebar)
+        .contextMenu(forSelectionType: Annotation.ID.self) { ids in
+            rowContextMenu(for: ids)
+        }
         .accessibilityIdentifier("change-list")
+    }
+
+    /// List の複数選択とモデルの選択（主選択 + 選択集合）を橋渡しする。
+    private var selectionBinding: Binding<Set<Annotation.ID>> {
+        Binding {
+            viewModel.selectedAnnotationIDs.isEmpty
+                ? Set([viewModel.selectedAnnotationID].compactMap { $0 })
+                : viewModel.selectedAnnotationIDs
+        } set: { ids in
+            viewModel.setAnnotationSelection(ids)
+        }
+    }
+
+    /// 行の右クリックメニュー。右クリックした行が選択外なら、その行だけを対象にする（List の既定動作）。
+    @ViewBuilder
+    private func rowContextMenu(for ids: Set<Annotation.ID>) -> some View {
+        if !ids.isEmpty {
+            Button("Duplicate") {
+                viewModel.setAnnotationSelection(ids)
+                viewModel.duplicateSelectedAnnotations()
+            }
+            .disabled(!viewModel.canCreateAnnotation)
+            Divider()
+            ForEach(AnnotationOrderMove.allCases, id: \.self) { move in
+                Button(move.title) {
+                    viewModel.setAnnotationSelection(ids)
+                    viewModel.moveSelectedAnnotations(move)
+                }
+            }
+            Divider()
+            Button("Include") {
+                _ = viewModel.applyBulkEdit(.status(.confirmed, exclusionReason: nil), to: orderedIDs(ids))
+            }
+            Button("Mark as Needing Work") {
+                _ = viewModel.applyBulkEdit(.status(.candidate, exclusionReason: nil), to: orderedIDs(ids))
+            }
+            Divider()
+            Button(ids.count == 1 ? "Delete" : "Delete \(ids.count) Changes", role: .destructive) {
+                viewModel.setAnnotationSelection(ids)
+                viewModel.deleteSelectedAnnotations()
+            }
+        }
+    }
+
+    private func orderedIDs(_ ids: Set<Annotation.ID>) -> [Annotation.ID] {
+        viewModel.project.annotations.map(\.id).filter { ids.contains($0) }
     }
 
     /// 検索欄と状態の絞り込み。絞り込み中は表示件数と解除操作を示し、行が隠れていることを見落とさない。
@@ -144,7 +194,8 @@ struct ChangeListView: View {
     }
 
     private func traceRow(_ annotation: Annotation) -> some View {
-        let isSelected = viewModel.selectedAnnotationID == annotation.id
+        // 詳細表示は主選択の行だけに出す（複数選択時に全行が展開して一覧が読みにくくならないように）。
+        let isSelected = viewModel.selectedAnnotationID == annotation.id && !viewModel.hasMultipleAnnotationSelection
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Label {

@@ -30,7 +30,10 @@ struct InspectorView: View {
     var body: some View {
         Form {
             // Context Dock: 全注釈を縦に展開せず、単一source of truthの選択対象だけを編集する。
-            if let annotation = viewModel.selectedAnnotation {
+            // 2 件以上を選んだときは、共通の状態・意図・優先度・種類・順序を一括で編集する。
+            if viewModel.hasMultipleAnnotationSelection {
+                BulkEditSectionView()
+            } else if let annotation = viewModel.selectedAnnotation {
                 Section {
                     rows(for: annotation)
                         // 選択先が変わったら IME のローカル入力状態も切り替える。
@@ -46,6 +49,16 @@ struct InspectorView: View {
                             .foregroundStyle(.primary)
                             .lineLimit(2)
                         Spacer()
+                        Button {
+                            _ = viewModel.duplicateSelectedAnnotations()
+                        } label: {
+                            Image(systemName: "plus.square.on.square")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(!viewModel.canCreateAnnotation)
+                        .help("Duplicate \(viewModel.project.annotationDisplayLabel(for: annotation.id)) (⌘D)")
+                        .accessibilityLabel("Duplicate \(viewModel.project.annotationDisplayLabel(for: annotation.id))")
+                        .accessibilityIdentifier("annotation-duplicate")
                         Button(role: .destructive) {
                             viewModel.deleteAnnotationAsUndoStep(id: annotation.id)
                         } label: {
@@ -76,7 +89,7 @@ struct InspectorView: View {
                         Label("Select a change on the canvas or Changes list.", systemImage: "cursorarrow.click")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text("Select a badge (A1, A2…) to edit its instruction, status, and priority.")
+                        Text("Select a badge (A1, A2…) to edit its instruction, status, and priority. ⌘-click or ⇧-click rows in Changes to edit several at once.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

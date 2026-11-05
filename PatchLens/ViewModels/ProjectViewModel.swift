@@ -125,6 +125,7 @@ struct CanvasState: Equatable {
 /// - `+Directives`    Design Direction（docs/spec/14）
 /// - `+Correspondences` 画像跨ぎ Correspondence（docs/spec/17）
 /// - `+Redactions`    ぼかしマスク（docs/spec/07）
+/// - `+BatchEdit`     複数選択の一括編集・複製・並び替え（docs/spec/04）
 @MainActor
 final class ProjectViewModel: ObservableObject {
     /// アプリ全体で共有する単一インスタンス。SwiftUI シーンのウィンドウ・フォールバック

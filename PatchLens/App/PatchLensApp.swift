@@ -53,6 +53,31 @@ struct PatchLensEditCommands: Commands {
             .keyboardShortcut("z", modifiers: [.command, .shift])
             .disabled(!viewModel.canRedo)
         }
+
+        // 選択中の変更（複数可）の複製と並び替え。並び順は A1..An と出力の読み順を決める。
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Duplicate Change") {
+                endTextEditing()
+                viewModel.duplicateSelectedAnnotations()
+            }
+            .keyboardShortcut("d", modifiers: .command)
+            .disabled(!viewModel.canDuplicateSelectedAnnotations)
+
+            Button("Move Change Earlier") {
+                endTextEditing()
+                viewModel.moveSelectedAnnotations(.up)
+            }
+            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            .disabled(!viewModel.canMoveSelectedAnnotations(.up))
+
+            Button("Move Change Later") {
+                endTextEditing()
+                viewModel.moveSelectedAnnotations(.down)
+            }
+            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            .disabled(!viewModel.canMoveSelectedAnnotations(.down))
+        }
     }
 
     /// フォーカス中のテキストフィールドを確定させてから Undo/Redo を適用する。
