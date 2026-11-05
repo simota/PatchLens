@@ -19,8 +19,10 @@
     <div class="header-actions">
       <button type="button" id="save-review" class="button primary">レビューJSONを保存</button>
       <button type="button" id="load-review" class="button">JSONを読み込む</button>
+      <button type="button" id="merge-review" class="button">別のレビューと統合</button>
       <button type="button" id="export-feedback" class="button">指摘をMarkdownに</button>
       <input type="file" id="review-import" accept=".json,application/json" hidden>
+      <input type="file" id="review-merge-input" accept=".json,application/json" multiple hidden>
     </div>
   </header>
 
@@ -173,6 +175,60 @@
     </section>
     <footer class="page-footer"><p>PatchLens Review · 画像・指示・レビューの処理はこのページ内で完結します。</p><p>メモを残すには、閉じる前にレビューJSONを保存してください。</p></footer>
   </div>
+  <dialog id="merge-dialog" class="merge-dialog" aria-labelledby="merge-heading" aria-describedby="merge-description">
+    <div class="merge-dialog-heading">
+      <h2 id="merge-heading" tabindex="-1">レビューを統合</h2>
+      <button type="button" id="merge-close" class="text-button" aria-label="統合を取り消して閉じる">閉じる</button>
+    </div>
+    <p id="merge-description">同じ書き出しへの記録をまとめます。異なる意見は、採用する内容を選ぶまで保持します。「統合を適用」を押すまで現在のレビューは変わりません。</p>
+    <p id="merge-summary" class="merge-summary"></p>
+    <div id="merge-message" class="message error" role="alert" hidden></div>
+    <details id="merge-auto-details" class="merge-auto-details">
+      <summary id="merge-auto-heading">自動で取り込む記録</summary>
+      <ol id="merge-auto-list" class="merge-auto-list"></ol>
+      <button type="button" id="merge-auto-more" class="text-button" hidden>さらに表示</button>
+    </details>
+    <section id="merge-conflict-section" aria-labelledby="merge-item-heading" hidden>
+      <div class="merge-conflict-heading">
+        <h3 id="merge-item-heading" tabindex="-1"></h3>
+        <p id="merge-position"></p>
+      </div>
+      <p id="merge-item-instruction" class="merge-item-instruction"></p>
+      <fieldset class="merge-options">
+        <legend>この項目に残す記録を選択</legend>
+        <div id="merge-candidates"></div>
+        <label class="merge-custom-choice"><input type="radio" name="merge-choice" id="merge-custom-choice" value="custom"> 内容をまとめて編集する</label>
+      </fieldset>
+      <div id="merge-custom-fields" class="merge-custom-fields" hidden>
+        <button type="button" id="merge-combine-notes" class="button small">すべてのメモを入れる</button>
+        <p class="context-note">各記録の出所と確認状態を付けてまとめます。最終的な確認状態を選び、必要に応じてメモを編集してください。</p>
+        <label class="select-field" for="merge-custom-status">統合後の確認状態
+          <select id="merge-custom-status">
+            <option value="">確認状態を選択</option>
+            <option value="unreviewed">未確認</option>
+            <option value="reviewed">確認済み</option>
+            <option value="needsChanges">要対応</option>
+            <option value="question">質問</option>
+          </select>
+        </label>
+        <label class="field-label" for="merge-custom-note">統合後のメモ</label>
+        <textarea id="merge-custom-note" rows="6" maxlength="8000" aria-describedby="merge-note-count"></textarea>
+        <p id="merge-note-count" class="merge-note-count" aria-live="polite"></p>
+      </div>
+      <div class="merge-navigation" role="group" aria-label="競合の確認">
+        <button type="button" id="merge-previous" class="button small">前の項目</button>
+        <button type="button" id="merge-next" class="button small">次の項目</button>
+        <button type="button" id="merge-next-unresolved" class="text-button">未選択の項目へ</button>
+      </div>
+    </section>
+    <div class="merge-dialog-footer">
+      <p id="merge-progress" role="status" aria-live="polite"></p>
+      <div class="merge-footer-actions">
+        <button type="button" id="merge-cancel" class="button">取り消す</button>
+        <button type="button" id="merge-apply" class="button primary">統合を適用</button>
+      </div>
+    </div>
+  </dialog>
   <script id="review-data" type="application/json">@@DATA@@</script>
   <script>@@CORE@@</script>
   <script>@@APP@@</script>

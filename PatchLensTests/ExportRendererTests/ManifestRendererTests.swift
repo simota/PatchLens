@@ -47,6 +47,36 @@ final class ManifestRendererTests: XCTestCase {
         let sot = try XCTUnwrap(json["sourceOfTruth"] as? [String: Any])
         XCTAssertEqual(sot["geometry"] as? String, "annotations.json")
         XCTAssertEqual(sot["intent"] as? String, "instructions.md")
+        XCTAssertNil(json["sourceImages"], "旧呼び出しは対応表を出さず、既存契約を維持する")
+    }
+
+    func testSourceImageMappingsPreserveExactReferenceAndFinalFilename() throws {
+        let mapping = ManifestRenderer.ManifestSourceImage(
+            imageRef: ImageRef(kind: .variant, value: "日本語/Web"),
+            file: "source-images/variant-日本語-Web-2.png", width: 800, height: 600)
+        let data = try ManifestRenderer().render(
+            project: .empty(mode: .variants), imageSize: CGSize(width: 800, height: 600), scale: 1,
+            hasConformance: false, hasSourceImages: true, hasHumanSummary: false,
+            hasHumanAnnotatedImage: false, sourceImages: [mapping])
+        let json = try decode(data)
+        XCTAssertEqual(json["schemaVersion"] as? String, "1.0.0", "任意フィールド追加で旧読取側を拒否させない")
+        let mappings = try XCTUnwrap(json["sourceImages"] as? [[String: Any]])
+        let value = try XCTUnwrap(mappings.first)
+        XCTAssertEqual(Set(value.keys), ["imageRef", "file", "width", "height"], "元のローカルパスを出力しない")
+        XCTAssertEqual(value["imageRef"] as? [String: String], ["kind": "variant", "value": "日本語/Web"])
+        XCTAssertEqual(value["file"] as? String, "source-images/variant-日本語-Web-2.png")
+        XCTAssertEqual(value["width"] as? Int, 800)
+        XCTAssertEqual(value["height"] as? Int, 600)
+    }
+
+    func testExplicitEmptySourceImageMappingsAreNotOmitted() throws {
+        let data = try ManifestRenderer().render(
+            project: .empty(), imageSize: CGSize(width: 100, height: 100), scale: 1,
+            hasConformance: false, hasSourceImages: false, hasHumanSummary: false,
+            hasHumanAnnotatedImage: false, sourceImages: [])
+        let json = try decode(data)
+        let mappings = try XCTUnwrap(json["sourceImages"] as? [Any])
+        XCTAssertTrue(mappings.isEmpty, "対応表が存在する場合は受領側でファイル名を推測しない")
     }
 
     // MARK: - 確定注釈のみが ID→rect マップに載る（annotations.json と同じ規則）

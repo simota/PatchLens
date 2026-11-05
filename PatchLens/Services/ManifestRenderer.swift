@@ -21,6 +21,15 @@ struct ManifestRenderer {
         var scale: Double
     }
 
+    /// コピー後の PNG と、その画像座標を使うパネルの明示的な対応。
+    /// ファイル名の正規化・衝突回避後も ImageRef の元キーを保持する。
+    struct ManifestSourceImage: Encodable {
+        var imageRef: ImageRef
+        var file: String
+        var width: Int
+        var height: Int
+    }
+
     struct CoordinateSystem: Encodable {
         /// 原点。常に画像左上。
         var origin: String
@@ -68,6 +77,8 @@ struct ManifestRenderer {
         var sourceOfTruth: SourceOfTruth
         var glossary: ManifestGlossary
         var annotations: [ManifestAnnotation]
+        /// nil は対応表を持たない旧呼び出し。空配列は同梱画像の対応なしを明示する。
+        var sourceImages: [ManifestSourceImage]?
     }
 
     /// `Annotation.type` の 1 行英語説明。AnnotationType.allCases と 1 対 1（Codable テストで網羅性を検証）。
@@ -117,7 +128,8 @@ struct ManifestRenderer {
         hasConformance: Bool,
         hasSourceImages: Bool,
         hasHumanSummary: Bool,
-        hasHumanAnnotatedImage: Bool
+        hasHumanAnnotatedImage: Bool,
+        sourceImages: [ManifestSourceImage]? = nil
     ) throws -> Data {
         var files: [ManifestFile] = [
             ManifestFile(name: "manifest.json", role: "this file — machine-readable consumption contract"),
@@ -175,7 +187,8 @@ struct ManifestRenderer {
                     + "annotated.png is a visual reference and is never authoritative for values."
             ),
             glossary: Self.makeGlossary(),
-            annotations: annotations
+            annotations: annotations,
+            sourceImages: sourceImages
         )
 
         let encoder = JSONEncoder()

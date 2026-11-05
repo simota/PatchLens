@@ -93,6 +93,15 @@ final class SourceImageRedactionTests: XCTestCase {
         let copied = try loadImage(at: copyURL)
         XCTAssertEqual(copied.width, original.width)
         XCTAssertEqual(copied.height, original.height)
+        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(contentsOf: result.manifestPath)) as? [String: Any])
+        let mappings = try XCTUnwrap(manifest["sourceImages"] as? [[String: Any]])
+        XCTAssertEqual(mappings.count, 1)
+        let mapping = try XCTUnwrap(mappings.first)
+        XCTAssertEqual(mapping["imageRef"] as? [String: String], ["kind": "role", "value": "source"])
+        XCTAssertEqual(mapping["file"] as? String, "source-images/source.png")
+        XCTAssertEqual(mapping["width"] as? Int, copied.width)
+        XCTAssertEqual(mapping["height"] as? Int, copied.height)
         let originalPixel = pixel(of: original, x: 99, y: 60)
         let copiedPixel = pixel(of: copied, x: 99, y: 60)
         XCTAssertNotEqual(copiedPixel, originalPixel,

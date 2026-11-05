@@ -10,6 +10,11 @@
   const STATUSES = Object.freeze(["unreviewed", "reviewed", "needsChanges", "question"]);
   const NOTE_LIMIT = 4000;
   const SESSION_MAX_BYTES = 4 * 1024 * 1024;
+  const REVIEW_ITEM_LIMIT = 5000;
+  const ITEM_KEY_MAX_BYTES = 256;
+  const MERGE_INPUT_LIMIT = 8;
+  const MERGE_LABEL_LIMIT = 120;
+  const CURRENT_REVIEW_LABEL = "現在のレビュー";
   const STATUS_LABELS = Object.freeze({
     unreviewed: "未確認", reviewed: "確認済み", needsChanges: "要対応", question: "質問"
   });
@@ -18,6 +23,13 @@
   });
   const SESSION_FIELDS = new Set(["schemaVersion", "kind", "bundleFingerprint", "items"]);
   const ENTRY_FIELDS = new Set(["key", "status", "note"]);
+  const MERGE_INPUT_FIELDS = new Set(["label", "session"]);
+  const CANDIDATE_RESOLUTION_FIELDS = new Set(["candidate"]);
+  const CUSTOM_RESOLUTION_FIELDS = new Set(["status", "note"]);
+  // A plan is an in-memory, immutable preview, never a portable input format.
+  // Reject copies or invented plans that could omit an unresolved conflict.
+  const issuedMergePlans = new WeakSet();
+  const issuedMergeItems = new WeakSet();
 
   function isRecord(value) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -62,6 +74,9 @@
         !/^sha256:[a-f0-9]{64}$/.test(model.bundleFingerprint) || !Array.isArray(model.items)) {
       throw new Error("レビュー画面のデータ形式が不正です。");
     }
+    if (model.items.length > REVIEW_ITEM_LIMIT) {
+      throw new Error("レビュー項目は" + REVIEW_ITEM_LIMIT + "件以内にしてください。");
+    }
     const index = new Map();
     for (const item of model.items) {
       if (!isRecord(item) || !Object.prototype.hasOwnProperty.call(KIND_LABELS, item.kind) ||
@@ -70,6 +85,7 @@
         throw new Error("レビュー画面の項目IDが不正、または重複しています。");
       }
       textLength(item.key, "項目ID");
+      if (utf8Size(item.key) > ITEM_KEY_MAX_BYTES) throw new Error("項目IDは256 UTF-8 bytes以内にしてください。");
       index.set(item.key, item);
     }
     return index;
@@ -85,10 +101,14 @@
       throw new Error("レビュー記録の束の識別子が不正です。");
     }
     if (!Array.isArray(value.items)) throw new Error("レビュー記録のitemsは配列で指定してください。");
+    if (value.items.length > REVIEW_ITEM_LIMIT) {
+      throw new Error("レビュー項目は" + REVIEW_ITEM_LIMIT + "件以内にしてください。");
+    }
     const entries = new Map();
     for (const entry of value.items) {
       requireRecord(entry, ENTRY_FIELDS, "レビュー項目");
       if (textLength(entry.key, "項目ID") === 0) throw new Error("項目IDが空です。");
+      if (utf8Size(entry.key) > ITEM_KEY_MAX_BYTES) throw new Error("項目IDは256 UTF-8 bytes以内にしてください。");
       if (entries.has(entry.key)) throw new Error("同じ項目IDのレビューが重複しています。");
       if (!STATUSES.includes(entry.status)) throw new Error("未対応のレビュー状態が指定されています。");
       if (textLength(entry.note, "メモ") > NOTE_LIMIT) {
@@ -139,6 +159,146 @@
     }));
     serializeSession(result); // Enforce the same portable file budget on every import path.
     return result;
+  }
+
+  function freezeTree(value) {
+    if (value && typeof value === "object") {
+      for (const child of Object.values(value)) freezeTree(child);
+      Object.freeze(value);
+    }
+    return value;
+  }
+
+  function validateMergeLabel(label) {
+    if (textLength(label, "取込元の名前") > MERGE_LABEL_LIMIT || !label.trim()) {
+      throw new Error("取込元の名前は1〜" + MERGE_LABEL_LIMIT + "文字で指定してください。");
+    }
+    if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(label)) {
+      throw new Error("取込元の名前に改行・制御文字は使用できません。");
+    }
+  }
+
+  function sameReview(left, right) {
+    return left.status === right.status && left.note === right.note;
+  }
+
+  function isEmptyReview(entry) {
+    // A note-only record, including whitespace deliberately entered by a reviewer,
+    // is still input. Only the exact initial state contributes no candidate.
+    return entry.status === "unreviewed" && entry.note === "";
+  }
+
+  /** Preview the union of same-bundle reviews without changing any input. */
+  function planSessionMerge(model, current, incoming) {
+    if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > MERGE_INPUT_LIMIT) {
+      throw new Error("統合するレビューJSONは1〜" + MERGE_INPUT_LIMIT + "件を選択してください。");
+    }
+    const baseSession = validateSession(current, model);
+    const labels = new Set([CURRENT_REVIEW_LABEL]);
+    const sources = [{label: CURRENT_REVIEW_LABEL, session: baseSession}];
+    // Validate the complete batch before building a preview. Normalized sessions
+    // are detached copies in model order, even when a file contains a partial review.
+    for (const input of incoming) {
+      requireRecord(input, MERGE_INPUT_FIELDS, "取込元");
+      validateMergeLabel(input.label);
+      if (labels.has(input.label)) throw new Error("取込元の名前が重複しています。区別できる名前を指定してください。");
+      labels.add(input.label);
+      sources.push({label: input.label, session: validateSession(input.session, model)});
+    }
+
+    const conflicts = [];
+    const counts = {total: baseSession.items.length, incoming: incoming.length,
+      unchanged: 0, added: 0, duplicates: 0, conflicts: 0};
+    const items = baseSession.items.map((base, index) => {
+      const candidates = [];
+      for (const source of sources) {
+        const entry = source.session.items[index];
+        if (isEmptyReview(entry)) continue;
+        const existing = candidates.find(candidate => sameReview(candidate, entry));
+        if (existing) {
+          existing.sources.push(source.label);
+          counts.duplicates += 1;
+        } else {
+          candidates.push({status: entry.status, note: entry.note, sources: [source.label]});
+        }
+      }
+      const conflict = candidates.length > 1;
+      if (conflict) {
+        conflicts.push(base.key);
+        counts.conflicts += 1;
+      } else if (!candidates.length || sameReview(base, candidates[0])) {
+        counts.unchanged += 1;
+      } else {
+        counts.added += 1;
+      }
+      return {key: base.key, candidates, conflict};
+    });
+    const plan = freezeTree({bundleFingerprint: model.bundleFingerprint, baseSession,
+      items, conflicts, counts});
+    issuedMergePlans.add(plan);
+    for (const item of plan.items) issuedMergeItems.add(item);
+    return plan;
+  }
+
+  /** Resolve every conflict explicitly, then return a normal version 1.0 session. */
+  function applySessionMerge(plan, resolutions, model) {
+    if (!isRecord(plan) || !issuedMergePlans.has(plan)) {
+      throw new Error("統合プレビューが不正です。レビューJSONを選び直してください。");
+    }
+    const index = modelIndex(model);
+    const keys = Array.from(index.keys());
+    if (plan.bundleFingerprint !== model.bundleFingerprint || keys.length !== plan.items.length ||
+        keys.some((key, position) => key !== plan.items[position].key)) {
+      throw new Error("統合プレビューと現在の書き出し束が一致しません。レビューJSONを選び直してください。");
+    }
+    if (!isRecord(resolutions)) throw new Error("競合の選択内容はオブジェクトで指定してください。");
+    const conflictKeys = new Set(plan.conflicts);
+    for (const key of Reflect.ownKeys(resolutions)) {
+      if (!conflictKeys.has(key)) throw new Error("競合していない項目の選択内容が含まれています。");
+    }
+    const entries = plan.items.map(item => {
+      if (!item.conflict) {
+        const candidate = item.candidates[0];
+        return {key: item.key, status: candidate ? candidate.status : "unreviewed",
+          note: candidate ? candidate.note : ""};
+      }
+      if (!Object.prototype.hasOwnProperty.call(resolutions, item.key)) {
+        throw new Error("未解決の競合があります。すべての項目で採用する記録を選択してください。");
+      }
+      const resolution = resolutions[item.key];
+      if (isRecord(resolution) && Object.prototype.hasOwnProperty.call(resolution, "candidate")) {
+        requireRecord(resolution, CANDIDATE_RESOLUTION_FIELDS, "競合の選択内容");
+        if (!Number.isSafeInteger(resolution.candidate) || resolution.candidate < 0 ||
+            resolution.candidate >= item.candidates.length) {
+          throw new Error("採用するレビュー候補が不正です。");
+        }
+        const candidate = item.candidates[resolution.candidate];
+        return {key: item.key, status: candidate.status, note: candidate.note};
+      }
+      requireRecord(resolution, CUSTOM_RESOLUTION_FIELDS, "競合の編集内容");
+      return {key: item.key, status: resolution.status, note: resolution.note};
+    });
+    // Reuse the normal importer so custom edits, Unicode, target identities and the
+    // total 4 MiB budget obey exactly the saved-session contract. No partial result
+    // is returned if even the final entry or combined file exceeds its limits.
+    return validateSession(sessionWithItems(model.bundleFingerprint, entries), model);
+  }
+
+  /** Prepare a literal editable note containing every competing record and source. */
+  function composeConflictNotes(item) {
+    if (!isRecord(item) || !issuedMergeItems.has(item) || !item.conflict) {
+      throw new Error("メモをまとめる競合項目を統合プレビューから選択してください。");
+    }
+    const note = item.candidates.map((candidate, index) => [
+      "--- 記録 " + (index + 1) + " ---",
+      "提供元: " + JSON.stringify(candidate.sources),
+      "状態: " + STATUS_LABELS[candidate.status],
+      "メモ:", candidate.note
+    ].join("\n")).join("\n\n");
+    if (textLength(note, "統合メモ") > NOTE_LIMIT) {
+      throw new Error("まとめたメモが" + NOTE_LIMIT + "文字を超えます。内容を確認して手動で編集してください。");
+    }
+    return note;
   }
 
   function normalized(value) {
@@ -305,6 +465,8 @@
     return lines.join("\n");
   }
 
-  return Object.freeze({STATUSES, NOTE_LIMIT, SESSION_MAX_BYTES, createSession, validateSession,
-    serializeSession, filterItems, summary, buildFeedbackMarkdown});
+  return Object.freeze({STATUSES, NOTE_LIMIT, SESSION_MAX_BYTES, REVIEW_ITEM_LIMIT,
+    MERGE_INPUT_LIMIT, MERGE_LABEL_LIMIT, CURRENT_REVIEW_LABEL, createSession, validateSession,
+    serializeSession, planSessionMerge, applySessionMerge, composeConflictNotes,
+    filterItems, summary, buildFeedbackMarkdown});
 });

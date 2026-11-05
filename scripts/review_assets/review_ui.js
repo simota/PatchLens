@@ -32,6 +32,14 @@
     let validationTimer;
     let saveProblem = "";
     let savedDescription = "レビューはJSONに保存して再開できます。";
+    let mergePlan = null;
+    let mergeRevision = 0;
+    let mergeIndex = new Map();
+    let mergeResolutions = Object.create(null);
+    let mergeDrafts = new Map();
+    let mergePosition = 0;
+    let mergeAutoItems = [];
+    let mergeAutoLimit = pageSize;
 
     const $ = id => document.getElementById(id);
     function element(tag, className, text) {
@@ -396,20 +404,28 @@
         message("レビューを保存できません。" + error.message + " 入力内容はこのページに保持しています。メモを短くして、もう一度保存してください。", true);
       }
     }
+    async function readReviewFile(file) {
+      if (file.size > core.SESSION_MAX_BYTES) throw new Error("レビューJSONは4 MiB以内のファイルを選択してください。");
+      let buffer;
+      try { buffer = await file.arrayBuffer(); }
+      catch (_) { throw new Error("レビューJSONを読み取れません。ファイルを選び直してください。"); }
+      if (buffer.byteLength > core.SESSION_MAX_BYTES) throw new Error("レビューJSONは4 MiB以内のファイルを選択してください。");
+      let text;
+      try { text = new TextDecoder("utf-8", {fatal: true}).decode(buffer); }
+      catch (_) { throw new Error("UTF-8のテキストを読み込めません。保存したレビューJSONを選んでください。"); }
+      let value;
+      try { value = JSON.parse(text); }
+      catch (_) { throw new Error("有効なJSONを読み込めません。保存したレビューJSONを選んでください。"); }
+      return core.validateSession(value, model);
+    }
     async function importReview(file) {
       if (!file) return;
       const startRevision = revision;
       $("load-review").disabled = true;
+      $("merge-review").disabled = true;
       $("load-review").textContent = "読み込み中…";
       try {
-        if (file.size > core.SESSION_MAX_BYTES) throw new Error("レビューJSONは4 MiB以内のファイルを選択してください。");
-        let text;
-        try { text = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer()); }
-        catch (_) { throw new Error("UTF-8のテキストを読み込めません。保存したレビューJSONを選んでください。"); }
-        let value;
-        try { value = JSON.parse(text); }
-        catch (_) { throw new Error("有効なJSONを読み込めません。保存したレビューJSONを選んでください。"); }
-        const imported = core.validateSession(value, model);
+        const imported = await readReviewFile(file);
         const changedDuringRead = revision !== startRevision;
         const explanation = changedDuringRead ? "ファイルの読み込み中にレビューが更新されました。" : "レビューJSONの内容を確認しました。";
         if (!window.confirm(explanation + "\n現在のレビュー状態とメモを、読み込んだ内容に置き換えますか？")) {
@@ -430,8 +446,202 @@
         message("レビューJSONを読み込めません。" + error.message + " 現在のレビューは変更していません。", true);
       } finally {
         $("load-review").disabled = false;
+        $("merge-review").disabled = false;
         $("load-review").textContent = "JSONを読み込む";
         $("review-import").value = "";
+      }
+    }
+    function mergeMessage(text) {
+      $("merge-message").textContent = text;
+      $("merge-message").hidden = !text;
+    }
+    function mergeChoiceIsValid(key) {
+      const choice = mergeResolutions[key];
+      if (!choice) return false;
+      if (Number.isInteger(choice.candidate)) return Boolean(mergeIndex.get(key).candidates[choice.candidate]);
+      if (!core.STATUSES.includes(choice.status) || typeof choice.note !== "string") return false;
+      const characters = Array.from(choice.note);
+      return characters.length <= core.NOTE_LIMIT && !characters.some(character => {
+        const value = character.codePointAt(0);
+        return value >= 0xd800 && value <= 0xdfff;
+      });
+    }
+    function renderMergeProgress() {
+      if (!mergePlan) return;
+      const remaining = mergePlan.conflicts.filter(key => !mergeChoiceIsValid(key)).length;
+      $("merge-progress").textContent = remaining ? "内容を選択してください · 残り " + remaining + "件" :
+        mergePlan.conflicts.length ? "すべての競合の内容を選択しました。" : "異なる意見の競合はありません。内容を確認して適用してください。";
+      $("merge-apply").disabled = remaining !== 0;
+      $("merge-next-unresolved").disabled = remaining === 0;
+    }
+    function renderMergeAutoItems() {
+      const fragment = document.createDocumentFragment();
+      for (const item of mergeAutoItems.slice(0, mergeAutoLimit)) {
+        const candidate = item.candidates[0];
+        const original = items.get(item.key);
+        const row = element("li");
+        row.tabIndex = 0;
+        row.append(element("strong", "", original.id + " · " + labelFrom(kindLabels, original.kind) + " · " + statusLabels[candidate.status]));
+        row.append(element("span", "merge-source", " — " + candidate.sources.join(" / ")));
+        row.append(element("p", "merge-item-instruction", original.instruction || "（指示文なし）"));
+        row.append(element("pre", "", candidate.note || "（メモなし）"));
+        fragment.append(row);
+      }
+      $("merge-auto-list").replaceChildren(fragment);
+      $("merge-auto-heading").textContent = "競合せずに取り込む記録 · " + mergeAutoItems.length + "件";
+      $("merge-auto-details").hidden = mergeAutoItems.length === 0;
+      $("merge-auto-more").hidden = mergeAutoItems.length <= mergeAutoLimit;
+      $("merge-auto-more").textContent = "さらに表示（残り " + Math.max(0, mergeAutoItems.length - mergeAutoLimit) + "件）";
+    }
+    function updateMergeCustom() {
+      if (!mergePlan || !$("merge-custom-choice").checked) return;
+      const key = mergePlan.conflicts[mergePosition];
+      const value = {status: $("merge-custom-status").value, note: $("merge-custom-note").value};
+      mergeDrafts.set(key, value);
+      mergeResolutions[key] = value;
+      const length = Array.from(value.note).length;
+      const invalid = length > core.NOTE_LIMIT;
+      $("merge-note-count").textContent = length + " / " + core.NOTE_LIMIT + "文字" + (invalid ? " · メモを短くしてください。" : "");
+      $("merge-note-count").classList.toggle("invalid", invalid);
+      $("merge-custom-note").setAttribute("aria-invalid", String(invalid));
+      renderMergeProgress();
+    }
+    function renderMergeConflict(focus) {
+      if (!mergePlan) return;
+      const key = mergePlan.conflicts[mergePosition];
+      $("merge-conflict-section").hidden = !key;
+      if (!key) { renderMergeProgress(); return; }
+      const item = mergeIndex.get(key);
+      const original = items.get(key);
+      const choice = mergeResolutions[key];
+      $("merge-item-heading").textContent = original.id + " · " + labelFrom(kindLabels, original.kind);
+      $("merge-item-instruction").textContent = original.instruction || "（指示文なし）";
+      $("merge-position").textContent = (mergePosition + 1) + " / " + mergePlan.conflicts.length + "件";
+      const fragment = document.createDocumentFragment();
+      item.candidates.forEach((candidate, index) => {
+        const card = element("div", "merge-option");
+        const label = element("label");
+        const radio = element("input");
+        radio.type = "radio";
+        radio.name = "merge-choice";
+        radio.value = String(index);
+        radio.dataset.mergeCandidate = String(index);
+        radio.checked = Boolean(choice && choice.candidate === index);
+        label.append(radio, element("span", "merge-source", candidate.sources.join(" / ") + " · " + statusLabels[candidate.status]));
+        const note = element("pre", "", candidate.note || "（メモなし）");
+        note.tabIndex = 0;
+        card.append(label, note);
+        fragment.append(card);
+      });
+      $("merge-candidates").replaceChildren(fragment);
+      const custom = Boolean(choice && !Number.isInteger(choice.candidate));
+      $("merge-custom-choice").checked = custom;
+      $("merge-custom-fields").hidden = !custom;
+      const draft = mergeDrafts.get(key) || {status: "", note: ""};
+      $("merge-custom-status").value = draft.status;
+      $("merge-custom-note").value = draft.note;
+      $("merge-previous").disabled = mergePosition === 0;
+      $("merge-next").disabled = mergePosition === mergePlan.conflicts.length - 1;
+      if (custom) updateMergeCustom(); else renderMergeProgress();
+      if (focus) $("merge-item-heading").focus({preventScroll: true});
+    }
+    function closeMerge() {
+      mergePlan = null;
+      mergeIndex = new Map();
+      mergeResolutions = Object.create(null);
+      mergeDrafts = new Map();
+      mergeAutoItems = [];
+      $("merge-dialog").close();
+      $("merge-candidates").replaceChildren();
+      $("merge-auto-list").replaceChildren();
+      $("merge-custom-note").value = "";
+      $("merge-review").disabled = false;
+      $("load-review").disabled = false;
+      $("merge-review").focus({preventScroll: true});
+    }
+    function cancelMerge() {
+      if (!mergePlan) return;
+      closeMerge();
+      message("統合を取り消しました。現在のレビューを保持しています。", false);
+    }
+    function reviewFileLabel(file, index) {
+      // Filenames are display labels only. Never treat them as paths or HTML.
+      const name = Array.from(file.name || "review.json", character => {
+        const value = character.codePointAt(0);
+        return value < 0x20 || (value >= 0x7f && value <= 0x9f) ||
+          (value >= 0xd800 && value <= 0xdfff) || (value >= 0x2028 && value <= 0x202e) ||
+          (value >= 0x2066 && value <= 0x2069) ? " " : character;
+      }).slice(0, 105).join("").trim();
+      return (index + 1) + ": " + (name || "review.json");
+    }
+    async function importMerge(files) {
+      if (!files.length || mergePlan) return;
+      $("merge-review").disabled = true;
+      $("load-review").disabled = true;
+      $("merge-review").textContent = "読み込み中…";
+      try {
+        if (files.length > core.MERGE_INPUT_LIMIT) throw new Error("一度に統合できるJSONは" + core.MERGE_INPUT_LIMIT + "ファイルまでです。");
+        if (files.reduce((sum, file) => sum + file.size, 0) > 16 * 1024 * 1024) throw new Error("選択するJSONの合計は16 MiB以内にしてください。");
+        const incoming = [];
+        for (let index = 0; index < files.length; index += 1) {
+          incoming.push({label: reviewFileLabel(files[index], index), session: await readReviewFile(files[index])});
+        }
+        // Use the latest edits after all asynchronous reads. The modal then makes
+        // the rest of the page inert; a revision guard still protects application.
+        const plan = core.planSessionMerge(model, session, incoming);
+        mergePlan = plan;
+        mergeRevision = revision;
+        mergeIndex = new Map(plan.items.map(item => [item.key, item]));
+        mergeResolutions = Object.create(null);
+        mergeDrafts = new Map();
+        mergePosition = 0;
+        mergeAutoLimit = pageSize;
+        mergeAutoItems = plan.items.filter(item => {
+          const candidate = item.candidates[0];
+          const current = entries.get(item.key);
+          return !item.conflict && candidate && (current.status !== candidate.status || current.note !== candidate.note);
+        });
+        $("merge-summary").textContent = plan.counts.incoming + "ファイル · 競合せず取り込み " + plan.counts.added +
+          "件 · 内容の選択が必要 " + plan.counts.conflicts + "件 · 現在の内容を維持 " + plan.counts.unchanged + "件";
+        $("merge-auto-details").open = plan.conflicts.length === 0;
+        mergeMessage("");
+        renderMergeAutoItems();
+        renderMergeConflict(false);
+        $("merge-dialog").showModal();
+        $("merge-heading").focus();
+      } catch (error) {
+        if (mergePlan) closeMerge();
+        message("レビューを統合できません。" + error.message + " 現在のレビューは変更していません。", true);
+      } finally {
+        $("merge-review").disabled = Boolean(mergePlan);
+        $("load-review").disabled = Boolean(mergePlan);
+        $("merge-review").textContent = "別のレビューと統合";
+        $("review-merge-input").value = "";
+      }
+    }
+    function applyMerge() {
+      if (!mergePlan) return;
+      try {
+        if (revision !== mergeRevision) throw new Error("確認中に現在のレビューが変更されました。取り消してファイルを選び直してください。");
+        const merged = core.applySessionMerge(mergePlan, mergeResolutions, model);
+        const changed = merged.items.some(entry => {
+          const previous = entries.get(entry.key);
+          return previous.status !== entry.status || previous.note !== entry.note;
+        });
+        if (changed) {
+          session = merged;
+          entries = new Map(session.items.map(entry => [entry.key, entry]));
+          saveProblem = "";
+          markDirty();
+        }
+        closeMerge();
+        renderDetail();
+        renderSummary();
+        renderList();
+        message(changed ? "レビューを統合しました。レビューJSONを保存し、要対応・質問は指摘Markdownで返却できます。" :
+          "すべて現在と同じ記録でした。レビューの変更はありません。", false);
+      } catch (error) {
+        mergeMessage("統合を適用できません。" + error.message + " 現在のレビューは変更していません。");
       }
     }
     function exportFeedback() {
@@ -613,14 +823,75 @@
     $("save-review").addEventListener("click", saveReview);
     $("load-review").addEventListener("click", () => $("review-import").click());
     $("review-import").addEventListener("change", () => importReview($("review-import").files[0]));
+    $("merge-review").addEventListener("click", () => $("review-merge-input").click());
+    $("review-merge-input").addEventListener("change", () => importMerge(Array.from($("review-merge-input").files)));
+    $("merge-cancel").addEventListener("click", cancelMerge);
+    $("merge-close").addEventListener("click", cancelMerge);
+    $("merge-dialog").addEventListener("cancel", event => { event.preventDefault(); cancelMerge(); });
+    $("merge-dialog").addEventListener("close", () => { if (mergePlan) cancelMerge(); });
+    $("merge-apply").addEventListener("click", applyMerge);
+    $("merge-candidates").addEventListener("change", event => {
+      if (!mergePlan || event.target.dataset.mergeCandidate === undefined) return;
+      const candidate = Number(event.target.dataset.mergeCandidate);
+      mergeResolutions[mergePlan.conflicts[mergePosition]] = {candidate};
+      $("merge-custom-fields").hidden = true;
+      mergeMessage("");
+      renderMergeProgress();
+    });
+    $("merge-custom-choice").addEventListener("change", () => {
+      $("merge-custom-fields").hidden = !$("merge-custom-choice").checked;
+      updateMergeCustom();
+      $("merge-custom-status").focus();
+    });
+    $("merge-custom-status").addEventListener("change", updateMergeCustom);
+    $("merge-custom-note").addEventListener("input", updateMergeCustom);
+    $("merge-combine-notes").addEventListener("click", () => {
+      if (!mergePlan) return;
+      try {
+        const item = mergeIndex.get(mergePlan.conflicts[mergePosition]);
+        const combined = core.composeConflictNotes(item);
+        const previous = $("merge-custom-note").value;
+        const next = previous.includes(combined) ? previous : previous ? previous + "\n\n" + combined : combined;
+        if (Array.from(next).length > core.NOTE_LIMIT) {
+          throw new Error("追記するとメモが" + core.NOTE_LIMIT + "文字を超えます。入力中のメモは保持しています。");
+        }
+        $("merge-custom-note").value = next;
+        updateMergeCustom();
+        mergeMessage("");
+        $("merge-custom-status").focus();
+      } catch (error) { mergeMessage(error.message + " 元のメモを確認し、残す内容を入力してください。"); }
+    });
+    $("merge-previous").addEventListener("click", () => { mergePosition -= 1; mergeMessage(""); renderMergeConflict(true); });
+    $("merge-next").addEventListener("click", () => { mergePosition += 1; mergeMessage(""); renderMergeConflict(true); });
+    $("merge-next-unresolved").addEventListener("click", () => {
+      if (!mergePlan) return;
+      for (let offset = 1; offset <= mergePlan.conflicts.length; offset += 1) {
+        const position = (mergePosition + offset) % mergePlan.conflicts.length;
+        if (!mergeChoiceIsValid(mergePlan.conflicts[position])) {
+          mergePosition = position;
+          mergeMessage("");
+          renderMergeConflict(true);
+          break;
+        }
+      }
+    });
+    $("merge-auto-more").addEventListener("click", () => {
+      const oldLimit = mergeAutoLimit;
+      mergeAutoLimit += pageSize;
+      renderMergeAutoItems();
+      const firstAdded = $("merge-auto-list").children[oldLimit];
+      if (firstAdded) firstAdded.focus();
+    });
     $("export-feedback").addEventListener("click", exportFeedback);
     document.addEventListener("keydown", event => {
       if (event.isComposing) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        saveReview();
+        if (mergePlan) mergeMessage("統合を適用してからレビューJSONを保存してください。");
+        else saveReview();
         return;
       }
+      if (mergePlan) return;
       const tag = document.activeElement ? document.activeElement.tagName : "";
       if (event.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
@@ -632,7 +903,7 @@
       }
     });
     window.addEventListener("beforeunload", event => {
-      if (dirty) { event.preventDefault(); event.returnValue = ""; }
+      if (dirty || mergePlan) { event.preventDefault(); event.returnValue = ""; }
     });
     renderContext();
     renderSummary();
@@ -650,7 +921,7 @@
       box.setAttribute("role", "alert");
       box.textContent = "レビュー画面を開始できません。" + error.message + " 元の書き出しファイルで内容を確認してください。";
     }
-    for (const id of ["save-review", "load-review", "export-feedback"]) {
+    for (const id of ["save-review", "load-review", "merge-review", "export-feedback"]) {
       const button = document.getElementById(id);
       if (button) button.disabled = true;
     }

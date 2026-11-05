@@ -26,6 +26,7 @@ MAX_IMAGE_TOTAL_DECODED_BYTES = 2 * 1024 * 1024 * 1024
 CORE_FILES = ("manifest.json", "instructions.md", "annotated.png", "annotations.json")
 MODES = ("single", "beforeAfter", "variants")
 RECT_FIELDS = ("rect", "beforeRect", "afterRect")
+SOURCE_IMAGE_PATH = re.compile(r"source-images/[^/\\\x00-\x1f\x7f]+\.png\Z")
 COORD_MIN, COORD_MAX = -(2 ** 63), 2 ** 63 - 1024
 LIMITATIONS = [
     "Checks file presence, JSON structure and cross-file references; not full JSON Schema validation.",
@@ -72,6 +73,7 @@ class Validator:
         self.inventory_checks = None
         self.issue_text_limit = issue_text_limit
         self.visited_images = set()
+        self.checked_image_metadata = {}
         self.image_checks = dict(checkedFiles=0, failedFiles=0, skippedFiles=0,
                                  aliasesSkipped=0, bytesRead=0, decodedBytesCharged=0, files=[])
 
@@ -227,6 +229,7 @@ class Validator:
             self.image_checks["bytesRead"] += metadata["bytes"]
             self.image_checks["decodedBytesCharged"] += metadata["decodedBytes"]
             self.image_checks["files"].append(dict(path=name, **metadata))
+            self.checked_image_metadata[identity] = metadata
 
     def check_entry(self, name, directory=False):
         image_entry = self.check_images and not directory and type(name) is str and name.lower().endswith(".png")
@@ -350,6 +353,103 @@ class Validator:
         if "note" in truth:
             self.string(truth["note"], "manifest.json.sourceOfTruth.note", empty=True)
 
+    def check_source_image_file(self, name, width, height):
+        """A mapped image must be a direct regular file, never a link or inferred alias.
+
+        Generic legacy file declarations still support internal links. The explicit
+        image contract is stricter: pin source-images itself and open its child
+        without resolving links, including an ancestor swap after JSON validation.
+        PNG bytes are only inspected by the existing opt-in image check.
+        """
+        directory_fd = fd = None
+        try:
+            directory_fd = os.open("source-images", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                                   dir_fd=self.root_fd)
+            fd = os.open(name.split("/")[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=directory_fd)
+            info = os.fstat(fd)
+            if not self.require(stat.S_ISREG(info.st_mode), "invalid_source_image_file", name,
+                                "A mapped source image must be a regular file, not a link or special file."):
+                return
+            self.require(info.st_size > 0, "empty_file", name, "Mapped source image is empty.")
+            metadata = self.checked_image_metadata.get((info.st_dev, info.st_ino))
+            if self.check_images and metadata is not None:
+                self.require((width, height) == (metadata["width"], metadata["height"]),
+                             "source_image_dimension_mismatch", name,
+                             "Mapped source-image dimensions must match the inspected PNG.")
+        except OSError:
+            self.issue("invalid_source_image_file", name,
+                       "Cannot open the mapped source image without following links; check its existence and type.")
+        finally:
+            if fd is not None:
+                os.close(fd)
+            if directory_fd is not None:
+                os.close(directory_fd)
+
+    def source_images(self, data, manifest, variants):
+        """Validate the optional, authoritative image-reference-to-file mapping."""
+        if "sourceImages" not in manifest:
+            return  # Preserve the legacy contract and report for existing bundles.
+        path = "manifest.json.sourceImages"
+        images = self.array(manifest["sourceImages"], path)
+        if not self.require(len(images) <= MAX_DIRECTORY_ENTRIES, "resource_limit", path,
+                            "Source image mapping count limit exceeded."):
+            return
+        files = manifest.get("files")
+        declared = type(files) is list and any(type(entry) is dict and entry.get("name") == "source-images/"
+                                               for entry in files)
+        if images:
+            self.require(declared, "undeclared_source_images", path,
+                         "Mapped source images require a source-images/ declaration in manifest.files.")
+        seen_refs, seen_files = set(), set()
+        for index, image in enumerate(images):
+            location = f"{path}[{index}]"
+            image = self.obj(image, location)
+            fields_valid = self.require(not (image.keys() - {"imageRef", "file", "width", "height"}),
+                                        "source_image_contract", location, "Unsupported source image fields.")
+            reference = self.obj(image.get("imageRef"), location + ".imageRef")
+            fields_valid = self.require(not (reference.keys() - {"kind", "value"}),
+                                        "source_image_contract", location + ".imageRef",
+                                        "Unsupported image reference fields.") and fields_valid
+            kind = self.string(reference.get("kind"), location + ".imageRef.kind")
+            value = self.string(reference.get("value"), location + ".imageRef.value")
+            if self.mode == "variants":
+                belongs = kind == "variant" and variants is not None and value in variants
+            else:
+                roles = ("source",) if self.mode == "single" else ("before", "after") if self.mode == "beforeAfter" else ()
+                belongs = kind == "role" and value in roles
+            reference_valid = self.require(belongs, "missing_image_reference", location + ".imageRef",
+                                           "Source image reference must belong to this mode and its declared variants.")
+            if kind is not None and value is not None:
+                identity = (kind, value)
+                reference_valid = self.require(identity not in seen_refs, "duplicate_source_image_reference",
+                                               location + ".imageRef", "A source image reference must occur only once.") and reference_valid
+                seen_refs.add(identity)
+
+            filename = self.string(image.get("file"), location + ".file")
+            safe_path = filename is not None and SOURCE_IMAGE_PATH.fullmatch(filename) is not None
+            self.require(safe_path, "unsafe_source_image_path", location + ".file",
+                         "Mapped files must be direct source-images/*.png paths without separators or control characters in the filename.")
+            if filename is not None:
+                identity = filename.casefold()
+                safe_path = self.require(identity not in seen_files, "duplicate_source_image_file",
+                                         location + ".file", "A source image filename must be unique ignoring case.") and safe_path
+                seen_files.add(identity)
+
+            width = self.number(image.get("width"), location + ".width", 1, COORD_MAX, integer=True)
+            height = self.number(image.get("height"), location + ".height", 1, COORD_MAX, integer=True)
+            expected = None
+            if reference_valid and self.mode == "single":
+                expected = (data.get("imageWidth"), data.get("imageHeight"))
+            elif reference_valid and self.mode == "variants":
+                variant = variants[value][0]
+                expected = (variant.get("imageWidth"), variant.get("imageHeight"))
+            if expected is not None and width is not None and height is not None:
+                self.require((width, height) == expected, "source_image_dimension_mismatch", location,
+                             "Source image dimensions must agree with its annotation image metadata.")
+            if fields_valid and reference_valid and safe_path and declared and width is not None and height is not None:
+                self.check_source_image_file(filename, width, height)
+
     def payload(self, data, manifest):
         path = "annotations.json"
         version = self.string(data.get("schemaVersion"), path + ".schemaVersion")
@@ -383,6 +483,7 @@ class Validator:
         elif self.mode == "variants":
             self.issue("legacy_variant_metadata", path + ".variants", "Panel metadata is absent; panel existence and dimensions cannot be verified.", "warning")
         self.counts["variants"] = len(variants) if variants is not None else (None if self.mode == "variants" else 0)
+        self.source_images(data, manifest, variants)
         for identifier, (annotation, location) in active.items():
             for key in ("type", "priority", "instruction"):
                 self.string(annotation.get(key), location + "." + key, empty=(key == "instruction"))

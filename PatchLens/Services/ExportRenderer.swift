@@ -267,12 +267,15 @@ struct ExportRenderer {
         // variant-<key>.png を使う（role 名だけだと全コピーが source.png に潰し合う）。
         // ファイルが存在しない asset はスキップし、残りのコピーを続行する（best-effort）。
         var sourceImageCopies: [URL]?
+        // 実 export は同梱 OFF / 全欠落でも空配列を出し、受領側のファイル名推測を止める。
+        var sourceImageMappings: [ManifestRenderer.ManifestSourceImage] = []
+        let canonicalSourceRefs = canonicalSourceImageReferences(in: project)
         if config.includeSourceImages {
             let sourceImagesDir = directory.appendingPathComponent("source-images")
             try FileManager.default.createDirectory(at: sourceImagesDir, withIntermediateDirectories: true)
             var copies: [URL] = []
             var usedFilenames: Set<String> = []
-            for asset in project.images {
+            for (index, asset) in project.images.enumerated() {
                 let srcURL = URL(fileURLWithPath: asset.path)
                 guard FileManager.default.fileExists(atPath: srcURL.path) else { continue }
                 var filename: String
@@ -312,6 +315,10 @@ struct ExportRenderer {
                     try writePNG(masked, to: destURL)
                 }
                 copies.append(destURL)
+                if let imageRef = canonicalSourceRefs[index],
+                   let mapping = sourceImageMapping(for: imageRef, copiedTo: destURL) {
+                    sourceImageMappings.append(mapping)
+                }
             }
             if !copies.isEmpty { sourceImageCopies = copies }
         }
@@ -359,7 +366,8 @@ struct ExportRenderer {
             hasConformance: hasConformance,
             hasSourceImages: hasSourceImages,
             hasHumanSummary: hasHumanSummary,
-            hasHumanAnnotatedImage: hasHumanAnnotatedImage
+            hasHumanAnnotatedImage: hasHumanAnnotatedImage,
+            sourceImages: sourceImageMappings
         ).write(to: manifestPath, options: .atomic)
 
         // README.md: フォルダの入口。どのファイルが書かれたかを見て役割と読む順序を記す（self-describing）。
@@ -383,6 +391,53 @@ struct ExportRenderer {
             humanSummaryPath: humanSummaryPath,
             humanAnnotatedImagePath: humanAnnotatedImagePath,
             humanReadableError: humanReadableError
+        )
+    }
+
+    /// 描画が使う画像だけを、モードの座標参照へ結び付ける。
+    /// 古い文書などに重複 role / モード外の画像があってもコピーは残すが、対応表を曖昧にしない。
+    /// index で選ぶことで同じ ID の画像も区別し、先頭画像が欠落しても後続へ付け替えない。
+    private func canonicalSourceImageReferences(in project: ProjectDocument) -> [Int: ImageRef] {
+        switch project.mode {
+        case .single:
+            guard let index = project.images.firstIndex(where: { $0.role == .source })
+                ?? project.images.indices.first else { return [:] }
+            return [index: ImageRef(kind: .role, value: ImageAsset.Role.source.rawValue)]
+        case .beforeAfter:
+            var references: [Int: ImageRef] = [:]
+            for role in [ImageAsset.Role.before, .after] {
+                if let index = project.images.firstIndex(where: { $0.role == role }) {
+                    references[index] = ImageRef(kind: .role, value: role.rawValue)
+                }
+            }
+            return references
+        case .variants:
+            let keys = project.images.compactMap { $0.variant?.key }
+            let counts = Dictionary(grouping: keys, by: { $0 }).mapValues { $0.count }
+            var references: [Int: ImageRef] = [:]
+            for (index, asset) in project.images.enumerated() {
+                guard let key = asset.variant?.key, !key.isEmpty, counts[key] == 1 else { continue }
+                references[index] = ImageRef(kind: .variant, value: key)
+            }
+            return references
+        }
+    }
+
+    /// 元の ImageAsset の寸法は、外部画像の変更などで古くなり得る。
+    /// マスク・形式変換を終えた実ファイルの metadata から、追加の画素デコードなしで取得する。
+    /// 寸法を確定できないコピーは対応表へ載せず、受領側が別画像へ推測しないようにする。
+    private func sourceImageMapping(
+        for imageRef: ImageRef,
+        copiedTo url: URL
+    ) -> ManifestRenderer.ManifestSourceImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
+        return ManifestRenderer.ManifestSourceImage(
+            imageRef: imageRef, file: "source-images/\(url.lastPathComponent)",
+            width: width, height: height
         )
     }
 

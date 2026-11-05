@@ -101,7 +101,7 @@ export-validation-test: ## 書き出し束の読み取り専用検証CLIを実�
 
 review-test: ## オフラインレビュー生成・記録・指摘出力を検証（Python 3.9+、Node.js 18+、Xcode不要）
 	python3 -B -m unittest discover -s scripts -p 'test_review_export.py'
-	node --test scripts/test_review_core.cjs scripts/test_review_workflow.cjs
+	node --test scripts/test_review_core.cjs scripts/test_review_merge.cjs scripts/test_review_workflow.cjs
 	node --check scripts/review_assets/review_ui.js
 
 run: build ## ビルドしてアプリを起動（CONFIG=Release で Release 版）

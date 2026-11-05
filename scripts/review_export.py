@@ -225,21 +225,28 @@ class ReviewValidator(Validator):
             self.instructions = self.read_regular("instructions.md", MAX_TEXT_BYTES).decode("utf-8")
             self.overview = self.read_image("annotated.png")
             declared = {entry["name"] for entry in manifest["files"]}
-            self.capture_panels(data, source_declared="source-images/" in declared)
+            self.capture_panels(data, source_declared="source-images/" in declared,
+                                source_images=manifest.get("sourceImages"))
         except (ReviewError, FileNotFoundError, UnicodeError) as error:
             if not isinstance(error, ReviewError):
                 error = ReviewError("unreadable_input", "必須ファイルをUTF-8/PNGとして読み込めません。")
             self.review_error = error
             self.issue(error.code, ".", error.message)
 
-    def capture_panels(self, data, *, source_declared):
+    def capture_panels(self, data, *, source_declared, source_images=None):
         mode = data["mode"]
+        # Presence is authoritative, including [] or a partial export. Only old
+        # bundles without this field may use the deliberately narrow filename fallback.
+        mapping = (None if source_images is None else {
+            image["imageRef"]["kind"] + ":" + image["imageRef"]["value"]: image
+            for image in source_images
+        })
         ambiguous = False
         if mode == "variants":
             variants = data.get("variants", [])
             keys = [variant["key"] for variant in variants]
-            ambiguous = (not variants or any(SAFE_VARIANT_KEY.fullmatch(key) is None for key in keys)
-                         or len({key.casefold() for key in keys}) != len(keys))
+            ambiguous = mapping is None and (not variants or any(SAFE_VARIANT_KEY.fullmatch(key) is None for key in keys)
+                                            or len({key.casefold() for key in keys}) != len(keys))
             if not variants:
                 self.warning("missing_panel_metadata", "annotations.json.variants",
                              "旧形式で版の画像情報がないため、全体図と元の座標を表示します。")
@@ -256,11 +263,16 @@ class ReviewValidator(Validator):
                             data["imageWidth"], data["imageHeight"])]
 
         for panel_id, label, filename, width, height in descriptors:
+            mapped_image = mapping.get(panel_id) if mapping is not None else None
+            if mapped_image is not None:
+                filename, width, height = (mapped_image["file"], mapped_image["width"], mapped_image["height"])
             panel = dict(id=panel_id, label=label, width=width, height=height,
                          filename=None, src=None, unavailableReason=None)
             reason, code = None, None
             if not source_declared:
                 code, reason = "source_images_not_included", "元画像は同梱されていません。全体図と座標を確認してください。"
+            elif mapping is not None and mapped_image is None:
+                code, reason = "source_image_not_mapped", "この画像の対応情報は書き出しに含まれていません。全体図と座標を確認してください。"
             elif ambiguous:
                 code, reason = "ambiguous_source_mapping", "版キーの変換や同名衝突で画像の対応を確定できません。全体図と座標を確認してください。"
             else:
@@ -271,7 +283,7 @@ class ReviewValidator(Validator):
                 else:
                     if filename in self.images_with_exif:
                         code, reason = "source_orientation_unverified", "元画像にEXIFメタデータがあり、表示時の向きと元座標の対応を確定できません。全体図と元の座標を確認してください。"
-                    elif mode != "beforeAfter" and (width <= 0 or height <= 0
+                    elif (mapping is not None or mode != "beforeAfter") and (width <= 0 or height <= 0
                             or (width, height) != (image["width"], image["height"])):
                         code, reason = "source_dimension_mismatch", "元画像と注釈の寸法を一致させられません。座標の重ね描画を無効にしました。"
                     else:

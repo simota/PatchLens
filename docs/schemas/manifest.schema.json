@@ -51,6 +51,12 @@
         "scale": { "type": "number", "description": "Logical-to-pixel scale (e.g. 2.0 for Retina). Rects are already in pixels." }
       }
     },
+    "sourceImages": {
+      "type": "array",
+      "description": "Optional explicit mapping from image references to successfully copied source PNGs. Dimensions come from the final copied PNG. A present empty array means no mapped sources; only an absent field permits legacy filename inference. References and filenames must each be unique, including case-insensitive filename collisions. Every entry requires source-images/ in files.",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/sourceImage" }
+    },
     "files": {
       "type": "array",
       "description": "Files actually written to the package (existence-conditional, mirrors README).",
@@ -134,6 +140,37 @@
     }
   },
   "$defs": {
+    "sourceImage": {
+      "type": "object",
+      "required": ["imageRef", "file", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "imageRef": { "$ref": "#/$defs/sourceImageReference" },
+        "file": {
+          "type": "string",
+          "pattern": "^source-images/[^/\\\\\\u0000-\\u001F\\u007F]+\\.png(?![\\s\\S])",
+          "description": "Final flat relative PNG filename after sanitizing and collision renaming; never an original path or URL."
+        },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "sourceImageReference": {
+      "type": "object",
+      "required": ["kind", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["role", "variant"] },
+        "value": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "role" } } },
+          "then": { "properties": { "value": { "enum": ["source", "before", "after"] } } }
+        }
+      ],
+      "description": "Uses the same ImageRef as correspondence endpoints. Single permits role=source, beforeAfter permits role=before/after, and variants permits a declared variant key."
+    },
     "pixelRect": {
       "type": "object",
       "required": ["x", "y", "width", "height"],

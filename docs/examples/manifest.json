@@ -16,7 +16,16 @@
     { "name": "manifest.json", "role": "this file — machine-readable consumption contract" },
     { "name": "instructions.md", "role": "LLM-facing change instructions; each item has a stable ID (A1, A2 ...)" },
     { "name": "annotated.png", "role": "visual reference with annotation IDs burned in" },
-    { "name": "annotations.json", "role": "structured annotation geometry (rects in image pixels, origin top-left)" }
+    { "name": "annotations.json", "role": "structured annotation geometry (rects in image pixels, origin top-left)" },
+    { "name": "source-images/", "role": "original, un-annotated screenshots" }
+  ],
+  "sourceImages": [
+    {
+      "imageRef": { "kind": "role", "value": "source" },
+      "file": "source-images/source.png",
+      "width": 1440,
+      "height": 900
+    }
   ],
   "readOrder": [
     "manifest.json",
