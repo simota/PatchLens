@@ -144,6 +144,100 @@ final class PatchLensUITests: XCTestCase {
         relaunched.terminate()
     }
 
+    /// The real Output control must persist the sharing choice and drive the exported files.
+    @MainActor
+    func testSourceImagesToggleSupportsKeyboardSaveReopenAndExport() throws {
+        let runID = UUID().uuidString
+        let app = launchApp(runID: runID)
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        maximize(window: window)
+        let artifactRoot = try artifactRoot(advertisedBy: app, runID: runID)
+        let originalURL = artifactRoot.appendingPathComponent("fixture.png")
+        let originalBytes = try Data(contentsOf: originalURL)
+
+        let toggle = sourceImagesToggle(in: app)
+        XCTAssertTrue(waitForValue("0", on: toggle), "The saved UI-test fixture starts with source copies disabled")
+        XCTAssertEqual(toggle.label, "Include source images")
+        toggle.click()
+        XCTAssertTrue(waitForValue("1", on: toggle))
+        // After clicking the control, Space must operate that focused checkbox in both directions.
+        toggle.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(waitForValue("0", on: toggle))
+        toggle.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(waitForValue("1", on: toggle))
+        attachScreenshot(of: window, named: "Output — source images enabled")
+
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(waitForSourceImagesSetting(artifactRoot: artifactRoot, enabled: true))
+        app.terminate()
+
+        let relaunched = launchApp(runID: runID)
+        defer { relaunched.terminate() }
+        let relaunchedWindow = relaunched.windows.firstMatch
+        XCTAssertTrue(relaunchedWindow.waitForExistence(timeout: 10))
+        maximize(window: relaunchedWindow)
+        XCTAssertTrue(waitForValue("1", on: sourceImagesToggle(in: relaunched)),
+                      "Reopening the saved project must restore the sharing choice")
+        let exportButton = relaunched.buttons["export-button"]
+        assertVisible(exportButton, in: relaunchedWindow)
+        exportButton.click()
+        XCTAssertTrue(relaunched.staticTexts["ui-test-export-complete"].waitForExistence(timeout: 20))
+
+        let folders = try FileManager.default.contentsOfDirectory(
+            at: artifactRoot.appendingPathComponent("Exports", isDirectory: true),
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ).filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+        XCTAssertEqual(folders.count, 1)
+        let folder = try XCTUnwrap(folders.first)
+        for name in ["annotated.png", "annotations.json", "instructions.md", "manifest.json", "README.md"] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path),
+                          "Changing source-image sharing must preserve \(name)")
+        }
+        let copy = try Data(contentsOf: folder.appendingPathComponent("source-images/source.png"))
+        XCTAssertEqual(Array(copy.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10], "The source copy must be a real PNG")
+        let manifestData = try Data(contentsOf: folder.appendingPathComponent("manifest.json"))
+        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
+        let files = try XCTUnwrap(manifest["files"] as? [[String: Any]])
+        XCTAssertTrue(files.contains { $0["name"] as? String == "source-images/" })
+        let readme = try String(contentsOf: folder.appendingPathComponent("README.md"), encoding: .utf8)
+        XCTAssertTrue(readme.contains("`source-images/`"))
+        XCTAssertEqual(try Data(contentsOf: originalURL), originalBytes, "Sharing a copy must preserve the original")
+    }
+
+    @MainActor
+    private func sourceImagesToggle(in app: XCUIApplication) -> XCUIElement {
+        let toggle = app.checkBoxes["include-source-images-toggle"]
+        if !toggle.exists {
+            let output = app.descendants(matching: .any).matching(identifier: "output-options").firstMatch
+            XCTAssertTrue(output.waitForExistence(timeout: 5))
+            makeHittable(output, in: app)
+            XCTAssertTrue(output.isHittable)
+            output.click()
+        }
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        makeHittable(toggle, in: app)
+        assertVisible(toggle, in: app.windows.firstMatch)
+        return toggle
+    }
+
+    private func waitForSourceImagesSetting(artifactRoot: URL, enabled: Bool) -> Bool {
+        let url = artifactRoot
+            .appendingPathComponent("MVP.patchlens", isDirectory: true)
+            .appendingPathComponent("project.json")
+        let predicate = NSPredicate { _, _ in
+            guard let data = try? Data(contentsOf: url),
+                  let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let config = payload["exportConfig"] as? [String: Any]
+            else { return false }
+            return config["includeSourceImages"] as? Bool == enabled
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    }
+
     @MainActor
     private func launchApp(runID: String) -> XCUIApplication {
         let app = XCUIApplication()

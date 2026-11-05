@@ -14,7 +14,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し
 - `.patchlens` パッケージによるローカル保存
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
-- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査に対応）
+- Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査・未記載ファイルの検査に対応）
 
 ## 必要な環境
 
@@ -66,7 +66,16 @@ build/Build/Products/Debug/patchlens verify \
 `make cli-test` は CLI 本体をビルドし、合成プロジェクトでプロセスとしての契約を検証します。
 コミット済みの golden JSON は更新しません。意図的に期待値を再生成する場合は `make verify-fixtures` を使います。
 
-## 受け取った書き出しフォルダを確認する
+## 共有する画像の同梱設定
+
+Inspector の **Output → Include source images** で、`source-images/` に別のスクリーンショットPNGを
+同梱するか選べます。既定は従来どおりONです。設定はプロジェクトに保存され、Undo / Redoの対象になります。
+ONのコピーには、設定されているマスクを適用します。原本の画像ファイルは変更しません。
+
+OFFにしても、`annotated.png` や有効にした人間向け画像にはスクリーンショットが含まれます。
+画像を匿名化する設定ではないため、共有前に実際の出力とマスクを確認してください。
+
+## 書き出しフォルダを共有前・受領時に確認する
 
 書き出したフォルダをコピー・共有した後、実装に使う前に欠損やデータの食い違いを確認できます。
 macOS / Linux の Python 3.9 以降で、標準ライブラリだけを使います。macOS アプリのビルドや起動は必要ありません。
@@ -96,6 +105,22 @@ JSONの `instructionChecks.completed` は追加検査を実行できたか、`pa
 通常の注釈の不足は警告、画像間対応の空の指示文はエラーです。既存の整合性検査でエラーがある場合は
 指示検査を実行せず、未実行と明示します。この機能は文章の意味・Markdownとの一致・画面の見た目を判定せず、
 アプリのVisual Preflight全体を置き換えるものではありません。
+
+共有前に、コピーや追記で混入した未記載の画像・隠しファイル・古い成果物を確認する場合は
+`--check-inventory` を指定します。`manifest.json` にないファイルやディレクトリを警告し、
+`--strict` を併用すると受け入れ失敗になります。入口の `README.md` は既存契約上の例外として許容します。
+
+```sh
+python3 scripts/validate_export.py "/path/to/PatchLens-export" --check-inventory --strict --json
+# 画像・指示・ファイル構成をまとめて検査する
+python3 scripts/validate_export.py artifacts/promo/assets/export --check-images --check-instructions --check-inventory --strict
+```
+
+未記載のディレクトリ内やリンク先は読み込みません。宣言された `source-images/` などは
+ディレクトリ単位で含まれるため、その中の個々の画像が必要か、機密情報を含むかまでは判定できません。
+`inventoryChecks.completed` は定義した範囲を列挙できたか、`passed` はその検査に指摘がなかったかを示します。
+自動削除は行いません。報告された内容を確認して整理し、同じコマンドで再検査してください。
+JSONをファイルへ保存する場合は、検査対象のフォルダの外へ出力してください。
 
 `manifest.json` に記載されたファイルの存在、`annotations.json` とのモード・寸法・注釈 ID・座標の一致、
 注釈間や版間の参照を読み取り専用で検査します。終了コードは `0` が検査範囲内で整合、`1` が不整合・

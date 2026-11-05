@@ -123,6 +123,15 @@ struct InspectorView: View {
                     Text("≈ \(preset.outputWidth * Int(preset.outputScale)) px wide")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Toggle("Include source images", isOn: Binding(
+                        get: { viewModel.project.exportConfig.includeSourceImages },
+                        set: { viewModel.updateIncludeSourceImages($0) }
+                    ))
+                    .accessibilityIdentifier("include-source-images-toggle")
+                    Text("Adds separate PNG copies in source-images/ with configured masks applied. Annotated outputs still contain screenshots.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Toggle("Add Japanese review files", isOn: Binding(
                         get: { viewModel.project.exportConfig.includeHumanReadable },
                         set: { viewModel.updateIncludeHumanReadable($0) }
@@ -133,6 +142,7 @@ struct InspectorView: View {
                 } label: {
                     disclosureLabel("Output", systemImage: "square.and.arrow.up", summary: outputSummary)
                 }
+                .accessibilityIdentifier("output-options")
 
                 DisclosureGroup(isExpanded: $isStyleExpanded) {
                     directiveSectionBody
@@ -309,7 +319,10 @@ struct InspectorView: View {
 
     private var outputSummary: String {
         let quality = qualityLabel(viewModel.project.exportConfig.quality)
-        return viewModel.project.exportConfig.includeHumanReadable ? "\(quality) · Japanese" : quality
+        let sources = viewModel.project.exportConfig.includeSourceImages ? "Sources" : "No sources"
+        var parts = [quality, sources]
+        if viewModel.project.exportConfig.includeHumanReadable { parts.append("Japanese") }
+        return parts.joined(separator: " · ")
     }
 
     private var styleSummary: String {

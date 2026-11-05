@@ -22,6 +22,14 @@ extension ProjectViewModel {
         project.exportConfig.applyQuality(quality)
     }
 
+    /// ソース画像コピーの同梱を切り替える。直前の入力とは別の Undo ステップとして扱う。
+    func updateIncludeSourceImages(_ value: Bool) {
+        guard project.exportConfig.includeSourceImages != value else { return }
+        commitUndoCheckpoint()
+        project.exportConfig.includeSourceImages = value
+        commitUndoCheckpoint()
+    }
+
     /// 人間向け並出力フラグ（`human_summary.md` / `human_annotated.png`、docs/spec/18）。
     func updateIncludeHumanReadable(_ value: Bool) {
         project.exportConfig.includeHumanReadable = value

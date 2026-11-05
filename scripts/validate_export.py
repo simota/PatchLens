@@ -55,7 +55,8 @@ def reject_constant(value):
 
 
 class Validator:
-    def __init__(self, folder, *, check_images=False, check_instructions=False, issue_text_limit=None):
+    def __init__(self, folder, *, check_images=False, check_instructions=False,
+                 check_inventory=False, issue_text_limit=None):
         self.folder = Path(folder)
         self.root = None
         self.root_fd = None
@@ -67,6 +68,8 @@ class Validator:
         self.check_images = check_images
         self.check_instructions = check_instructions
         self.instruction_checks = None
+        self.check_inventory = check_inventory
+        self.inventory_checks = None
         self.issue_text_limit = issue_text_limit
         self.visited_images = set()
         self.image_checks = dict(checkedFiles=0, failedFiles=0, skippedFiles=0,
@@ -448,12 +451,23 @@ class Validator:
                 self.manifest(manifest)
                 if annotations is not None:
                     self.payload(annotations, manifest)
-                    if self.check_instructions and not any(i["severity"] == "error" for i in self.issues):
+                    base_checks_passed = not any(i["severity"] == "error" for i in self.issues)
+                    if self.check_instructions and base_checks_passed:
                         # Reuse the validated payload. Do not reopen files or run semantic
                         # rules on malformed/inconsistent data (including failed PNG checks).
                         from instruction_validation import inspect_instructions
                         self.instruction_checks = inspect_instructions(
                             annotations, mode=self.mode, emit=self.issue)
+                    if self.check_inventory and base_checks_passed:
+                        from inventory_validation import inspect_inventory
+
+                        def emit_inventory_issue(code, path, message, severity):
+                            recorded = len(self.issues) < MAX_ISSUES
+                            self.issue(code, path, message, severity)
+                            return recorded
+
+                        self.inventory_checks = inspect_inventory(
+                            self.root_fd, manifest["files"], emit=emit_inventory_issue)
         except (OSError, ValueError, RuntimeError) as error:
             self.issue("unreadable_folder", ".", f"Cannot inspect export folder ({type(error).__name__}).")
         finally:
@@ -483,11 +497,25 @@ class Validator:
                 "Move destination requirements are checked only in single mode; before/after and variant moves "
                 "need mode-specific review. This is not the complete native Visual Preflight.",
             ])
+        if self.check_inventory:
+            report["inventoryChecks"] = self.inventory_checks if self.inventory_checks is not None else dict(
+                checkVersion="1.0", completed=False, passed=False, checkedDirectories=0,
+                checkedEntries=0, unlistedEntries=0, warningCount=0, errorCount=0,
+                skipReason="Existing export checks failed; resolve the reported errors and run again.")
+            limitations.extend([
+                "Inventory checks compare the export root and parents of explicitly declared files; "
+                "README.md is implicitly declared. Unlisted entries are warnings; use --strict to reject them.",
+                "Declared directories include their contents as a group; individual contents are not matched to the manifest. "
+                "Unlisted directories and symbolic links are not followed; required parent symbolic links make the check incomplete.",
+                "Inventory counts cover successfully enumerated directories only. Resource or diagnostic limits make the check incomplete. "
+                "This does not detect sensitive content, completed redaction, stale files inside declared directories, or authenticity.",
+            ])
         return report
 
 
-def validate_export(folder, *, check_images=False, check_instructions=False):
-    return Validator(folder, check_images=check_images, check_instructions=check_instructions).run()
+def validate_export(folder, *, check_images=False, check_instructions=False, check_inventory=False):
+    return Validator(folder, check_images=check_images, check_instructions=check_instructions,
+                     check_inventory=check_inventory).run()
 
 
 def apply_policy(report, strict):
@@ -497,11 +525,12 @@ def apply_policy(report, strict):
     return passed
 
 
-def validate_batch(folders, *, check_images=False, check_instructions=False, strict=False):
+def validate_batch(folders, *, check_images=False, check_instructions=False, check_inventory=False, strict=False):
     results = []
     for folder in folders:
         report = Validator(folder, check_images=check_images,
                            check_instructions=check_instructions,
+                           check_inventory=check_inventory,
                            issue_text_limit=MAX_BATCH_DIAGNOSTIC_CHARS).run()
         apply_policy(report, strict)
         results.append(dict(folder=folder, report=report))
@@ -537,6 +566,15 @@ def print_report(report):
                   f"{checks['warningCount']} warnings; {checks['errorCount']} errors.")
         else:
             print("Instruction checks: NOT RUN (existing export checks failed; fix the errors and retry).")
+    if "inventoryChecks" in report:
+        checks = report["inventoryChecks"]
+        if "skipReason" in checks:
+            print("Inventory checks: NOT RUN (existing export checks failed; fix the errors and retry).")
+        else:
+            result = "PASS" if checks["passed"] else "ISSUES FOUND" if checks["completed"] else "INCOMPLETE"
+            print(f"Inventory checks: {result}; {checks['checkedDirectories']} directories; "
+                  f"{checks['checkedEntries']} entries; {checks['unlistedEntries']} unlisted; "
+                  f"{checks['warningCount']} warnings; {checks['errorCount']} errors.")
     for item in report["issues"]:
         # ascii() also keeps hostile filesystem names from injecting terminal control sequences.
         print(f"[{item['severity']} {item['code']}] {ascii(item['path'])}: {ascii(item['message'])}")
@@ -544,8 +582,27 @@ def print_report(report):
         print("Scope: " + limitation)
 
 
+def escape_terminal_controls(value):
+    """表示だけを安全化する。実際の引数やファイル名は変更しない。"""
+    directional_and_line_controls = "\u061c\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+    return "".join(character.encode("unicode_escape").decode("ascii")
+                   if (ord(character) < 32 or 127 <= ord(character) <= 159
+                       or 0xD800 <= ord(character) <= 0xDFFF
+                       or character in directional_and_line_controls)
+                   else character for character in value)
+
+
+class SafeArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.prog = escape_terminal_controls(self.prog)
+
+    def error(self, message):
+        super().error(escape_terminal_controls(message))
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="PatchLens export 束の整合性を読み取り専用で検証します。",
+    parser = SafeArgumentParser(description="PatchLens export 束の整合性を読み取り専用で検証します。",
         epilog="manifest 1.0.0 / annotation schema <= 1.5.0。旧版の省略された追加配列は空として扱います。"
                "JSON: 各16 MiB、最大64階層。宣言済みディレクトリ内は最大10,000項目。"
                "最大32束、入力順に逐次検査（重複も別結果）。batch診断は各field最大2,048文字。"
@@ -557,6 +614,9 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="警告でもexit 1にする（validとwarningの意味は変えずpolicyを追加）")
     parser.add_argument("--check-images", action="store_true", help="宣言された静止PNGの構造・CRC・圧縮行を資源上限付きで追加検査（APNG未対応、表示やマスク完了の保証なし）")
     parser.add_argument("--check-instructions", action="store_true", help="構造化指示の説明・対象領域・型別必須項目を追加検査（警告を不合格にするには --strict、文章の意味は対象外）")
+    # inventory 追加前には instructions の一意な省略だったため、その意味を保つ。
+    parser.add_argument("--check-in", action="store_true", dest="check_instructions", help=argparse.SUPPRESS)
+    parser.add_argument("--check-inventory", action="store_true", help="共有フォルダのmanifest未記載entryを追加検査（READMEは許容、宣言directoryは内容を包括、警告の拒否には --strict）")
     args = parser.parse_args(argv)
     if len(args.export_folder) > MAX_EXPORT_FOLDERS:
         parser.error(f"at most {MAX_EXPORT_FOLDERS} export folders may be checked at once")
@@ -564,11 +624,13 @@ def main(argv=None):
         batch = len(args.export_folder) > 1
         if batch:
             report = validate_batch(args.export_folder, check_images=args.check_images,
-                                    check_instructions=args.check_instructions, strict=args.strict)
+                                    check_instructions=args.check_instructions,
+                                    check_inventory=args.check_inventory, strict=args.strict)
             passed = report["policyPassed"]
         else:
             report = validate_export(args.export_folder[0], check_images=args.check_images,
-                                     check_instructions=args.check_instructions)
+                                     check_instructions=args.check_instructions,
+                                     check_inventory=args.check_inventory)
             passed = apply_policy(report, args.strict)
         # Wait for every result before emitting output. An interrupt never fabricates a completed batch.
         if args.json:
