@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "patchlens-review",
+  "bundleFingerprint": "sha256:144a9562e8d2c5db6d082cc2d16d0914a1d7af2bbdf20532a6aa21e2f87dbd94",
+  "items": [
+    {
+      "key": "annotation:A1",
+      "status": "question",
+      "note": "サインインボタン上の余白は、指定どおり24pxとして実装する理解でよいですか？"
+    },
+    {
+      "key": "annotation:A4",
+      "status": "reviewed",
+      "note": "ロゴの形・配色・余白を維持する条件を確認しました。実装結果の検証記録ではありません。"
+    }
+  ]
+}

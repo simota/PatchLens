@@ -15,6 +15,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - `.patchlens` パッケージによるローカル保存
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
 - Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査・未記載ファイルの検査に対応）
+- 書き出しから単独HTMLを生成するオフラインレビュー（検索・絞り込み・対象確認、レビューJSONでの再開、指摘Markdownの返却）
 
 ## 必要な環境
 
@@ -48,6 +49,7 @@ make test
 | `make cli-test` | 実 CLI の終了コード・標準出力・標準エラーを5つの golden シナリオと不正入力で検証 |
 | `make cli-driver-test` | CLI 検証スクリプトの回帰テストを実行（Python 3、Xcode 不要） |
 | `make export-validation-test` | 書き出し束の検証 CLI の回帰テストを実行（Python 3、Xcode 不要） |
+| `make review-test` | オフラインレビューの生成・記録・指摘出力を検証（Python 3.9+、Node.js 18+、Xcode 不要） |
 | `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
 
 Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
@@ -134,6 +136,33 @@ JSONをファイルへ保存する場合は、検査対象のフォルダの外�
 
 人間向けの出力を有効にすると、`human_summary.md` から全体のデザイン方針と画像間の対応も確認できます。
 複数 variant の変更禁止項目には、対象版と版ごとの座標を表示します。
+
+## 受け取った指示をオフラインでレビューする
+
+書き出しを受け取った人は、注釈・画像間の対応・全体方針を検索し、対象画像と照合して、
+項目ごとに確認状態と指摘を記録できます。Macアプリを起動せず、既存のexportからHTMLを生成します。
+生成処理はmacOS/LinuxのPython 3.9以降と標準ライブラリで動作します。
+
+```sh
+python3 scripts/review_export.py "/path/to/PatchLens-export" --output "/path/to/review.html"
+# 機械可読の結果を取得する
+python3 scripts/review_export.py "/path/to/PatchLens-export" --output "/path/to/another-review.html" --json
+```
+
+出力先は元のexportフォルダの外に、新しい `.html` ファイルとして指定してください。
+生成したHTMLには必要な画像・データ・コードを埋め込むため、別の場所へ移しても通信なしで利用できます。
+画像・指示のコピーを含むので、共有範囲は元の書き出しと同じように確認してください。
+
+HTMLを開き、項目を検索・絞り込み、「未確認」「確認済み」「要対応」「質問」とメモを記録します。
+**レビューJSONを保存**しておけば、同じ書き出しの画面へ読み込んで再開できます。
+「要対応」「質問」にメモを付けて **指摘をMarkdownに** を選ぶと、未解決の指摘を元のID付きで返せます。
+フィルタで非表示の指摘も対象にし、元の変更禁止条件・全体方針・修正指示の原文を保持します。
+自動Verifyの合否ではなく、人間の確認記録です。元のプロジェクトを自動変更しません。
+
+元画像がない場合や版キーと画像の対応が確定しない場合も、全体図と座標・指示を確認できます。
+その場合は誤った画像へ矩形を重ねず、理由を表示します。
+仕様・保存形式・上限・ブラウザでの受入確認は [オフラインレビュー仕様](docs/spec/20_offline_review.md) を参照してください。
+実行した検証と未検証項目は [機能評価](docs/audits/2026-11-05-offline-review.md) に記録しています。
 
 ## サンプルとドキュメント
 

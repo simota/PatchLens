@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patchlens.local/schemas/review_session.schema.json",
+  "title": "PatchLens human review session",
+  "description": "Human review notes bound to one export. The importer additionally enforces a known bundle fingerprint and item keys, key uniqueness, valid Unicode, and a 4 MiB UTF-8 limit. This is not a conformance verdict or a project document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "bundleFingerprint", "items"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "kind": { "const": "patchlens-review" },
+    "bundleFingerprint": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "items": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "status", "note"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^(annotation|correspondence|directive):",
+            "description": "A key that exists in this exact review model. The generator also bounds the complete key to 256 UTF-8 bytes."
+          },
+          "status": { "enum": ["unreviewed", "reviewed", "needsChanges", "question"] },
+          "note": { "type": "string", "maxLength": 4000 }
+        }
+      }
+    }
+  }
+}

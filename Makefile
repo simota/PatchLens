@@ -15,7 +15,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -98,6 +98,11 @@ cli-driver-test: ## CLI契約検証スクリプトの検出能力を合成プロ
 
 export-validation-test: ## 書き出し束の読み取り専用検証CLIを実データ・異常入力で検証（Xcode不要）
 	python3 -B -m unittest discover -s scripts -p 'test_*validation.py'
+
+review-test: ## オフラインレビュー生成・記録・指摘出力を検証（Python 3.9+、Node.js 18+、Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_review_export.py'
+	node --test scripts/test_review_core.cjs scripts/test_review_workflow.cjs
+	node --check scripts/review_assets/review_ui.js
 
 run: build ## ビルドしてアプリを起動（CONFIG=Release で Release 版）
 	open "$(APP)"

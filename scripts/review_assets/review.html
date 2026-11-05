@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="@@CSP@@">
+  <meta name="color-scheme" content="light">
+  <title>@@TITLE@@ — PatchLens Review</title>
+  <style>@@STYLE@@</style>
+</head>
+<body>
+  <a class="skip-link" href="#review-workspace">レビュー内容へ移動</a>
+  <header class="page-header">
+    <div class="header-heading">
+      <p class="eyebrow"><span class="brand">PatchLens</span><span class="offline-label">オフラインレビュー</span></p>
+      <h1 id="project-title">PatchLens Review</h1>
+      <p id="project-goal" class="project-goal" tabindex="0" aria-label="画面の目的"></p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="save-review" class="button primary">レビューJSONを保存</button>
+      <button type="button" id="load-review" class="button">JSONを読み込む</button>
+      <button type="button" id="export-feedback" class="button">指摘をMarkdownに</button>
+      <input type="file" id="review-import" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="page-content">
+    <noscript><p class="message error">このレビュー画面の操作にはJavaScriptが必要です。元のinstructions.md、annotations.json、annotated.pngでも内容を確認できます。</p></noscript>
+    <div id="app-message" class="message" role="status" aria-live="polite" hidden></div>
+    <section class="review-summary" aria-label="レビューの進捗">
+      <div class="summary-counts" id="summary-counts"></div>
+      <p id="save-state" class="save-state" aria-live="polite">レビューはJSONに保存して再開できます。</p>
+    </section>
+    <div class="review-guide">
+      <p>確認状態とメモは、人が記録するレビューです。自動Verifyの判定ではありません。</p>
+      <a href="#review-context">保護条件・全体方針・原文を確認</a>
+    </div>
+
+    <main class="review-layout" id="review-workspace" tabindex="-1">
+      <aside class="list-panel panel" aria-labelledby="list-heading">
+        <div class="list-header">
+          <h2 id="list-heading">レビュー項目</h2>
+          <button id="next-unreviewed" type="button" class="text-button">次の未確認 →</button>
+        </div>
+        <div class="filter-controls">
+          <label for="search-input" class="field-label">ID・指示・メモを検索 <kbd>/</kbd></label>
+          <input id="search-input" class="search-input" type="search" placeholder="A1、ボタン、余白…" autocomplete="off" spellcheck="false">
+          <div class="filter-grid">
+            <label class="select-field">確認状態
+              <select id="status-filter" name="status">
+                <option value="">すべて</option>
+                <option value="unreviewed">未確認</option>
+                <option value="reviewed">確認済み</option>
+                <option value="needsChanges">要対応</option>
+                <option value="question">質問</option>
+              </select>
+            </label>
+            <label class="select-field">優先度
+              <select id="priority-filter" name="priority"><option value="">すべて</option></select>
+            </label>
+          </div>
+          <details class="extra-filters" id="extra-filters">
+            <summary>詳しい絞り込み <span id="extra-filter-count"></span></summary>
+            <div class="filter-grid">
+              <label class="select-field">項目の種類
+                <select id="kind-filter" name="kind">
+                  <option value="">すべて</option>
+                  <option value="annotation">注釈</option>
+                  <option value="correspondence">画像間の対応</option>
+                  <option value="directive">全体方針</option>
+                </select>
+              </label>
+              <label class="select-field">変更の種類
+                <select id="type-filter" name="type"><option value="">すべて</option></select>
+              </label>
+              <label class="select-field">対象画像・版
+                <select id="panel-filter" name="panelId"><option value="">すべて</option></select>
+              </label>
+              <label class="select-field">保護条件
+                <select id="protection-filter" name="protection">
+                  <option value="">すべて</option>
+                  <option value="protected">変更禁止のみ</option>
+                  <option value="changes">変更禁止以外</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        </div>
+        <div class="list-count-row">
+          <p id="result-count" aria-live="polite"></p>
+          <button type="button" id="clear-filters" class="text-button">条件をクリア</button>
+        </div>
+        <div class="result-scroll">
+          <ol id="item-list" class="item-list" aria-label="絞り込んだレビュー項目"></ol>
+          <p id="empty-results" class="empty-state" hidden>一致する項目がありません。検索語や絞り込み条件を変更してください。</p>
+          <button type="button" id="more-results" class="button more-results" hidden>さらに表示</button>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <section class="viewer-panel panel" aria-labelledby="viewer-heading">
+          <div class="panel-heading"><h2 id="viewer-heading">画像で確認</h2><span id="mode-badge" class="subtle-badge"></span></div>
+          <div class="viewer-controls">
+            <label class="select-field image-select">表示する画像
+              <select id="image-panel"><option value="overview">全体図 · annotated.png</option></select>
+            </label>
+            <div class="view-actions" role="group" aria-label="画像の表示範囲">
+              <button type="button" id="fit-image" class="button small" aria-pressed="true">画像全体</button>
+              <button type="button" id="focus-region" class="button small" aria-pressed="false" disabled>選択領域を拡大</button>
+            </div>
+          </div>
+          <p id="viewer-notice" class="viewer-notice"></p>
+          <div class="image-stage" id="image-stage">
+            <svg id="image-canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="image-title image-description" preserveAspectRatio="xMidYMid meet">
+              <title id="image-title">書き出された画面</title>
+              <desc id="image-description">レビューする画面の全体図です。</desc>
+              <image id="screenshot-image" x="0" y="0" preserveAspectRatio="none"></image>
+              <g id="target-overlays"></g>
+            </svg>
+          </div>
+          <p id="image-caption" class="image-caption"></p>
+        </section>
+
+        <section class="detail-panel panel" id="selected-detail" aria-labelledby="selected-heading" tabindex="-1">
+          <div class="panel-heading"><h2 id="selected-heading">項目を選択</h2><span id="selected-kind" class="subtle-badge"></span></div>
+          <p id="selection-outside-filter" class="selection-notice" hidden>編集中の項目は、現在の絞り込み結果に含まれていません。メモは保持されています。</p>
+          <div id="item-detail-content" hidden>
+            <div id="selected-badges" class="badge-row"></div>
+            <p id="selected-instruction" class="selected-instruction"></p>
+            <section id="variant-instruction" class="variant-instruction" hidden aria-labelledby="variant-instruction-heading">
+              <h3 id="variant-instruction-heading">この版への指示</h3>
+              <p id="variant-instruction-text"></p>
+              <p class="variant-instruction-note">この版では、上の共通指示よりこちらの指示を優先します。</p>
+            </section>
+            <div id="selected-fields"></div>
+            <div id="target-list" class="target-list"></div>
+            <div id="selected-relations" class="selected-relations"></div>
+
+            <section class="review-form" aria-labelledby="review-form-heading">
+              <h3 id="review-form-heading">この項目のレビュー</h3>
+              <label class="select-field" for="review-status">確認状態
+                <select id="review-status">
+                  <option value="unreviewed">未確認</option>
+                  <option value="reviewed">確認済み</option>
+                  <option value="needsChanges">要対応</option>
+                  <option value="question">質問</option>
+                </select>
+              </label>
+              <label for="review-note" class="field-label">メモ・指摘内容</label>
+              <textarea id="review-note" rows="5" maxlength="8000" placeholder="気になった点、修正してほしい内容、確認したいこと…" aria-describedby="note-help note-count"></textarea>
+              <div class="note-meta"><p id="note-help">「要対応」「質問」は、メモとともにMarkdownへ出力できます。</p><p id="note-count"></p></div>
+              <button type="button" id="review-and-next" class="button">確認済みにして次へ</button>
+            </section>
+
+            <details class="raw-details"><summary>元の構造化情報</summary><pre id="selected-json" tabindex="0" aria-label="選択項目の構造化情報"></pre></details>
+          </div>
+          <p id="empty-detail" class="empty-state">左の一覧から、確認する項目を選んでください。</p>
+        </section>
+      </div>
+    </main>
+
+    <section id="review-context" class="context-section" aria-labelledby="context-heading">
+      <div class="context-heading"><h2 id="context-heading">保護条件・全体方針・原文</h2><p>絞り込みに関係なく、書き出し全体の条件を確認できます。</p></div>
+      <div class="context-grid">
+        <details class="context-card panel" id="protected-context"><summary>変更禁止 <span id="protected-count" class="count-badge"></span></summary><div id="protected-list" class="context-list"></div></details>
+        <details class="context-card panel" id="directive-context"><summary>全体方針 <span id="directive-count" class="count-badge"></span></summary><div id="directive-list" class="context-list"></div></details>
+        <details class="context-card panel" id="relations-context"><summary>注釈間の関係 <span id="relations-count" class="count-badge"></span></summary><div id="relations-list" class="context-list"></div></details>
+        <details class="context-card panel" id="excluded-context"><summary>除外された項目 <span id="excluded-count" class="count-badge"></span></summary><div id="excluded-list" class="context-list"></div></details>
+        <details class="context-card panel" id="original-context"><summary>元の修正指示 · instructions.md</summary><pre id="original-instructions" class="original-instructions" tabindex="0" aria-label="修正指示の原文"></pre></details>
+        <details class="context-card panel" id="identity-context"><summary>書き出しの識別情報</summary><dl id="source-of-truth" class="detail-fields"></dl><p class="context-note">レビューJSONは、同じ書き出しの内容にだけ読み込めます。</p><code id="bundle-fingerprint" class="fingerprint"></code></details>
+      </div>
+      <details id="generation-warnings" class="warnings panel" hidden><summary>表示に関する確認事項 <span id="warning-count"></span></summary><ul id="warning-list"></ul></details>
+    </section>
+    <footer class="page-footer"><p>PatchLens Review · 画像・指示・レビューの処理はこのページ内で完結します。</p><p>メモを残すには、閉じる前にレビューJSONを保存してください。</p></footer>
+  </div>
+  <script id="review-data" type="application/json">@@DATA@@</script>
+  <script>@@CORE@@</script>
+  <script>@@APP@@</script>
+</body>
+</html>

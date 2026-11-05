@@ -31,6 +31,7 @@ jobs:
           make cli-driver-test
           make distribution-signing-test
           make export-validation-test
+          make review-test
 
   test:
     name: Unit, acceptance, and UI tests
@@ -65,6 +66,7 @@ jobs:
           make distribution-signing-test 2>&1 | tee artifacts/distribution-signing-test.log
           make cli-driver-test 2>&1 | tee artifacts/cli-driver-test.log
           make export-validation-test 2>&1 | tee artifacts/export-validation-test.log
+          make review-test 2>&1 | tee artifacts/review-test.log
 
       - name: Run the repository test suite
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
