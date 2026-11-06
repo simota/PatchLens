@@ -313,6 +313,29 @@ class PNGValidationTests(unittest.TestCase):
         raw = b"\0" + bytes(65534) + b"\5" + bytes(65534)
         self.assert_rejected(png(raw, header=ihdr(32767, 2, 8, 4)), "invalid_png_scanlines")
 
+    def test_many_short_rows_per_output_buffer_check_every_filter_byte(self):
+        # 1 出力 buffer に多数の行が入る場合も、全行の filter byte を検査する。
+        # 行長 9 byte は 64KiB と割り切れないため、buffer 境界で行が分断される。
+        height = 20000
+        valid = b"".join(bytes((row % 5,)) + bytes(8) for row in range(height))
+        result = self.inspect(png(valid, header=ihdr(64, height, 1, 0)))
+        self.assertEqual(result["decodedBytes"], len(valid))
+        for row in (0, 1, 7281, 7282, height - 1):
+            with self.subTest(row=row):
+                raw = bytearray(valid)
+                raw[row * 9] = 5
+                self.assert_rejected(png(bytes(raw), header=ihdr(64, height, 1, 0)), "invalid_png_scanlines")
+
+    def test_interlaced_rows_split_at_every_byte_keep_pass_boundaries(self):
+        raw = interlaced_scanlines(13, 11, 8)
+        header = ihdr(13, 11, 8, 0, interlace=1)
+        self.assertEqual(self.inspect(png(raw, header=header))["decodedBytes"], len(raw))
+        self.assertEqual(self.inspect(png(raw, header=header, split=True))["decodedBytes"], len(raw))
+        # 最終 pass の最終行 filter byte だけを壊しても検出する。
+        last_filter = len(raw) - 1 - 13
+        broken = raw[:last_filter] + b"\5" + raw[last_filter + 1:]
+        self.assert_rejected(png(broken, header=header), "invalid_png_scanlines")
+
     def test_decompression_bomb_stops_at_expected_bytes_plus_one(self):
         # 圧縮前1MiBでも、1×1 RGBAの宣言量5byteを超えた1byteで停止する。
         data = png(compressed=zlib.compress(bytes(1024 * 1024)))

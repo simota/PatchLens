@@ -95,21 +95,39 @@ class _Scanlines:
         if self.received > self.expected:
             raise PNGValidationError("resource_limit", "Expanded PNG data exceeds its IHDR scanline byte bound.")
         position = 0
-        while position < len(data):
-            if self.row_remaining == 0:
-                if data[position] > 4:
-                    raise PNGValidationError("invalid_png_scanlines", "PNG contains an invalid scanline filter byte.")
-                position += 1
-                self.row_remaining = self.row_bytes
-            consumed = min(self.row_remaining, len(data) - position)
-            position += consumed
-            self.row_remaining -= consumed
-            if self.row_remaining == 0:
-                self.rows_left -= 1
-                if self.rows_left == 0:
-                    self.pass_index += 1
-                    if self.pass_index < len(self.passes):
-                        self.row_bytes, self.rows_left = self.passes[self.pass_index]
+        size = len(data)
+        while position < size:
+            if self.row_remaining:
+                # 前回の呼び出しから続く行の残り。
+                consumed = min(self.row_remaining, size - position)
+                position += consumed
+                self.row_remaining -= consumed
+                if self.row_remaining == 0:
+                    self._finish_rows(1)
+                continue
+            # 行頭。この pass 内で filter byte が data に含まれる行をまとめて扱い、
+            # filter byte を stride 付き slice で一括検査する（行ごとの Python ループを避ける）。
+            # 検査対象・受理条件・診断は 1 行ずつ処理した場合と同一。
+            stride = self.row_bytes + 1
+            rows = min(self.rows_left, (size - position + stride - 1) // stride)
+            end = position + rows * stride
+            if max(data[position:end:stride]) > 4:
+                raise PNGValidationError("invalid_png_scanlines", "PNG contains an invalid scanline filter byte.")
+            if end <= size:
+                position = end
+                self._finish_rows(rows)
+            else:
+                # 最後の行は filter byte を含む途中までしか届いていない。
+                self._finish_rows(rows - 1)
+                self.row_remaining = end - size
+                position = size
+
+    def _finish_rows(self, count):
+        self.rows_left -= count
+        if self.rows_left == 0:
+            self.pass_index += 1
+            if self.pass_index < len(self.passes):
+                self.row_bytes, self.rows_left = self.passes[self.pass_index]
 
     def finish(self):
         if self.received != self.expected or self.pass_index != len(self.passes):
