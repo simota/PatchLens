@@ -1,15 +1,6 @@
 import SwiftUI
 
-/// 注釈が参照する矩形の役割。`single` モードは `targetRect`、`beforeAfter` モードは
-/// before/after パネルでそれぞれ `beforeRect` / `afterRect` を描画する（docs/spec/06）。
-/// variants モードは `.variant(key:)` でパネルの variantKey を指定し `variantRects` から検索する（docs/spec/16）。
-enum AnnotationRectRole: Equatable {
-    case target
-    case before
-    case after
-    /// variants モードのパネル識別子（variantKey）。
-    case variant(key: String)
-
+extension AnnotationRectRole {
     /// このパネル固有の意味色（BEFORE=青 / AFTER=緑、書き出し側と共有）。
     /// `nil` のときは注釈ごとの優先度／constraint 色（`BadgeStyle.fillColor`）を使う。
     var overrideColor: CGColor? {
