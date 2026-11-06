@@ -533,8 +533,12 @@ extension ProjectViewModel {
         case .after:
             project.annotations[index].afterRect = resized
             if updatesMoveSource { recomputeMoveDelta(at: index, source: resized) }
-        case .variant:
-            return
+        case .variant(let key):
+            // Inspector の数値欄から版別矩形を精密に指定する（ドラッグ移動のみだった版別領域の補完）。
+            guard let rectIndex = project.annotations[index].variantRects?.firstIndex(where: { $0.variantKey == key })
+            else { return }
+            project.annotations[index].variantRects?[rectIndex].rect = resized
+            if updatesMoveSource { recomputeMoveDelta(at: index, source: resized) }
         }
     }
 

@@ -8,13 +8,13 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 
 ## 主な機能
 
-- 単一画像、before/after、複数 variant のプロジェクト
+- 単一画像、before/after、複数 variant のプロジェクト（variant ごとの領域も Inspector で px 単位に指定可能）
 - 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
 - 差分候補の検出と確認フロー（候補の統合・領域内の再検出による分割）
-- Changes 一覧の検索と状態別の絞り込み
+- Changes 一覧の検索と状態別の絞り込み（Edit > Find in Changes, ⇧⌘F）
 - 複数選択した変更の一括編集（状態・意図・優先度・種類）、複製（⌘D）、並び替え（出力の読み順 `A1..An` を決める）
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し
-- `.patchlens` パッケージによるローカル保存
+- `.patchlens` パッケージによるローカル保存と、未保存作業の自動退避・異常終了後の復元（[仕様](docs/spec/21_crash_recovery.md)）
 - GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
 - Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査・未記載ファイルの検査に対応）
 - 書き出しから単独HTMLを生成するオフラインレビュー（検索・絞り込み・対象確認、レビューJSONでの再開、複数レビューの競合を確認して統合、指摘Markdownの返却）

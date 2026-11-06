@@ -152,7 +152,8 @@ struct ChangeListView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                IMEStableTextField("Search changes", text: $filter.query)
+                IMEStableTextField("Search changes", text: $filter.query,
+                                   focusRequest: viewModel.changeSearchFocusRequest)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Search changes")
                     .accessibilityIdentifier("change-list-search")

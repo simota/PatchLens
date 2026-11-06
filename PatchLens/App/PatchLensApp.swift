@@ -77,6 +77,13 @@ struct PatchLensEditCommands: Commands {
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(!viewModel.canMoveSelectedAnnotations(.down))
+
+            // 標準の Find（⌘F / ⌥⌘F / ⌘G / ⌘E）と衝突しない ⇧⌘F で、Changes 一覧の検索欄へ移る。
+            Button("Find in Changes") {
+                viewModel.changeSearchFocusRequest &+= 1
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
+            .disabled(viewModel.project.annotations.isEmpty)
         }
     }
 
@@ -127,20 +134,30 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
         // 変換中の文字や数値入力を先に確定し、dirty 判定から漏らさない。
         guard sender.keyWindow?.makeFirstResponder(nil) != false else { return .terminateCancel }
         // ⌘N/Open と同様、⌘Q 1 回で未保存の注釈作業が復元不能に失われるのを防ぐ。
-        guard ProjectViewModel.shared.hasUnsavedChanges else { return .terminateNow }
+        let viewModel = ProjectViewModel.shared
+        guard viewModel.hasUnsavedChanges else {
+            // 正常終了で未保存変更がない。次回起動で古い自動退避の復元を提案しない（docs/spec/21）。
+            viewModel.finalizeRecoveryForTermination()
+            return .terminateNow
+        }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Discard unsaved changes?"
         alert.informativeText = "The current project has unsaved changes that will be lost. This cannot be undone."
         alert.addButton(withTitle: "Discard")
         alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        // 利用者が明示的に破棄した。自動退避も残さない。
+        viewModel.finalizeRecoveryForTermination()
+        return .terminateNow
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         DispatchQueue.main.async { [weak self] in
             self?.ensureVisibleMainWindow()
+            // ウィンドウを出した後に、前回のセッションの未保存作業を復元するか尋ねる。
+            RecoveryPrompt.offerIfNeeded(ProjectViewModel.shared)
         }
     }
 
@@ -220,5 +237,58 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
 
         fallbackViewModel = viewModel
         fallbackWindow = window
+    }
+}
+
+/// 前回のセッションが異常終了して残した未保存作業の復元確認（docs/spec/21）。
+/// 起動直後と File > Restore Unsaved Work… の両方から使う。
+@MainActor
+enum RecoveryPrompt {
+    static func offerIfNeeded(_ viewModel: ProjectViewModel) {
+        guard let info = viewModel.pendingRecovery else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "Restore unsaved work?"
+        alert.informativeText = description(of: info)
+        alert.addButton(withTitle: "Restore")
+        alert.addButton(withTitle: "Discard")
+        if alert.runModal() == .alertFirstButtonReturn {
+            restore(viewModel)
+        } else {
+            viewModel.discardRecoveredProject()
+        }
+    }
+
+    /// 復元は現在のドキュメントを置き換えるため、未保存変更があれば先に確認する。
+    /// 確認を取り消した場合は退避を残し、File メニューから後で復元できるようにする。
+    static func restore(_ viewModel: ProjectViewModel) {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        guard PatchLensFileCommands.confirmDiscardUnsavedChanges(viewModel) else { return }
+        do {
+            try viewModel.restoreRecoveredProject()
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Restore Failed"
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
+    }
+
+    static func description(of info: RecoveryStore.Info) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        let title = info.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var lines = [
+            "PatchLens did not quit normally while \(title.isEmpty ? "a project" : "\u{201C}\(title)\u{201D}") had unsaved changes.",
+            "Autosaved \(formatter.string(from: info.savedAt)) \u{00B7} \(info.annotationCount) change(s), \(info.imageCount) image(s).",
+        ]
+        if let path = info.originalPath {
+            lines.append("Originally from: \(path)")
+        }
+        lines.append("Restore opens it as an unsaved copy; your original file is not changed until you save. Discard deletes the autosaved copy.")
+        return lines.joined(separator: "\n")
     }
 }

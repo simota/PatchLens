@@ -6,6 +6,10 @@
 
 PatchLens は、ユーザーが明示的に選択したスクリーンショット、`.patchlens` プロジェクト、書き出し先を Mac 上で処理します。プロジェクトは `project.json` と画像を含む `.patchlens` パッケージとしてローカルに保存され、注釈付き画像、Markdown、JSON などの成果物もユーザーが選んだ場所へ書き出されます。
 
+### 未保存作業の自動退避
+
+保存前の編集がある間、PatchLens はアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Recovery/`）に、プロジェクトの複製と取り込んだ画像のコピーを自動で書き込みます。異常終了後の復元にのみ使い、保存成功、変更の破棄、変更のない状態での終了で削除されます。マスクは書き出し時に適用されるため、退避される画像は元画像のままです。外部へは送信しません。詳細は [docs/spec/21_crash_recovery.md](docs/spec/21_crash_recovery.md) を参照してください。
+
 ## 収集と通信
 
 現行ソースコードには、次の機能を実装していません。

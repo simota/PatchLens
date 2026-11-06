@@ -265,7 +265,7 @@ extension InspectorView {
         }
     }
 
-    private func rectField(
+    func rectField(
         _ label: String,
         _ keyPath: WritableKeyPath<RectValue, CGFloat>,
         title: String,

@@ -132,7 +132,7 @@ final class ProjectViewModel: ObservableObject {
     /// ウィンドウ・File メニュー（保存/開く）がすべてこの 1 つを参照することで、
     /// 「保存/開くが見えているウィンドウに反映されない」二重 VM 問題を防ぐ。
     /// MVP は単一ドキュメント前提（複数ドキュメントは NSDocument 化で将来対応）。
-    static let shared = ProjectViewModel()
+    static let shared = ProjectViewModel(recoveryStore: RecoveryStore.applicationDefault())
 
     @Published var project: ProjectDocument
     @Published var selectedAnnotationIDs: Set<Annotation.ID> = []
@@ -175,6 +175,8 @@ final class ProjectViewModel: ObservableObject {
     /// ときの警告メッセージ。spec/18 の方針どおり LLM 向け Export 自体は成功しているため、
     /// ブロッキング alert ではなく EditorView の一時トーストで通知する（ToolbarView.exportPackage）。
     @Published var lastExportWarningMessage: String?
+    /// Edit > Find in Changes（⇧⌘F）で Changes 一覧の検索欄へフォーカスを移す要求。値の変化だけに意味がある。
+    @Published var changeSearchFocusRequest = 0
     /// Verify パネルの表示状態。Toolbar の Actions メニューと Route Bar の Verify 段の両方から開くため VM に置く。
     @Published var isVerifyPanelPresented = false
     /// Visual Preflight の表示状態。Toolbar の Preview と、見本を開いた直後の自動表示の両方から開くため VM に置く。
@@ -266,7 +268,18 @@ final class ProjectViewModel: ObservableObject {
     /// variants モードでユーザーが操作中のパネルの variantKey。注釈作成時の対象パネルを示す。
     @Published var activeVariantKey: String?
 
-    init(project: ProjectDocument = .empty(), featureFlags: FeatureFlags = FeatureFlags()) {
+    /// 未保存作業の自動退避先（docs/spec/21）。nil なら退避しない（テスト・UI テストの既定）。
+    let recoveryStore: RecoveryStore?
+    /// 前回のセッションが残し、まだ復元か破棄かを決めていない退避データ。
+    /// 決定までは自動退避を止め、前回の作業を今回の編集で上書きしない（+Recovery.swift）。
+    @Published var pendingRecovery: RecoveryStore.Info?
+    /// 退避から復元したドキュメントの元の保存先。復元したドキュメントは未保存（Untitled）として開き、
+    /// 元ファイルへ黙って上書きしない。Save As の初期ファイル名・フォルダにだけ使う。
+    @Published var recoveredOriginalPath: String?
+    private var recoveryCancellable: AnyCancellable?
+
+    init(project: ProjectDocument = .empty(), featureFlags: FeatureFlags = FeatureFlags(),
+         recoveryStore: RecoveryStore? = nil) {
         self.project = project
         self.selectedAnnotationID = nil
         self.pendingRelationFromID = nil
@@ -285,12 +298,21 @@ final class ProjectViewModel: ObservableObject {
         self.verifyImageCache = nil
         self.persistedSnapshot = project
         self.history = UndoHistory(initial: project)
+        self.recoveryStore = recoveryStore
+        self.pendingRecovery = recoveryStore?.pendingInfo()
         // project が変わるたび、変化が落ち着いてから（350ms）履歴へ取り込む。ドラッグ中の連続変更は
         // まとめられ「1 ジェスチャ = 1 Undo ステップ」になる。zoom/pan は canvasState なので対象外。
         historyCancellable = $project
             .dropFirst()
             .debounce(for: .milliseconds(350), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.commitUndoCheckpoint() }
+        // 未保存変更の自動退避。編集が 2 秒落ち着くたびに、未保存なら退避し、保存済みなら退避を消す。
+        if recoveryStore != nil {
+            recoveryCancellable = $project
+                .dropFirst()
+                .debounce(for: .seconds(2), scheduler: RunLoop.main)
+                .sink { [weak self] _ in self?.updateRecoverySnapshot() }
+        }
     }
 
     // MARK: - Undo / Redo（ドキュメント編集のスナップショット式）

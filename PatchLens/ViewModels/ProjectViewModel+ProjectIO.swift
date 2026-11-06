@@ -20,6 +20,7 @@ extension ProjectViewModel {
         canvasState = CanvasState()
         imageCache.removeAll()
         verifyImageCache = nil
+        recoveredOriginalPath = nil
         setCurrentFile(nil)
         // ファイル境界: 別ドキュメントを跨いだ Undo を防ぐため履歴を破棄する。
         history.reset(to: project)
@@ -65,6 +66,9 @@ extension ProjectViewModel {
         }
         refreshUndoFlags()
         persistedSnapshot = project
+        recoveredOriginalPath = nil
+        // 保存できた内容はもう退避不要。debounce を待たずに消し、直後の強制終了で古い退避を提案しない。
+        discardRecoverySnapshotIfIdle()
         // setCurrentFile(startAccessing: true) 後なので bookmark 生成権限がある。
         RecentProjectsStore().add(url)
     }
@@ -109,8 +113,9 @@ extension ProjectViewModel {
     }
 
     /// 読み込んだドキュメントを現在のドキュメントとして採用する（Open と見本の共通部分）。
-    private func adoptLoadedProject(_ loaded: ProjectDocument) {
+    func adoptLoadedProject(_ loaded: ProjectDocument) {
         bumpDocumentGeneration()
+        recoveredOriginalPath = nil
         project = loaded
         persistedSnapshot = loaded
         selectedAnnotationID = nil

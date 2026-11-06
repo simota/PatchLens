@@ -22,17 +22,22 @@ struct IMEStableTextField: View {
     private let axis: Axis
     private let lineLimit: ClosedRange<Int>?
 
+    /// 値が変わるたびにこの欄へフォーカスを移す（メニューのショートカットから検索欄へ移る用途）。
+    private let focusRequest: Int
+
     @State private var local: String
     @FocusState private var focused: Bool
 
     init(_ title: String,
          text: Binding<String>,
          axis: Axis = .horizontal,
-         lineLimit: ClosedRange<Int>? = nil) {
+         lineLimit: ClosedRange<Int>? = nil,
+         focusRequest: Int = 0) {
         self.title = title
         self._text = text
         self.axis = axis
         self.lineLimit = lineLimit
+        self.focusRequest = focusRequest
         self._local = State(initialValue: text.wrappedValue)
     }
 
@@ -48,6 +53,9 @@ struct IMEStableTextField: View {
             .onChange(of: focused) { _, isFocused in
                 // フォーカスを失った瞬間に上流（正規化済みなど）へ同期する。
                 if !isFocused, local != text { local = text }
+            }
+            .onChange(of: focusRequest) { _, _ in
+                focused = true
             }
     }
 

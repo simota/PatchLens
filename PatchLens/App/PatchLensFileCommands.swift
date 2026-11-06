@@ -38,6 +38,13 @@ struct PatchLensFileCommands: Commands {
                 Self.openSampleContract(viewModel)
             }
 
+            // 起動時の復元確認で、現在の作業の破棄を取り消した場合に後から復元するための入口（docs/spec/21）。
+            if viewModel.pendingRecovery != nil {
+                Button("Restore Unsaved Work\u{2026}") {
+                    RecoveryPrompt.offerIfNeeded(viewModel)
+                }
+            }
+
             Button("Save") {
                 saveProject()
             }
@@ -194,6 +201,10 @@ struct PatchLensFileCommands: Commands {
         panel.allowedContentTypes = [.patchLensProject]
         panel.treatsFilePackagesAsDirectories = false
         panel.nameFieldStringValue = defaultProjectFilename
+        // 自動退避から復元したドキュメントは、元のファイルの隣を初期位置にする（上書きは利用者が選ぶ）。
+        if viewModel.currentFileURL == nil, let original = viewModel.recoveredOriginalURL {
+            panel.directoryURL = original.deletingLastPathComponent()
+        }
         panel.prompt = "Save"
         panel.message = "Save the current PatchLens project."
 
@@ -209,6 +220,9 @@ struct PatchLensFileCommands: Commands {
     private var defaultProjectFilename: String {
         // 既存ファイルがあればその名前を初期値にする（別名保存の起点）。
         if let name = viewModel.currentFileURL?.lastPathComponent, !name.isEmpty {
+            return name
+        }
+        if let name = viewModel.recoveredOriginalURL?.lastPathComponent, !name.isEmpty {
             return name
         }
         let title = viewModel.project.title.trimmingCharacters(in: .whitespacesAndNewlines)

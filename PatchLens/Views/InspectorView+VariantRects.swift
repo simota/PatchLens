@@ -19,14 +19,9 @@ extension InspectorView {
                     .first(where: { $0.variant?.key == vr.variantKey })?.variant?.label ?? vr.variantKey
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(variantLabel)
-                                .font(.subheadline.weight(.medium))
-                            Text("x=\(Int(vr.rect.x)), y=\(Int(vr.rect.y)), \(Int(vr.rect.width))×\(Int(vr.rect.height))")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text(variantLabel)
+                            .font(.subheadline.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button(role: .destructive) {
                             viewModel.removeVariantRect(annotationID: annotation.id, variantKey: vr.variantKey)
@@ -36,6 +31,15 @@ extension InspectorView {
                         .buttonStyle(.borderless)
                         .help("Remove \(variantLabel) rect from \(annotationLabel)")
                         .accessibilityLabel("Remove \(variantLabel) rect from \(annotationLabel)")
+                    }
+                    // 版別矩形を画像座標（px）で精密に指定する。single / before-after の Target Rect と同じ欄・規則
+                    // （1px 未満・保存不能な値は無視、Move の移動元なら移動量を再計算）。
+                    let rectTitle = "\(variantLabel) Rect (px)"
+                    HStack(spacing: 6) {
+                        rectField("x", \.x, title: rectTitle, role: .variant(key: vr.variantKey), id: annotation.id)
+                        rectField("y", \.y, title: rectTitle, role: .variant(key: vr.variantKey), id: annotation.id)
+                        rectField("w", \.width, title: rectTitle, role: .variant(key: vr.variantKey), id: annotation.id)
+                        rectField("h", \.height, title: rectTitle, role: .variant(key: vr.variantKey), id: annotation.id)
                     }
                     // 版別指示文オーバーライド（任意。共通 instruction と異なる場合のみ入力）。
                     Text("Override instruction (optional)")
