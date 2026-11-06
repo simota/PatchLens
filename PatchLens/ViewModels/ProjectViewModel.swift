@@ -179,6 +179,10 @@ final class ProjectViewModel: ObservableObject {
     @Published var lastExportWarningMessage: String?
     /// Edit > Find in Changes（⇧⌘F）で Changes 一覧の検索欄へフォーカスを移す要求。値の変化だけに意味がある。
     @Published var changeSearchFocusRequest = 0
+    /// File > Export…（⇧⌘E）と Export Again（⌥⌘E）の要求。値の変化だけに意味があり、
+    /// 実行・進行状態・エラー表示は Export ボタンと同じ ToolbarView が受け持つ（二重実装しない）。
+    @Published var exportPanelRequest = 0
+    @Published var exportAgainRequest = 0
     /// Verify パネルの表示状態。Toolbar の Actions メニューと Route Bar の Verify 段の両方から開くため VM に置く。
     @Published var isVerifyPanelPresented = false
     /// Visual Preflight の表示状態。Toolbar の Preview と、見本を開いた直後の自動表示の両方から開くため VM に置く。

@@ -14,6 +14,10 @@ PatchLens は、ユーザーが明示的に選択したスクリーンショッ�
 
 Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。詳細は [docs/spec/22_clipboard_images.md](docs/spec/22_clipboard_images.md) を参照してください。
 
+### 直近の書き出し先
+
+Export に成功すると、選んだ書き出し先フォルダのパスと、次回もそのフォルダへ書き込むための security-scoped bookmark をアプリの設定（UserDefaults）に 1 件だけ保存します。書き出した内容やプロジェクトは保存しません。次の Export で同じ場所を選び直さずに済ませるため（File > Export Again）にのみ使います。
+
 ## 収集と通信
 
 現行ソースコードには、次の機能を実装していません。

@@ -7,6 +7,8 @@ struct PatchLensFileCommands: Commands {
     /// Clear Menu と stale エントリの削除は UserDefaults だけを書き換え、viewModel は publish しない。
     /// 同じキーを購読し、変化したら Open Recent を作り直す（購読しないと消えた項目が残る）。
     @AppStorage(RecentProjectsStore.defaultsKey) private var recentProjectBookmarks: Data?
+    /// Export 成功時に ToolbarView が書き換える。購読して Export Again の表示と活性を作り直す。
+    @AppStorage(ExportLocationStore.defaultsKey) private var lastExportLocationData: Data?
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -59,7 +61,36 @@ struct PatchLensFileCommands: Commands {
                 saveProjectAs()
             }
             .keyboardShortcut("s", modifiers: [.command, .shift])
+
+            Divider()
+
+            // ツールバーの Export と同じ処理（ToolbarView）を呼ぶ。⌘E は標準 Find の Use Selection for Find と
+            // 重なるため避ける（docs/spec/09 §出力先の記憶）。
+            Button("Export\u{2026}") {
+                viewModel.exportPanelRequest &+= 1
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .disabled(!canRequestExport)
+
+            // 前回 Export した場所へパネルなしで書き出す。毎回新しいタイムスタンプ付きフォルダを作るため上書きしない。
+            Button(exportAgainTitle) {
+                viewModel.exportAgainRequest &+= 1
+            }
+            .keyboardShortcut("e", modifiers: [.command, .option])
+            .disabled(!canRequestExport || ExportLocationStore.decode(lastExportLocationData) == nil)
         }
+    }
+
+    /// 直前の手渡しシートを閉じた後だけ受け付ける（シートの内容を差し替えない）。メニューの再描画ごとに
+    /// 可読性診断を走らせないよう、書き出し可否（exportReadiness）は実行時に ToolbarView が確認し、
+    /// 書き出せない理由をアラートで示す。
+    private var canRequestExport: Bool {
+        viewModel.exportHandoff == nil && !viewModel.project.images.isEmpty
+    }
+
+    private var exportAgainTitle: String {
+        guard let location = ExportLocationStore.decode(lastExportLocationData) else { return "Export Again" }
+        return "Export Again to \u{201C}\(location.displayName)\u{201D}"
     }
 
     /// Open Recent サブメニュー。エントリは security-scoped bookmark として保存されており、

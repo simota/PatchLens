@@ -100,6 +100,9 @@ struct ToolbarView: View {
         .sheet(item: $viewModel.exportHandoff) { handoff in
             ExportHandoffView(handoff: handoff, showsVerifyHint: viewModel.conformancePassAvailable)
         }
+        // File メニューの Export… / Export Again もこのビューの Export と同じ経路で実行する。
+        .onChange(of: viewModel.exportPanelRequest) { _, _ in exportFromMenu(again: false) }
+        .onChange(of: viewModel.exportAgainRequest) { _, _ in exportFromMenu(again: true) }
         .errorAlert("Export Failed", message: $exportErrorMessage)
         .errorAlert("Open Image Failed", message: $imageImportErrorMessage)
         .errorAlert("Detect Diffs Failed", message: $viewModel.diffErrorMessage)
@@ -450,16 +453,54 @@ struct ToolbarView: View {
         panel.prompt = "Export"
         // 選んだ場所の直下に「<Title>_<timestamp>」フォルダを作って一式をまとめる。
         panel.message = "Choose where to create the export folder."
+        // 前回 Export した場所から始める（繰り返しの書き出しで毎回たどり直させない）。
+        if let lastDirectory = ExportLocationStore().lastDirectoryURL {
+            panel.directoryURL = lastDirectory
+        }
 
         guard panel.runModal() == .OK, let directory = panel.url else { return }
+        runExport(to: directory, securityScoped: false)
+    }
 
+    /// File メニューからの Export。ボタンと違い無効化で理由を見せられないため、書き出せない理由を示す。
+    private func exportFromMenu(again: Bool) {
+        guard !isExporting else { return }
+        let readiness = viewModel.exportReadiness
+        guard readiness.canExport else {
+            exportErrorMessage = readiness.blockingReason ?? "This project cannot be exported yet."
+            return
+        }
+        if again { exportAgain() } else { exportPackage() }
+    }
+
+    /// 前回 Export した場所へ、パネルを出さずに書き出す。記憶が無い・場所を開けない
+    /// （移動・削除・権限切れ）ときは、通常の Export と同じくパネルで選び直す。
+    private func exportAgain() {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        guard !isExporting, viewModel.exportReadiness.canExport else { return }
+        guard !UITestSupport.isEnabled,
+              let directory = ExportLocationStore().resolveBookmarkedDirectory(),
+              directory.startAccessingSecurityScopedResource() else {
+            exportPackage()
+            return
+        }
+        runExport(to: directory, securityScoped: true)
+    }
+
+    /// `securityScoped`: `directory` は解決済み bookmark で、呼び出し側が開始したアクセスを完了後に終える。
+    private func runExport(to directory: URL, securityScoped: Bool) {
         isExporting = true
         // 手渡しシートは書き出した時点の注釈で作る（await 中の編集を混ぜない）。
         let exportedProject = viewModel.project
         Task {
-            defer { isExporting = false }
+            defer {
+                isExporting = false
+                if securityScoped { directory.stopAccessingSecurityScopedResource() }
+            }
             do {
                 let result = try await viewModel.export(to: directory)
+                // 次回のパネル初期位置と Export Again の書き出し先として覚える（アクセス保持中に記録する）。
+                ExportLocationStore().record(directory)
                 // Finder は自動では開かず、手渡しシートの Show in Finder から開く（シートが背面に隠れないように）。
                 viewModel.exportHandoff = ExportHandoff(project: exportedProject, result: result)
                 // 人間向け副産物だけの失敗は LLM 向け Export を巻き添えにしない（spec/18）ので、
