@@ -128,19 +128,7 @@ extension ProjectViewModel {
 
     /// パネル役割に対応する画像の実ピクセル寸法。複製を画像内へ収めるために使う。
     nonisolated static func pixelSize(of role: AnnotationRectRole, in project: ProjectDocument) -> CGSize? {
-        let asset: ImageAsset?
-        switch role {
-        case .target:
-            asset = project.images.first { $0.role == .source && $0.variant == nil }
-        case .before:
-            asset = project.images.first { $0.role == .before }
-        case .after:
-            asset = project.images.first { $0.role == .after }
-        case .variant(let key):
-            asset = project.images.first { $0.variant?.key == key }
-        }
-        guard let asset, asset.hasValidPixelDimensions else { return nil }
-        return CGSize(width: CGFloat(asset.width), height: CGFloat(asset.height))
+        AnnotationClipboard.pixelSize(of: role, in: project)
     }
 
     // MARK: Reorder

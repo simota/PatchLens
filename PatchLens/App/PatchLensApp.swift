@@ -64,6 +64,21 @@ struct PatchLensEditCommands: Commands {
             .keyboardShortcut("v", modifiers: [.command, .shift])
 
             Divider()
+            // 選択中の変更を、別のプロジェクト（同じ画面の別の撮影・解像度違い）へ持ち込む。
+            // テキスト欄の ⌘C / ⌘V を奪わない ⌥⌘C / ⌥⌘V にする（docs/spec/07）。
+            Button("Copy Changes") {
+                ChangeClipboardCommands.copySelection(viewModel)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .option])
+            .disabled(!viewModel.canCopySelectedAnnotations)
+
+            Button("Paste Changes") {
+                ChangeClipboardCommands.paste(viewModel)
+            }
+            .keyboardShortcut("v", modifiers: [.command, .option])
+            .disabled(!viewModel.canCreateAnnotation || viewModel.project.images.isEmpty)
+
+            Divider()
             Button("Duplicate Change") {
                 endTextEditing()
                 viewModel.duplicateSelectedAnnotations()
@@ -84,6 +99,14 @@ struct PatchLensEditCommands: Commands {
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(!viewModel.canMoveSelectedAnnotations(.down))
+
+            // 選択中の変更の領域から、表示されている文字を端末内で読み取る（docs/spec/07 visibleText）。
+            Button("Read Visible Text") {
+                endTextEditing()
+                viewModel.readVisibleTextForSelection()
+            }
+            .keyboardShortcut("t", modifiers: [.command, .control])
+            .disabled(!viewModel.canReadVisibleTextForSelection)
 
             // 標準の Find（⌘F / ⌥⌘F / ⌘G / ⌘E）と衝突しない ⇧⌘F で、Changes 一覧の検索欄へ移る。
             Button("Find in Changes") {
