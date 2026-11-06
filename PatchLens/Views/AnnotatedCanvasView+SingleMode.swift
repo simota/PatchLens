@@ -55,7 +55,7 @@ extension AnnotatedCanvasView {
             if image == nil {
                 CanvasEmptyState(
                     title: "Mark what should change — and what must stay.",
-                    message: "Drop a screenshot or choose Open Image, press R to mark an area, then choose Change or Do Not Change.",
+                    message: "Drop or paste (⇧⌘V) a screenshot, or choose Open Image. Press R to mark an area, then choose Change or Do Not Change.",
                     action: ("Open the sample contract", { PatchLensFileCommands.openSampleContract(viewModel) })
                 )
             }

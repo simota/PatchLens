@@ -256,6 +256,8 @@ final class ProjectViewModel: ObservableObject {
     /// asset.id（variants モード）。各 extension（Images/Diff/Variants/Conformance）から参照する。
     var imageCache: [String: CGImage]
     let imageImportService: ImageImportService
+    /// クリップボードから貼り付けた画像の書き出し先（docs/spec/22、+Paste.swift）。
+    let pastedImageStore: PastedImageStore
     let projectStore: ProjectStore
     /// 機能フラグ。Conformance Pass は `conformancePass` が ON のときのみ動作する。
     let featureFlags: FeatureFlags
@@ -279,7 +281,8 @@ final class ProjectViewModel: ObservableObject {
     private var recoveryCancellable: AnyCancellable?
 
     init(project: ProjectDocument = .empty(), featureFlags: FeatureFlags = FeatureFlags(),
-         recoveryStore: RecoveryStore? = nil) {
+         recoveryStore: RecoveryStore? = nil,
+         pastedImageStore: PastedImageStore = .applicationDefault()) {
         self.project = project
         self.selectedAnnotationID = nil
         self.pendingRelationFromID = nil
@@ -293,6 +296,7 @@ final class ProjectViewModel: ObservableObject {
         self.canvasState = CanvasState()
         self.imageCache = [:]
         self.imageImportService = ImageImportService()
+        self.pastedImageStore = pastedImageStore
         self.projectStore = ProjectStore()
         self.featureFlags = featureFlags
         self.verifyImageCache = nil

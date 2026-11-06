@@ -5,6 +5,8 @@ import Foundation
 struct ExportHandoff: Identifiable, Equatable {
     let folderURL: URL
     let readmePath: URL
+    /// 注釈を焼き込んだ `annotated.png`。チャット欄などへ画像として貼れるよう、シートからコピーできる。
+    let annotatedImagePath: URL
     let changeCount: Int
     /// 確定済み Do Not Change 注釈の表示ラベル（instructions.md の `## Do not change` と同じ順）。
     let protectedLabels: [String]
@@ -16,6 +18,7 @@ struct ExportHandoff: Identifiable, Equatable {
         let confirmed = project.annotations.filter { $0.status == .confirmed }
         folderURL = result.folderURL
         readmePath = result.readmePath
+        annotatedImagePath = result.annotatedImagePath
         changeCount = confirmed.filter { !$0.doNotChange }.count
         protectedLabels = confirmed.filter(\.doNotChange).map { project.annotationDisplayLabel(for: $0.id) }
     }

@@ -415,39 +415,12 @@ struct ToolbarView: View {
         Task {
             guard generation == viewModel.documentGeneration else { return }
             do {
-                switch viewModel.project.mode {
-                case .variants:
-                    // variants モードでは選択枚数によらず各画像を新しいパネルとして取り込む。
-                    // 枚数で beforeAfter へ自動変換すると Undo 不能なモード破壊になる。
-                    for url in urls {
-                        guard generation == viewModel.documentGeneration else { return }
-                        try await viewModel.importImageAsNewVariant(at: url)
-                    }
-                case .single where urls.count == 1:
-                    try await viewModel.importImages(at: urls, as: .source)
-                case .single, .beforeAfter:
-                    // single で 2 枚以上選択された場合は before/after として取り込む
-                    // （importImages(as: .before/.after) が project.mode を beforeAfter へ自動切替）。
-                    if let message = viewModel.beforeAfterConversionBlockMessage {
-                        imageImportErrorMessage = message
-                        return
-                    }
-                    try await importBeforeAfterImages(urls)
-                }
+                // ドロップ・Open Image・貼り付けで同じ規則を使う（ProjectViewModel+Paste.swift）。
+                try await viewModel.importImagesFollowingModeRules(urls)
             } catch {
                 guard generation == viewModel.documentGeneration else { return }
                 imageImportErrorMessage = error.localizedDescription
             }
-        }
-    }
-
-    private func importBeforeAfterImages(_ urls: [URL]) async throws {
-        if urls.count >= 2 {
-            // 2 枚とも読み込めた場合だけ置き換える（片方の失敗で before だけ差し替わらない）。
-            try await viewModel.importBeforeAfterPair(before: urls[0], after: urls[1])
-        } else if let url = urls.first {
-            // 1 枚のみ: 空いている before/after スロットへ割り当てる。
-            try await viewModel.importImageIntoNextBeforeAfterSlot(at: url)
         }
     }
 

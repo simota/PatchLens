@@ -25,6 +25,11 @@ struct PatchLensFileCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .option])
 
+            // クリップボードのスクリーンショット・コピーした画像ファイルから始める（docs/spec/22）。
+            Button("New Project from Clipboard") {
+                ClipboardImageCommands.newProjectFromClipboard(viewModel)
+            }
+
             Divider()
 
             Button("Open...") {

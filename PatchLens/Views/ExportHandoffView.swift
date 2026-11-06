@@ -9,6 +9,8 @@ struct ExportHandoffView: View {
     let showsVerifyHint: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var didCopy = false
+    @State private var didCopyImage = false
+    @State private var copyImageErrorMessage: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -49,11 +51,23 @@ struct ExportHandoffView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let copyImageErrorMessage {
+                Label(copyImageErrorMessage, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("handoff-copy-image-error")
+            }
+
             HStack(spacing: 8) {
                 Spacer()
                 Button("Show in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([handoff.folderURL])
                 }
+                // チャット欄や画像を受け付けるエージェントへ、annotated.png をそのまま貼れるようにする。
+                Button(didCopyImage ? "Image Copied" : "Copy Image", action: copyImage)
+                    .help("Copy annotated.png to the clipboard. The handoff request is copied separately.")
+                    .accessibilityIdentifier("handoff-copy-image-button")
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(didCopy ? "Copied" : "Copy Handoff Request", action: copyRequest)
@@ -70,5 +84,19 @@ struct ExportHandoffView: View {
         pasteboard.clearContents()
         pasteboard.setString(handoff.request, forType: .string)
         didCopy = true
+        // クリップボードは 1 つなので、直前にコピーした画像は置き換わっている。
+        didCopyImage = false
+    }
+
+    private func copyImage() {
+        do {
+            try PasteboardImageWriter.writePNG(at: handoff.annotatedImagePath, to: .general)
+            didCopyImage = true
+            didCopy = false
+            copyImageErrorMessage = nil
+        } catch {
+            didCopyImage = false
+            copyImageErrorMessage = "Could not copy annotated.png: \(error.localizedDescription)"
+        }
     }
 }

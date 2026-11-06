@@ -13,6 +13,8 @@ enum PatchLensError: LocalizedError {
     case beforeAfterConversionBlocked(String)
     /// 自動退避した未保存作業を読み込めなかった。退避データは削除せず、渡した場所へ退けてある（nil は移動不能）。
     case recoveryLoadFailed(URL?)
+    /// 貼り付けようとしたクリップボードに画像が無い。`nonImageFiles` は画像以外のファイルだけがコピーされていた場合。
+    case clipboardHasNoImage(nonImageFiles: Bool)
 
     // UI 文言は全編英語のため、アラート内でタイトル（英語）と本文の言語が混在しないよう英語に揃える。
     var errorDescription: String? {
@@ -33,6 +35,11 @@ enum PatchLensError: LocalizedError {
                 return "The autosaved work could not be opened. It was kept at: \(setAside.path)"
             }
             return "The autosaved work could not be opened."
+        case .clipboardHasNoImage(let nonImageFiles):
+            if nonImageFiles {
+                return "The copied files are not images. Copy a PNG, JPEG, or other image file, or a screenshot."
+            }
+            return "The clipboard does not contain an image. Copy a screenshot or an image, then paste again."
         }
     }
 }

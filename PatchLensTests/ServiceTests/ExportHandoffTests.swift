@@ -29,6 +29,12 @@ final class ExportHandoffTests: XCTestCase {
         return ExportHandoff(project: project, result: result)
     }
 
+    /// シートの Copy Image が annotated.png を指すこと（docs/spec/22）。
+    func testKeepsAnnotatedImagePathForCopyImage() {
+        let h = handoff([annotation("A1")])
+        XCTAssertEqual(h.annotatedImagePath.path, "/tmp/Exports/Sign-in polish_2026-10-28_1804/annotated.png")
+    }
+
     func testNamesTheProtectedAreasInSummaryAndRequest() {
         let h = handoff([annotation("A1"), annotation("A2"), annotation("A3", doNotChange: true)])
         XCTAssertEqual(h.summary, "2 changes requested · 1 protected area must not change (A3)")

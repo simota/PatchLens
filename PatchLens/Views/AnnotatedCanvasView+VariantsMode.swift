@@ -13,7 +13,7 @@ extension AnnotatedCanvasView {
                 Color(nsColor: .underPageBackgroundColor)
                 CanvasEmptyState(
                     title: "One ID across every panel — and what must stay.",
-                    message: "Drop each version's screenshot here or choose Add Panel. An annotation keeps one ID across panels; mark the areas that must stay as Do Not Change.",
+                    message: "Drop or paste (⇧⌘V) each version's screenshot here, or choose Add Panel. An annotation keeps one ID across panels; mark the areas that must stay as Do Not Change.",
                     systemImage: "square.on.square.dashed",
                     action: ("Open the variants sample", { PatchLensFileCommands.openSampleContract(viewModel, .variants) })
                 )

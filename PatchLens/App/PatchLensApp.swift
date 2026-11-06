@@ -56,6 +56,13 @@ struct PatchLensEditCommands: Commands {
 
         // 選択中の変更（複数可）の複製と並び替え。並び順は A1..An と出力の読み順を決める。
         CommandGroup(after: .pasteboard) {
+            // テキスト欄の標準 Paste（⌘V）と Paste and Match Style（⌥⇧⌘V）を奪わない ⇧⌘V で、
+            // クリップボードの画像を現在のプロジェクトへ取り込む（docs/spec/22）。
+            Button("Paste Image") {
+                ClipboardImageCommands.pasteIntoCurrentProject(viewModel)
+            }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+
             Divider()
             Button("Duplicate Change") {
                 endTextEditing()
@@ -158,6 +165,12 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
             self?.ensureVisibleMainWindow()
             // ウィンドウを出した後に、前回のセッションの未保存作業を復元するか尋ねる。
             RecoveryPrompt.offerIfNeeded(ProjectViewModel.shared)
+        }
+        // 前回までに貼り付けた画像の実体は、保存済みならパッケージ、未保存なら自動退避にコピーがある。
+        // 古いものだけを削除する（docs/spec/22）。
+        let pastedImageStore = ProjectViewModel.shared.pastedImageStore
+        DispatchQueue.global(qos: .utility).async {
+            pastedImageStore.prune()
         }
     }
 
