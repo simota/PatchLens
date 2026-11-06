@@ -154,31 +154,20 @@ struct ReadabilityDiagnostics {
         // モード対応: 同じ画像座標系に属する rect 同士のみ比較する
         // （single=targetRect、beforeAfter=beforeRect/afterRect を side ごとに、
         //  variants=同一 variantKey の variantRects 同士。別画像の rect 比較は無意味なので行わない）。
-        let constraintAnnotations = confirmedAnnotations.filter { $0.doNotChange }
-        let changeAnnotations     = confirmedAnnotations.filter { !$0.doNotChange }
-        // 注釈が持つ rect を「座標空間キー → rect」へ展開する（同一キーのみ重複判定の対象）。
-        func rectsBySpace(_ annotation: Annotation) -> [String: RectValue] {
-            var result: [String: RectValue] = [:]
-            if let r = annotation.targetRect { result["target"] = r }
-            if let r = annotation.beforeRect { result["before"] = r }
-            if let r = annotation.afterRect  { result["after"]  = r }
-            for vr in annotation.variantRects ?? [] {
-                result["variant:\(vr.variantKey)"] = vr.rect
-            }
-            return result
-        }
+        // 座標空間は target / before / after と variantKey ごとの variantRects。同じ variantKey の
+        // rect が複数あれば最後の 1 つがその空間の rect になる（後勝ち、RegionSpaces）。
+        // 制約 × 変更の全ペアを調べるため、ペアごとに空間→rect の辞書を作らず、注釈全体も
+        // 複製しない（ID と rect だけの値を ID 昇順に並べて比べる）。
         // 決定的列挙のため (constraint.id, change.id) を ID 昇順で安定化する。
-        let sortedConstraints = constraintAnnotations.sorted { $0.id < $1.id }
-        let sortedChanges     = changeAnnotations.sorted     { $0.id < $1.id }
+        let sortedConstraints = confirmedAnnotations.lazy.filter { $0.doNotChange }
+            .map(RegionSpaces.init).sorted { $0.id < $1.id }
+        let sortedChanges = confirmedAnnotations.lazy.filter { !$0.doNotChange }
+            .map(RegionSpaces.init).sorted { $0.id < $1.id }
         for constraint in sortedConstraints {
-            let cRects = rectsBySpace(constraint)
-            guard !cRects.isEmpty else { continue }
+            guard constraint.hasAnyRect else { continue }
             for change in sortedChanges {
-                let chRects = rectsBySpace(change)
                 // いずれかの共通座標空間で重なれば 1 件として報告する（ペアごとに最大 1 診断）。
-                let conflicts = cRects.contains { space, cRect in
-                    chRects[space].map { cRect.overlaps($0) } == true
-                }
+                let conflicts = constraint.overlapsInSharedSpace(with: change)
                 if conflicts {
                     diagnostics.append(Diagnostic(
                         severity: .warning,
@@ -443,6 +432,46 @@ struct ReadabilityDiagnostics {
         case .error:   return 0
         case .warning: return 1
         case .info:    return 2
+        }
+    }
+
+    /// constraint-conflict 判定に使う、注釈の ID と座標空間ごとの rect。
+    private struct RegionSpaces {
+        let id: String
+        let targetRect: RectValue?
+        let beforeRect: RectValue?
+        let afterRect: RectValue?
+        let variantRects: [VariantRect]
+
+        init(_ annotation: Annotation) {
+            id = annotation.id
+            targetRect = annotation.targetRect
+            beforeRect = annotation.beforeRect
+            afterRect = annotation.afterRect
+            variantRects = annotation.variantRects ?? []
+        }
+
+        var hasAnyRect: Bool {
+            targetRect != nil || beforeRect != nil || afterRect != nil || !variantRects.isEmpty
+        }
+
+        /// その variantKey の空間の rect。同じキーが複数あれば最後の rect（後勝ち）。
+        func variantRect(for key: String) -> RectValue? {
+            variantRects.last { $0.variantKey == key }?.rect
+        }
+
+        /// 同じ座標空間の rect 同士が 1 組でも重なるか。別の空間（別画像）の rect は比べない。
+        func overlapsInSharedSpace(with change: RegionSpaces) -> Bool {
+            if let rect = targetRect, let other = change.targetRect, rect.overlaps(other) { return true }
+            if let rect = beforeRect, let other = change.beforeRect, rect.overlaps(other) { return true }
+            if let rect = afterRect, let other = change.afterRect, rect.overlaps(other) { return true }
+            guard !change.variantRects.isEmpty else { return false }
+            for variant in variantRects {
+                guard let rect = variantRect(for: variant.variantKey),
+                      let other = change.variantRect(for: variant.variantKey) else { continue }
+                if rect.overlaps(other) { return true }
+            }
+            return false
         }
     }
 

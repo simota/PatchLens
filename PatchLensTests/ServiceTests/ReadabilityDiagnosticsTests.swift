@@ -411,6 +411,39 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
                       "edge-touch must not produce a constraint-conflict")
     }
 
+    /// 同じ座標空間の rect 同士だけを比べる。before と after、別 variant の rect は重なって見えても
+    /// 別画像なので conflict にしない。同じ variantKey の rect が複数あれば最後の rect で判定する。
+    func testConstraintConflict_ComparesOnlySameSpaceAndUsesLastRectPerVariantKey() {
+        let overlapping = RectValue(x: 0, y: 0, width: 100, height: 100)
+        let elsewhere = RectValue(x: 1000, y: 1000, width: 50, height: 50)
+        func annotation(_ id: String, doNotChange: Bool, before: RectValue? = nil, after: RectValue? = nil,
+                        variants: [(String, RectValue)]? = nil) -> Annotation {
+            Annotation(
+                id: id, type: doNotChange ? .constraint : .layout, mode: .variants,
+                targetRect: nil, beforeRect: before, afterRect: after, callout: nil,
+                instruction: "Instruction.", before: nil, after: nil, priority: .medium,
+                classification: nil, doNotChange: doNotChange, tags: [], status: .confirmed,
+                variantRects: variants?.map { VariantRect(variantKey: $0.0, rect: $0.1, callout: nil) }
+            )
+        }
+        let annotations = [
+            // before と after は別画像: 重ならない。
+            annotation("C1", doNotChange: true, before: overlapping),
+            annotation("A1", doNotChange: false, after: overlapping),
+            // 別 variant 同士は比べない。v1 は最後の rect が重なるため conflict。
+            annotation("C2", doNotChange: true, variants: [("v2", overlapping), ("v1", elsewhere), ("v1", overlapping)]),
+            annotation("A2", doNotChange: false, variants: [("v1", overlapping), ("v3", overlapping)]),
+            // 最初の rect は重なるが、同じキーの最後の rect は重ならない → conflict にしない。
+            annotation("C3", doNotChange: true, variants: [("v3", overlapping), ("v3", elsewhere)]),
+            // rect を持たない制約は比べない。
+            annotation("C4", doNotChange: true)
+        ]
+        let result = ReadabilityDiagnostics().run(on: makeProject(annotations: annotations))
+        let conflicts = result.filter { $0.code == "constraint-conflict" }
+        XCTAssertEqual(conflicts.map(\.annotationID), ["C2"])
+        XCTAssertEqual(conflicts.first?.message, "A3 (do-not-change) overlaps change A4 — contradictory instruction.")
+    }
+
     // MARK: - missing-zoom (warning)
 
     /// 確定済み・非 doNotChange・小さい rect（width=50 < 100）で ZoomInset 無し → missing-zoom 1件。
