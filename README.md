@@ -11,6 +11,8 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 単一画像、before/after、複数 variant のプロジェクト（variant ごとの領域も Inspector で px 単位に指定可能）
 - クリップボードのスクリーンショットや、コピーした画像ファイルの貼り付け（Edit > Paste Image, ⇧⌘V / File > New Project from Clipboard、[仕様](docs/spec/22_clipboard_images.md)）
 - 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
+- 変更ごとの「画面上の文字」（Visible text）。エージェントがコード検索で対象の要素を見つける手がかりとして `instructions.md` / `annotations.json` へ出力。手入力のほか、端末内で画像から読み取れる（Read from Image / Edit > Read Visible Text ⌃⌘T、マスクした部分は読まない）
+- 変更のコピーと貼り付け（Edit > Copy Changes ⌥⌘C / Paste Changes ⌥⌘V）。別のプロジェクトや解像度の違う撮影へ、指示と保護範囲を画像寸法に合わせて持ち込む（縦横比が違う等で位置が近似になった変更は Needs work）
 - 書き出し画像だけに適用する個人情報マスク。before/after・variants では画像ごとに別の位置へ置ける（原本は変更しない）
 - 差分候補の検出と確認フロー（候補の統合・領域内の再検出による分割）
 - Changes 一覧の検索と状態別の絞り込み（Edit > Find in Changes, ⇧⌘F）
@@ -54,6 +56,7 @@ make test
 | `make cli-driver-test` | CLI 検証スクリプトの回帰テストを実行（Python 3、Xcode 不要） |
 | `make export-validation-test` | 書き出し束の検証 CLI の回帰テストを実行（Python 3、Xcode 不要） |
 | `make review-test` | オフラインレビューの生成・記録・指摘出力を検証（Python 3.9+、Node.js 18+、Xcode 不要） |
+| `make portable-swift-test` | Xcode なしで、Foundation だけで動く Swift のモデル・出力・保存のテストを実行（Swift toolchain が必要、`SWIFT_BIN` で指定可。`make test` の代替ではない） |
 | `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
 
 Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。

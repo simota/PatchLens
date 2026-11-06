@@ -14,6 +14,12 @@ PatchLens は、ユーザーが明示的に選択したスクリーンショッ�
 
 Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。詳細は [docs/spec/22_clipboard_images.md](docs/spec/22_clipboard_images.md) を参照してください。
 
+### 画面上の文字の読み取りと、変更のコピー
+
+Read from Image / Edit > Read Visible Text は、選んだ変更の領域の文字を macOS の Vision で端末内で読み取ります。画像は外部へ送信しません。読み取りはマスクを適用した画像で行い、マスクに重なる行は使いません。読み取った文字はその変更の `visibleText` として保存され、書き出しの `instructions.md` / `annotations.json` / `human_summary.md` に含まれます。共有前に内容を確認し、不要な行は Inspector で消してください。
+
+Edit > Copy Changes は、選択中の変更（指示・座標・画面上の文字・タグなど）と画像の寸法を、クリップボードへ書き込みます。他のアプリにも読める説明文を一緒に書くため、別のアプリへ貼り付けると指示文が見えます。画像そのものはコピーしません。
+
 ### 直近の書き出し先
 
 Export に成功すると、選んだ書き出し先フォルダのパスと、次回もそのフォルダへ書き込むための security-scoped bookmark をアプリの設定（UserDefaults）に 1 件だけ保存します。書き出した内容やプロジェクトは保存しません。次の Export で同じ場所を選び直さずに済ませるため（File > Export Again）にのみ使います。
