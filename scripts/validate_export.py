@@ -26,6 +26,7 @@ MAX_IMAGE_TOTAL_DECODED_BYTES = 2 * 1024 * 1024 * 1024
 CORE_FILES = ("manifest.json", "instructions.md", "annotated.png", "annotations.json")
 MODES = ("single", "beforeAfter", "variants")
 RECT_FIELDS = ("rect", "beforeRect", "afterRect")
+SURROGATE_ESCAPE = re.compile(rb"\\u[dD][89a-fA-F]")
 SOURCE_IMAGE_PATH = re.compile(r"source-images/[^/\\\x00-\x1f\x7f]+\.png\Z")
 COORD_MIN, COORD_MAX = -(2 ** 63), 2 ** 63 - 1024
 LIMITATIONS = [
@@ -126,6 +127,17 @@ class Validator:
         return result
 
     def rect(self, value, path):
+        # Fast path for the common case: four in-range plain integers (bool is excluded by
+        # `type(...) is int`). It accepts exactly what the general path below accepts for such
+        # values, without building per-field paths. Anything else takes the general path.
+        if type(value) is dict:
+            x, y, width, height = value.get("x"), value.get("y"), value.get("width"), value.get("height")
+            if (type(x) is int and type(y) is int and type(width) is int and type(height) is int
+                    and COORD_MIN <= x <= COORD_MAX and COORD_MIN <= y <= COORD_MAX
+                    and 0 <= width <= COORD_MAX and 0 <= height <= COORD_MAX):
+                self.require(x + width <= COORD_MAX and y + height <= COORD_MAX,
+                             "invalid_rect", path, "Rectangle edges exceed the supported coordinate range.")
+                return (x, y, width, height)
         value = self.obj(value, path)
         numbers = [self.number(value.get(k), f"{path}.{k}",
                                0 if k in ("width", "height") else COORD_MIN, COORD_MAX)
@@ -286,27 +298,35 @@ class Validator:
                         raise InvalidExport("resource_limit", name, "JSON exceeds the 16 MiB size limit.")
                     data.extend(chunk)
             result = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+            # Strict UTF-8 decoding above already rejects encoded surrogates, so an isolated
+            # surrogate can only come from a \uD800-\uDFFF escape. Without one, every key and
+            # string is encodable and the per-string check cannot fail.
+            check_strings = SURROGATE_ESCAPE.search(data) is not None
             # Iterator stack keeps validation overhead proportional to depth, not array length.
+            # Values are visited in the same depth-first order, so the first reported error is unchanged.
             pending = [(iter((result,)), 1)]
             while pending:
                 values, depth = pending[-1]
-                try:
-                    value = next(values)
-                except StopIteration:
+                for value in values:
+                    if depth > MAX_JSON_DEPTH:
+                        raise InvalidExport("resource_limit", name, "JSON nesting exceeds 64 levels.")
+                    kind = type(value)
+                    if kind is dict:
+                        pending.append((iter(value.values()), depth + 1))
+                        if check_strings:
+                            for key in value:
+                                key.encode("utf-8")
+                        break  # Descend now; this iterator resumes after the child is finished.
+                    elif kind is list:
+                        pending.append((iter(value), depth + 1))
+                        break
+                    elif kind is str:
+                        if check_strings:
+                            value.encode("utf-8")  # Reject isolated surrogate escapes before reporting any values.
+                    elif kind is float and not math.isfinite(value):
+                        raise ValueError("Non-finite JSON number")
+                else:
                     pending.pop()
-                    continue
-                if depth > MAX_JSON_DEPTH:
-                    raise InvalidExport("resource_limit", name, "JSON nesting exceeds 64 levels.")
-                if type(value) is dict:
-                    pending.append((iter(value.values()), depth + 1))
-                    for key in value:
-                        key.encode("utf-8")
-                elif type(value) is list:
-                    pending.append((iter(value), depth + 1))
-                elif type(value) is str:
-                    value.encode("utf-8")  # Reject isolated surrogate escapes before reporting any values.
-                elif type(value) is float and not math.isfinite(value):
-                    raise ValueError("Non-finite JSON number")
             return self.obj(result, name)
         except InvalidExport as error:
             self.issue(error.code, error.path, error.message)

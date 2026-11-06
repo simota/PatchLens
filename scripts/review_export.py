@@ -15,7 +15,7 @@ import stat
 import sys
 
 from png_validation import PNGValidationError, inspect_png
-from validate_export import (MAX_JSON_BYTES, MAX_JSON_DEPTH, InvalidExport,
+from validate_export import (MAX_JSON_BYTES, MAX_JSON_DEPTH, SURROGATE_ESCAPE, InvalidExport,
                              SafeArgumentParser, Validator, escape_terminal_controls,
                              reject_constant, unique_object)
 
@@ -149,28 +149,34 @@ class ReviewValidator(Validator):
             data = self.read_regular(name, MAX_JSON_BYTES)
             value = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object,
                                parse_constant=reject_constant)
+            # Same depth-first order as the export validator, so the first error is unchanged.
+            # Isolated surrogates can only come from \uD800-\uDFFF escapes (see validate_export).
+            check_strings = SURROGATE_ESCAPE.search(data) is not None
             pending = [(iter((value,)), 1)]
             while pending:
                 values, depth = pending[-1]
-                try:
-                    item = next(values)
-                except StopIteration:
+                for item in values:
+                    if depth > MAX_JSON_DEPTH:
+                        raise ReviewError("resource_limit", "JSONの階層上限を超えています。")
+                    kind = type(item)
+                    if kind is dict:
+                        if check_strings:
+                            for key in item:
+                                key.encode("utf-8")
+                        pending.append((iter(item.values()), depth + 1))
+                        break  # Descend now; this iterator resumes after the child is finished.
+                    elif kind is list:
+                        pending.append((iter(item), depth + 1))
+                        break
+                    elif kind is str:
+                        if check_strings:
+                            item.encode("utf-8")
+                    elif kind is float and not math.isfinite(item):
+                        raise ValueError("Non-finite JSON number")
+                    elif (kind is int or (kind is float and item.is_integer())) and abs(item) > MAX_SAFE_INTEGER:
+                        raise ReviewError("unsafe_number", "ブラウザで正確に扱えない巨大な整数が含まれています。元のJSONを確認してください。")
+                else:
                     pending.pop()
-                    continue
-                if depth > MAX_JSON_DEPTH:
-                    raise ReviewError("resource_limit", "JSONの階層上限を超えています。")
-                if type(item) is dict:
-                    for key in item:
-                        key.encode("utf-8")
-                    pending.append((iter(item.values()), depth + 1))
-                elif type(item) is list:
-                    pending.append((iter(item), depth + 1))
-                elif type(item) is str:
-                    item.encode("utf-8")
-                elif type(item) is float and not math.isfinite(item):
-                    raise ValueError("Non-finite JSON number")
-                elif (type(item) is int or (type(item) is float and item.is_integer())) and abs(item) > MAX_SAFE_INTEGER:
-                    raise ReviewError("unsafe_number", "ブラウザで正確に扱えない巨大な整数が含まれています。元のJSONを確認してください。")
             result = self.obj(value, name)
             self.documents[name] = result
             return result

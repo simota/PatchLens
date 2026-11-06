@@ -337,6 +337,24 @@ class ReviewExportTests(unittest.TestCase):
                 (folder / "annotations.json").write_text(content)
                 self.reject(folder)
 
+    def test_json_walk_rejects_unsafe_numbers_surrogates_and_deep_nesting(self):
+        for extra, code in (('9007199254740992', "unsafe_number"), ('-1e16', "unsafe_number"),
+                            ('"x\\udc00"', "invalid_json"), ('1e999', "invalid_json"),
+                            ("[" * 70 + "]" * 70, "resource_limit")):
+            with self.subTest(extra=extra[:16]):
+                folder, _, payload = self.bundle()
+                text = json.dumps(payload)
+                (folder / "annotations.json").write_text(text[:-1] + ', "extra": ' + extra + "}")
+                error = self.reject(folder)
+                self.assertEqual(error.code, "invalid_export")
+                self.assertIn(code + ": annotations.json", error.message)
+        for extra in ('9007199254740991', '"\\ud83d\\ude00 and \\\\ud800"'):
+            with self.subTest(extra=extra):
+                folder, _, payload = self.bundle()
+                text = json.dumps(payload)
+                (folder / "annotations.json").write_text(text[:-1] + ', "extra": ' + extra + "}")
+                build_review_data(folder)
+
     def test_corrupt_overview_and_known_source_png_fail_and_do_not_modify_inputs(self):
         for name in ("annotated.png", "source-images/source.png"):
             with self.subTest(name=name):

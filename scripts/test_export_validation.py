@@ -341,6 +341,45 @@ class ExportValidationTests(unittest.TestCase):
             self.assertNotIn(b"Traceback", result.stdout + result.stderr)
             self.assertEqual(result.stderr, b"")
 
+    def test_surrogate_escape_detection_keeps_valid_text_and_rejects_isolated_keys(self):
+        # Paired surrogates and escaped backslashes contain "\ud8" byte sequences, so they take
+        # the per-string check and must stay valid; an isolated surrogate in a key must not.
+        for text in ("\U0001F600 emoji", "literal \\ud800 text", "é"):
+            with self.subTest(text=text):
+                self.manifest, self.payload = export_documents()
+                self.payload["goal"] = text
+                self.assert_valid(self.report())
+        self.manifest, self.payload = export_documents()
+        self.payload["annotations"][0]["x\ud800"] = 1
+        report = self.report()
+        self.assert_issue(report, "invalid_json")
+        self.assertIn("UnicodeEncodeError", report["issues"][0]["message"])
+
+    def test_json_nesting_boundary_and_first_error_order(self):
+        path = self.root / "annotations.json"
+        cases = (("[" * 63 + "0" + "]" * 63, "invalid_type"), ("[" * 64 + "0" + "]" * 64, "resource_limit"),
+                 ("[" * 64 + "]" * 64, "invalid_type"), ("[" * 65 + "]" * 65, "resource_limit"),
+                 # The first problem in document order wins, as before.
+                 ('["\\ud800",' + "[" * 70 + "]" * 70 + "]", "invalid_json"),
+                 ("[" + "[" * 70 + "]" * 70 + ',"\\ud800"]', "resource_limit"),
+                 ("[1e999," + "[" * 70 + "]" * 70 + "]", "invalid_json"))
+        for raw, code in cases:
+            with self.subTest(raw=raw[:12], code=code):
+                path.write_text(raw)
+                self.assertEqual(validate_export(self.root)["issues"][0]["code"], code)
+
+    def test_fractional_and_integer_rects_validate_alike(self):
+        for rect in ({"x": 1.5, "y": 2.25, "width": 3.0, "height": 0.5}, {"x": 1, "y": 2.0, "width": 3, "height": 4}):
+            with self.subTest(rect=rect):
+                self.manifest, self.payload = export_documents()
+                self.payload["annotations"][0]["rect"] = dict(rect)
+                self.manifest["annotations"][0]["rect"] = dict(rect)
+                self.assert_valid(self.report())
+        self.manifest, self.payload = export_documents()
+        self.payload["annotations"][0]["rect"]["x"] = 2 ** 63 - 1024 - 30  # edge exactly at the limit
+        self.manifest["annotations"][0]["rect"]["x"] = 2 ** 63 - 1024 - 30
+        self.assert_valid(self.report())
+
     def test_malformed_json_types_do_not_raise(self):
         for value in (None, True, 1, "value", [], {}):
             for key in ("annotations", "relations", "directives", "correspondences", "excludedAnnotations"):
