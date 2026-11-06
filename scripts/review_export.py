@@ -47,6 +47,8 @@ def _json_text(value):
 
 
 def _display(value):
+    if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+        return "\n".join(value)  # visibleText: one displayed line per item
     return value if isinstance(value, str) else _json_text(value)
 
 
@@ -329,7 +331,7 @@ def _items(payload):
             panel_ids.update("variant:" + instruction["variantKey"]
                              for instruction in annotation.get("variantInstructions", []))
         fields = _fields(annotation, (
-            ("before", "変更前"), ("after", "変更後"), ("reason", "保護理由"),
+            ("before", "変更前"), ("after", "変更後"), ("visibleText", "画面上の文字"), ("reason", "保護理由"),
             ("numericDelta", "数値指定"), ("behaviorSpec", "動作指定"),
             ("destinationAnchor", "移動先の基準"), ("moveDelta", "移動量"),
             ("variantInstructions", "版ごとの指示（共通指示より優先）"),

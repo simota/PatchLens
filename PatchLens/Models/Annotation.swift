@@ -142,6 +142,10 @@ struct Annotation: Codable, Identifiable, Equatable {
     /// `shape=freehand` の描画点列（Image Coordinate、実ピクセル）。他形状では nil。
     /// `targetRect` は常にこの点列のバウンディングボックスを保持し、機械可読シグナルとして使う。
     var pathPoints: [PointValue]?
+    /// 領域内に表示されている文字列（1 要素 = 1 行、読み順）。エージェントがソースコードを検索して
+    /// 対象の要素を特定するための手がかりで、指示ではない。手入力、または画像から読み取る
+    /// （`VisibleText`）。空なら nil（キーごと省略）。
+    var visibleText: [String]?
 
     init(
         id: String,
@@ -169,7 +173,8 @@ struct Annotation: Codable, Identifiable, Equatable {
         numericDelta: NumericDelta? = nil,
         behaviorSpec: BehaviorSpec? = nil,
         variantRects: [VariantRect]? = nil,
-        variantInstructions: [VariantInstruction]? = nil
+        variantInstructions: [VariantInstruction]? = nil,
+        visibleText: [String]? = nil
     ) {
         self.id = id
         self.type = type
@@ -197,6 +202,7 @@ struct Annotation: Codable, Identifiable, Equatable {
         self.exclusionReason = exclusionReason
         self.shape = shape
         self.pathPoints = pathPoints
+        self.visibleText = VisibleText.normalized(visibleText)
     }
 
     init(from decoder: Decoder) throws {
@@ -233,5 +239,7 @@ struct Annotation: Codable, Identifiable, Equatable {
             .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         shape = try container.decodeIfPresent(AnnotationShape.self, forKey: .shape) ?? .rect
         pathPoints = try container.decodeIfPresent([PointValue].self, forKey: .pathPoints)
+        // 手編集された project.json の空行・前後空白・上限超過は、保存・出力と同じ規則へ正規化する。
+        visibleText = VisibleText.normalized(try container.decodeIfPresent([String].self, forKey: .visibleText))
     }
 }

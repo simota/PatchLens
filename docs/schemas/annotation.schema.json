@@ -272,6 +272,13 @@
         "after": {
           "type": "string"
         },
+        "visibleText": {
+          "type": "array",
+          "description": "Text shown inside the annotated region, one line per item in reading order, kept exactly as displayed (typed by the user or read on-device from the image with privacy masks applied). It is a search hint for locating the element in source code, not an instruction. Omitted when empty.",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }
+        },
         "priority": {
           "type": "string",
           "enum": [

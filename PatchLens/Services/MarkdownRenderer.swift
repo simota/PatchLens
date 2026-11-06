@@ -124,6 +124,28 @@ struct MarkdownRenderer {
         }
     }
 
+    /// 領域内に表示されている文字列を、検索語としてそのまま使えるコードスパンで並べる
+    /// （例: Visible text: `Sign in`, `Forgot password?`）。無ければ nil。
+    static func visibleTextLine(_ annotation: Annotation) -> String? {
+        guard let lines = VisibleText.normalized(annotation.visibleText) else { return nil }
+        return "Visible text: " + lines.map(codeSpan).joined(separator: ", ")
+    }
+
+    /// CommonMark のコードスパン。本文中の最長のバッククォート連続より 1 つ長い区切りで囲み、
+    /// 区切りと接する端のバッククォート・空白は空白 1 つで離す（表示時に除かれる）。
+    static func codeSpan(_ text: String) -> String {
+        var longestRun = 0
+        var run = 0
+        for character in text {
+            run = character == "`" ? run + 1 : 0
+            longestRun = max(longestRun, run)
+        }
+        let fence = String(repeating: "`", count: longestRun + 1)
+        let needsPadding = text.hasPrefix("`") || text.hasSuffix("`")
+            || (text.hasPrefix(" ") && text.hasSuffix(" ") && !text.allSatisfy { $0 == " " })
+        return fence + (needsPadding ? " \(text) " : text) + fence
+    }
+
     /// move 注釈の移動先・変位行を出力する（single/beforeAfter と variants の両分岐で共用）。
     private func appendMoveLines(_ annotation: Annotation, to lines: inout [String]) {
         guard annotation.type == .move else { return }
@@ -240,6 +262,9 @@ struct MarkdownRenderer {
             // copy/replace の現状・目標テキスト: HumanSummaryRenderer と同様に明示出力する
             // （ReadabilityDiagnostics も欠落を警告するフィールドのため、出力から落とさない）。
             appendBeforeAfterLines(annotation, to: &lines)
+            if let visible = Self.visibleTextLine(annotation) {
+                lines.append(visible)
+            }
             // behaviorSpec は type=behavior の構造化項目（docs/spec/07）。type を変えた後に残った値は
             // Inspector に表示されないため、move の移動先と同じく type で出力を絞る。
             if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
@@ -275,6 +300,10 @@ struct MarkdownRenderer {
                 // 版別に上書きした不変指示も落とさない（annotated.png / annotations.json と同じ内容）。
                 for variantOverride in Self.variantInstructionOverrides(for: c, in: project) {
                     lines.append("  - \(Self.listItemText(variantOverride.label)): \(oneLine(variantOverride.instruction))")
+                }
+                // 保護対象の要素もコード上で特定できるよう、画面上の文字を添える。
+                if let visible = Self.visibleTextLine(c) {
+                    lines.append("  - \(visible)")
                 }
                 // 共通指示だけの制約でも対象版を特定できるようにする。既存の指示・override 行は保つ。
                 let targets = Self.variantTargets(for: c, in: project)

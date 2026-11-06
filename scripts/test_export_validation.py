@@ -130,6 +130,14 @@ class ExportValidationTests(unittest.TestCase):
                 self.payload["annotations"][0]["additionalNote"] = "Kept by another producer"
                 self.assert_valid(self.report())
 
+    def test_visible_text_lines_are_accepted_and_malformed_values_rejected(self):
+        self.payload["annotations"][0]["visibleText"] = ["Sign in", "ログイン"]
+        self.assert_valid(self.report())
+        for value in ([], [""], ["  "], [1], "Sign in", None, [["nested"]]):
+            with self.subTest(value=value):
+                self.payload["annotations"][0]["visibleText"] = value
+                self.assert_issue(self.report(), "invalid_type")
+
     def test_annotation_order_and_additive_rect_fields_do_not_change_comparison(self):
         self.payload["annotations"].reverse()
         self.payload["annotations"][0]["rect"]["extraMetadata"] = "not geometry"

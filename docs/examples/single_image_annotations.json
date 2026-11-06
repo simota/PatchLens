@@ -51,6 +51,7 @@
       },
       "instruction": "Replace helper text with: \"Use your email and password to sign in.\"",
       "before": "Sign in to your account to continue.",
+      "visibleText": ["Sign in to your account to continue."],
       "after": "Use your email and password to sign in.",
       "priority": "medium",
       "doNotChange": false,

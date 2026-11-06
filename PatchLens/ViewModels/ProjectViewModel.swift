@@ -140,6 +140,10 @@ final class ProjectViewModel: ObservableObject {
     @Published var selectedAnnotationIDs: Set<Annotation.ID> = []
     @Published var selectedAnnotationID: Annotation.ID? {
         didSet {
+            // 読み取り結果の説明は、その時に選んでいた変更についてのもの。別の変更へ持ち越さない。
+            if selectedAnnotationID != oldValue {
+                visibleTextMessage = nil
+            }
             if selectedAnnotationID != nil {
                 selectedCorrespondenceID = nil
                 selectedRedactionID = nil
@@ -179,6 +183,10 @@ final class ProjectViewModel: ObservableObject {
     @Published var lastExportWarningMessage: String?
     /// Edit > Find in Changes（⇧⌘F）で Changes 一覧の検索欄へフォーカスを移す要求。値の変化だけに意味がある。
     @Published var changeSearchFocusRequest = 0
+    /// 画面上の文字を読み取り中の注釈（Inspector の進行表示・二重実行の防止）。
+    @Published var readingVisibleTextIDs: Set<Annotation.ID> = []
+    /// 直近の読み取りで文字が見つからなかった等の説明。成功のみなら nil。
+    @Published var visibleTextMessage: String?
     /// File > Export…（⇧⌘E）と Export Again（⌥⌘E）の要求。値の変化だけに意味があり、
     /// 実行・進行状態・エラー表示は Export ボタンと同じ ToolbarView が受け持つ（二重実装しない）。
     @Published var exportPanelRequest = 0

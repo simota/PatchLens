@@ -17,6 +17,8 @@ struct JSONRenderer {
         // copy/replace 等の現状・目標テキスト（nil のときはキーごと省略）。
         var before: String?
         var after: String?
+        // 領域内に表示されている文字列（読み順の行）。ソースコード検索の手がかり。空なら省略。
+        var visibleText: [String]?
         // J-1: additive fields
         var doNotChange: Bool
         // R-5: 構造化された変更禁止理由（doNotChange のときのみ出力）。
@@ -197,6 +199,7 @@ struct JSONRenderer {
                         priority: a.priority.rawValue,
                         before: (a.before?.isEmpty == false) ? a.before : nil,
                         after: (a.after?.isEmpty == false) ? a.after : nil,
+                        visibleText: VisibleText.normalized(a.visibleText),
                         doNotChange: a.doNotChange,
                         reason: a.doNotChange ? a.constraintReason?.rawValue : nil,
                         destinationRect: a.type == .move ? a.destinationRect : nil,

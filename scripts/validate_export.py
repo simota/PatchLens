@@ -154,6 +154,12 @@ class Validator:
         for key in ("before", "after", "reason"):
             if key in annotation:
                 self.string(annotation[key], location + "." + key, empty=True)
+        if "visibleText" in annotation:
+            lines = self.array(annotation["visibleText"], location + ".visibleText")
+            self.require(bool(lines) or type(annotation["visibleText"]) is not list, "invalid_type",
+                         location + ".visibleText", "Expected at least one line when visibleText is present.")
+            for index, line in enumerate(lines):
+                self.string(line, f"{location}.visibleText[{index}]")
         for key, strings, numbers in (
             ("numericDelta", ("property", "unit"), ("beforeValue", "afterValue")),
             ("moveDelta", (), ("dx", "dy")),

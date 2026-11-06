@@ -146,6 +146,14 @@ class ReviewExportTests(unittest.TestCase):
                 self.assertEqual(model["sourceOfTruth"], manifest["sourceOfTruth"])
                 self.assertEqual(snapshot(folder), before)
 
+    def test_visible_text_is_shown_one_line_per_item(self):
+        folder, manifest, payload = self.bundle()
+        payload["annotations"][0]["visibleText"] = ["Sign in", "ログイン"]
+        write_documents(folder, manifest, payload)
+        item = self.items(build_review_data(folder))["annotation:A1"]
+        self.assertIn(dict(label="画面上の文字", value="Sign in\nログイン"), item["fields"])
+        self.assertEqual(item["data"]["visibleText"], ["Sign in", "ログイン"])
+
     def test_single_overlay_uses_source_dimensions_and_never_overview(self):
         folder, _, payload = self.bundle()
         model = build_review_data(folder)

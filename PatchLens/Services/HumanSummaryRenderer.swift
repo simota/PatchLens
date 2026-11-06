@@ -221,6 +221,9 @@ struct HumanSummaryRenderer {
         if let after = annotation.after, !after.isEmpty {
             lines.append("- 目標：\(oneLine(after))")
         }
+        if let visible = VisibleText.normalized(annotation.visibleText) {
+            lines.append("- 画面上の文字：" + visible.map(MarkdownRenderer.codeSpan).joined(separator: "、"))
+        }
 
         // type=behavior の項目だけを出力する（MarkdownRenderer / JSONRenderer と同じ規則）。
         if annotation.type == .behavior, let behavior = annotation.behaviorSpec {

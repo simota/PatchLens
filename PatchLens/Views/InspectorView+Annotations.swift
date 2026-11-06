@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // MARK: - Annotation rows (Move / Numeric Delta含む)
@@ -111,6 +112,8 @@ extension InspectorView {
                 behaviorSpecRows(for: annotation)
             }
 
+            visibleTextRows(for: annotation)
+
             if annotation.type == .move {
                 moveDestinationRows(for: annotation)
             }
@@ -197,6 +200,45 @@ extension InspectorView {
         }, axis: .vertical, lineLimit: 1...3)
         .accessibilityIdentifier("annotation-after-text")
         Text(isRequired ? "Add at least one. The agent receives this text as written." : "Optional. The agent receives this text as written.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 領域内に表示されている文字（1 行 = 1 要素）。エージェントがソースコードを検索して対象を見つける手がかり。
+    /// 「Read from Image」は端末内で読み取り、マスクした部分の文字は使わない（docs/spec/07）。
+    @ViewBuilder
+    private func visibleTextRows(for annotation: Annotation) -> some View {
+        let isReading = viewModel.readingVisibleTextIDs.contains(annotation.id)
+        IMEStableTextField("Visible text (one per line)", text: Binding {
+            VisibleText.editorText(currentAnnotation(for: annotation.id)?.visibleText)
+        } set: { value in
+            viewModel.updateVisibleText(editorText: value, for: annotation.id)
+        }, axis: .vertical, lineLimit: 1...4)
+        .accessibilityIdentifier("annotation-visible-text")
+        HStack(spacing: 8) {
+            Button {
+                // 入力中の欄を確定してから読む。IMEStableTextField はフォーカス中に上流の変更を取り込まず、
+                // 次のキー入力で古い全文を書き戻して読み取り結果を打ち消すため。
+                NSApp.keyWindow?.makeFirstResponder(nil)
+                Task { await viewModel.readVisibleText(for: [annotation.id]) }
+            } label: {
+                Label(isReading ? "Reading…" : "Read from Image", systemImage: "text.viewfinder")
+            }
+            .disabled(isReading || !viewModel.canReadVisibleText(for: annotation.id))
+            .help("Read the text inside this area on this Mac. Masked areas are never read.")
+            .accessibilityIdentifier("annotation-read-visible-text")
+            if isReading {
+                ProgressView().controlSize(.small)
+            }
+        }
+        if let message = viewModel.visibleTextMessage {
+            Label(message, systemImage: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Text("Exact text shown in this area. Agents use it to find the element in code; it is not an instruction.")
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
