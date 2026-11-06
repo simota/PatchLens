@@ -603,12 +603,13 @@ final class CanvasToolAnnotationTests: XCTestCase {
         XCTAssertNil(vm.selectedAnnotationID, "マスク選択時は注釈選択をクリアする")
     }
 
-    /// マスクは single/target 専用のため、target 以外のロールでは無視する。
+    /// 他のパネルに向けたマスクは、そのパネル以外のロールでは無視する（docs/spec/07 画像ごとのマスク）。
     @MainActor
-    func testAdoptSelectToolIfObjectTapped_NonTargetRole_IgnoresRedaction() {
+    func testAdoptSelectToolIfObjectTapped_OtherPanelMask_IgnoresRedaction() {
         let vm = ProjectViewModel()
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
-        vm.addRedaction(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper)
+        vm.addRedaction(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper,
+                        imageRef: ImageRef(kind: .role, value: "after"))
         // addRedaction は生成時に自身を選択状態にする（既存仕様）。ここでは
         // adoptSelectToolIfObjectTapped が「何もしない」ことを検証したいので、
         // 呼び出し直前に選択状態を明示的にリセットしておく。
@@ -618,9 +619,24 @@ final class CanvasToolAnnotationTests: XCTestCase {
         let hit = vm.adoptSelectToolIfObjectTapped(
             atViewPoint: CGPoint(x: 120, y: 120), mapper: mapper, rectRole: .before)
 
-        XCTAssertFalse(hit, "before ロールではマスクを無視する")
+        XCTAssertFalse(hit, "before パネルでは after に向けたマスクを無視する")
         XCTAssertEqual(vm.canvasState.tool, .move, "ヒットなしならツールは不変")
         XCTAssertNil(vm.selectedRedactionID, "ヒットなしなら選択状態も変化しない")
+    }
+
+    /// 画像指定の無い（全画像向けの）マスクは、どのパネルでもヒットする。
+    @MainActor
+    func testAdoptSelectToolIfObjectTapped_AllImagesMask_HitsOnAnyPanel() {
+        let vm = ProjectViewModel()
+        let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)
+        let redaction = vm.addRedaction(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 180, y: 140), mapper: mapper)
+        vm.selectedRedactionID = nil
+        vm.selectTool(.move)
+
+        XCTAssertTrue(vm.adoptSelectToolIfObjectTapped(
+            atViewPoint: CGPoint(x: 120, y: 120), mapper: mapper, rectRole: .before))
+        XCTAssertEqual(vm.canvasState.tool, .select)
+        XCTAssertEqual(vm.selectedRedactionID, redaction.id)
     }
 
     /// 空白タップ: 何もヒットせず、状態は不変。

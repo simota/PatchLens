@@ -101,11 +101,24 @@ final class PerImageRedactionTests: XCTestCase {
         XCTAssertFalse(sourceRole.applies(to: web))
 
         var project = ProjectDocument.empty(mode: .beforeAfter)
+        project.images = [before, after]
+        // webOnly はこのプロジェクトのどの画像にも当たらないため、取りこぼさないよう全画像へ適用される。
         project.redactions = [all, afterOnly, webOnly]
-        XCTAssertEqual(project.redactionsApplying(to: before).map(\.id), ["M1"])
-        XCTAssertEqual(project.redactionsApplying(to: after).map(\.id), ["M1", "M2"])
+        XCTAssertEqual(project.redactionsApplying(to: before).map(\.id), ["M1", "M3"])
+        XCTAssertEqual(project.redactionsApplying(to: after).map(\.id), ["M1", "M2", "M3"])
         XCTAssertEqual(project.redactionsApplying(to: nil).map(\.id), ["M1", "M2", "M3"],
                        "適用先の画像が不明なときは取りこぼさないよう全マスクを返す")
+    }
+
+    func testMaskWhoseTargetMatchesNoImageAppliesEverywhere() {
+        // 例: single プロジェクトに before 向けのマスク（手で編集された project.json）。
+        // single のキャンバスでは隠れて見えるため、書き出しでも焼き込む（取りこぼしの方向へ倒さない）。
+        let source = ImageAsset(id: "s", role: .source, path: "/s.png", width: 10, height: 10, scale: 1,
+                                alignmentOffset: nil, variant: nil)
+        var project = ProjectDocument.empty(mode: .single)
+        project.images = [source]
+        project.redactions = [boundaryMask(id: "M1", imageRef: beforeRef)]
+        XCTAssertEqual(project.redactionsApplying(to: source).map(\.id), ["M1"])
     }
 
     func testMaskWithoutImageRefEncodesWithoutTheKey() throws {

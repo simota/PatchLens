@@ -41,9 +41,13 @@ struct Redaction: Codable, Identifiable, Equatable {
 
 extension ProjectDocument {
     /// `asset` の書き出し画像へ焼き込むマスク。asset が不明（nil）のときは取りこぼしを避けて全マスクを返す。
+    /// 適用先がプロジェクトのどの画像にも当たらないマスク（手で編集された project.json 等）も全画像へ適用する。
+    /// single のキャンバスはそうしたマスクも表示するため、書き出しだけ素通しにすると「隠れて見えるのに出力では隠れない」になる。
     func redactionsApplying(to asset: ImageAsset?) -> [Redaction] {
         guard let asset else { return redactions }
-        return redactions.filter { $0.applies(to: asset) }
+        return redactions.filter { redaction in
+            redaction.applies(to: asset) || !images.contains(where: { redaction.applies(to: $0) })
+        }
     }
 }
 
