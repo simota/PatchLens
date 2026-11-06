@@ -31,6 +31,35 @@ extension ProjectViewModel {
         return ref.label(variantLabels: variantLabels)
     }
 
+    /// Inspector の「Applies to」で選べる適用先。先頭は全画像（nil）。single では選択肢を出さない（空配列）。
+    /// before/after は Before / After、variants は各版（画像の並び順）。
+    func maskTargetOptions() -> [(label: String, imageRef: ImageRef?)] {
+        var options: [(label: String, imageRef: ImageRef?)] = []
+        switch project.mode {
+        case .single:
+            return options
+        case .beforeAfter:
+            options.append((label: "All images", imageRef: nil))
+            options.append((label: "Before", imageRef: maskImageRef(for: .before)))
+            options.append((label: "After", imageRef: maskImageRef(for: .after)))
+        case .variants:
+            options.append((label: "All images", imageRef: nil))
+            for variant in project.images.compactMap({ $0.variant }) {
+                let label = variant.label.isEmpty ? variant.key : variant.label
+                options.append((label: label, imageRef: ImageRef(kind: .variant, value: variant.key)))
+            }
+        }
+        return options
+    }
+
+    /// マスクの適用先を変える（別のパネルへ移す、全画像へ広げる）。矩形は同じ Image Coordinate のまま。
+    /// 同じ位置に同じ情報がある before/after では、描き直さずに両方へ適用できる。
+    func setRedactionImageRef(id: String, to imageRef: ImageRef?) {
+        guard let index = project.redactions.firstIndex(where: { $0.id == id }),
+              project.redactions[index].imageRef != imageRef else { return }
+        project.redactions[index].imageRef = imageRef
+    }
+
     /// ドラッグ開始点〜終了点のビュー矩形をマスク領域として追加する。
     /// rect は画像座標（CoordinateMapper 経由）に変換して保持する。
     /// `imageRef`: マスクを描いたパネルの画像（`maskImageRef(for:)`）。nil は全画像へ適用する。

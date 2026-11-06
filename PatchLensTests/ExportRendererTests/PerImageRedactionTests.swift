@@ -261,6 +261,58 @@ final class PerImageRedactionEditingTests: XCTestCase {
     }
 
     @MainActor
+    func testTargetOptionsFollowTheProjectMode() {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .single)
+        XCTAssertTrue(vm.maskTargetOptions().isEmpty, "single は適用先を選ばせない（常に画像 1 枚）")
+
+        vm.newProject(mode: .beforeAfter)
+        XCTAssertEqual(vm.maskTargetOptions().map { $0.label }, ["All images", "Before", "After"])
+        XCTAssertEqual(vm.maskTargetOptions().map { $0.imageRef },
+                       [nil, ImageRef(kind: .role, value: "before"), ImageRef(kind: .role, value: "after")])
+
+        vm.newProject(mode: .variants)
+        vm.project.images = [VariantRef(key: "v1", label: "Web"), VariantRef(key: "v2", label: "")].map { variant in
+            ImageAsset(id: variant.key, role: .source, path: "/tmp/\(variant.key).png", width: 10, height: 10, scale: 1,
+                       alignmentOffset: nil, variant: variant)
+        }
+        XCTAssertEqual(vm.maskTargetOptions().map { $0.label }, ["All images", "Web", "v2"],
+                       "ラベルの無い版はキーで示す")
+    }
+
+    @MainActor
+    func testRetargetingMaskMovesItBetweenPanelsAndToAllImages() {
+        let vm = ProjectViewModel()
+        vm.newProject(mode: .beforeAfter)
+        let before = ImageRef(kind: .role, value: "before")
+        let after = ImageRef(kind: .role, value: "after")
+        vm.project.redactions = [Redaction(id: "M1", rect: RectValue(x: 0, y: 0, width: 20, height: 20),
+                                           style: .blur, radius: 12, imageRef: before)]
+        vm.commitUndoCheckpoint()
+
+        vm.setRedactionImageRef(id: "M1", to: after)
+        vm.commitUndoCheckpoint()
+        XCTAssertEqual(vm.project.redactions[0].imageRef, after)
+        XCTAssertEqual(vm.project.redactions[0].rect, RectValue(x: 0, y: 0, width: 20, height: 20), "矩形は変えない")
+        XCTAssertTrue(vm.redactions(visibleOn: before).isEmpty)
+
+        vm.setRedactionImageRef(id: "M1", to: nil)
+        vm.commitUndoCheckpoint()
+        XCTAssertNil(vm.project.redactions[0].imageRef)
+        XCTAssertEqual(vm.redactions(visibleOn: before).map(\.id), ["M1"])
+        XCTAssertEqual(vm.redactions(visibleOn: after).map(\.id), ["M1"])
+
+        // 変化が無い・存在しない ID は未保存状態を作らない。
+        let snapshot = vm.project
+        vm.setRedactionImageRef(id: "M1", to: nil)
+        vm.setRedactionImageRef(id: "M9", to: after)
+        XCTAssertEqual(vm.project, snapshot)
+
+        vm.undo()
+        XCTAssertEqual(vm.project.redactions[0].imageRef, after, "適用先の変更は Undo で戻せる")
+    }
+
+    @MainActor
     func testDeletingVariantPanelRemovesItsMasksOnly() {
         let vm = ProjectViewModel()
         vm.newProject(mode: .variants)
