@@ -118,7 +118,10 @@ struct ExportRenderer {
         case .decodeFromProject: rawSourceImage = try loadSourceImage(from: project)
         case .preloaded(let image): rawSourceImage = image
         }
-        let sourceImage = try rawSourceImage.map { try redactionApplier.redacted($0, redactions: project.redactions) }
+        // 読み込んだ画像（source、無ければ先頭の画像）に向けたマスクだけを焼き込む（docs/spec/07）。
+        let sourceImage = try rawSourceImage.map {
+            try redactionApplier.redacted($0, redactions: project.redactionsApplying(to: Self.sourceAsset(of: project)))
+        }
         let imageSize: CGSize
         if let sourceImage {
             imageSize = CGSize(width: sourceImage.width, height: sourceImage.height)
@@ -130,8 +133,7 @@ struct ExportRenderer {
 
         // beforeAfter モードでは before/after 画像も読み込み、3 ゾーンレイアウト（spec 06）を描く。
         // 画像が揃わない場合は SheetRenderer 側で single レイアウトにフォールバックする。
-        // #TODO(agent): beforeAfter では同じ Image Coordinate rect を before/after 両方に適用する
-        // best-effort 実装。画像ごとに別々のマスク領域を指定できるようにするのは将来の改善。
+        // マスクは画像ごとに選ぶ: パネルで描いたマスクはその画像だけ、画像指定の無いマスクは全画像へ。
         if project.mode == .variants {
             // variants モード: 各 variant パネル画像を読み込み、マスク適用して SheetRenderer に渡す
             // （docs/spec/16）。これを渡さないと variantsCapable=false となり single へフォールバックし、
@@ -151,8 +153,8 @@ struct ExportRenderer {
            let rawAfter = try? loadImage(role: .after, from: project) {
             // 画像が読めないときは single レイアウトへフォールバックするが（try?）、
             // Redaction の失敗はフォールバックせずエクスポートを止める（PII 漏えい防止）。
-            let beforeImage = try redactionApplier.redacted(rawBefore, redactions: project.redactions)
-            let afterImage = try redactionApplier.redacted(rawAfter, redactions: project.redactions)
+            let beforeImage = try redactionApplier.redacted(rawBefore, redactions: maskRedactions(for: .before, in: project))
+            let afterImage = try redactionApplier.redacted(rawAfter, redactions: maskRedactions(for: .after, in: project))
             return SheetRenderer.AnnotatedScreenshot(
                 image: sourceImage ?? afterImage,
                 imageSize: imageSize,
@@ -166,9 +168,8 @@ struct ExportRenderer {
     }
 
     private func renderPixelDiffImage(project: ProjectDocument, config: ExportConfig) throws -> CGImage {
-        // #TODO(agent): beforeAfter では同じ Image Coordinate rect を before/after 両方に適用する best-effort。
-        let beforeImage = try redactionApplier.redacted(loadImage(role: .before, from: project), redactions: project.redactions)
-        let afterImage = try redactionApplier.redacted(loadImage(role: .after, from: project), redactions: project.redactions)
+        let beforeImage = try redactionApplier.redacted(loadImage(role: .before, from: project), redactions: maskRedactions(for: .before, in: project))
+        let afterImage = try redactionApplier.redacted(loadImage(role: .after, from: project), redactions: maskRedactions(for: .after, in: project))
         let sourceWidth = CGFloat(beforeImage.width) + CGFloat(afterImage.width)
         let sourceHeight = max(beforeImage.height, afterImage.height)
         let requestedScale = CGFloat(min(config.outputWidth, SheetRenderer.maximumOutputDimension)) / sourceWidth
@@ -300,7 +301,9 @@ struct ExportRenderer {
                 usedFilenames.insert(Self.filenameComparisonKey(filename))
                 let destURL = sourceImagesDir.appendingPathComponent(filename)
                 guard let source = CGImageSourceCreateWithURL(srcURL as CFURL, nil) else { continue }
-                if project.redactions.isEmpty,
+                // この画像に向けたマスクだけを焼き込む。どのマスクも当たらない PNG は原本のバイト列を保つ。
+                let assetRedactions = project.redactionsApplying(to: asset)
+                if assetRedactions.isEmpty,
                    CGImageSourceGetType(source) as String? == UTType.png.identifier {
                     // PNG は元のバイト列を保つが、シンボリックリンク自体はコピーしない。
                     // 出力先だけを渡しても読める自己完結した通常ファイルにする。
@@ -311,7 +314,7 @@ struct ExportRenderer {
                     guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
                         continue
                     }
-                    let masked = try redactionApplier.redacted(image, redactions: project.redactions)
+                    let masked = try redactionApplier.redacted(image, redactions: assetRedactions)
                     try writePNG(masked, to: destURL)
                 }
                 copies.append(destURL)
@@ -606,8 +609,18 @@ struct ExportRenderer {
     /// テスト側で使う前に `ExportRenderer.sourceImageDecodeCount = 0` にリセットすること。
     static var sourceImageDecodeCount = 0
 
+    /// `loadSourceImage` が読む画像（role=source、無ければ先頭の画像）。マスクの適用先の判定にも使う。
+    private static func sourceAsset(of project: ProjectDocument) -> ImageAsset? {
+        project.images.first(where: { $0.role == .source }) ?? project.images.first
+    }
+
+    /// `role` の画像（before / after）へ焼き込むマスク。
+    private func maskRedactions(for role: ImageAsset.Role, in project: ProjectDocument) -> [Redaction] {
+        project.redactionsApplying(to: project.images.first(where: { $0.role == role }))
+    }
+
     private func loadSourceImage(from project: ProjectDocument) throws -> CGImage? {
-        guard let asset = project.images.first(where: { $0.role == .source }) ?? project.images.first else {
+        guard let asset = Self.sourceAsset(of: project) else {
             return nil
         }
         let url = URL(fileURLWithPath: asset.path)
@@ -631,7 +644,7 @@ struct ExportRenderer {
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
                 return nil
             }
-            let masked = try redactionApplier.redacted(image, redactions: project.redactions)
+            let masked = try redactionApplier.redacted(image, redactions: project.redactionsApplying(to: asset))
             return (asset: asset, image: masked)
         }
     }

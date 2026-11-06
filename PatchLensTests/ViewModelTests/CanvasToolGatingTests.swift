@@ -4,7 +4,7 @@ import ImageIO
 @testable import PatchLens
 
 /// mode-aware tool gating（CanvasTool.isAvailable(in:) / ProjectViewModel.setEditorMode）の
-/// リグレッションテスト。arrow/text/freehand/redaction は single モードの target rect にしか
+/// リグレッションテスト。arrow/text/freehand は single モードの target rect にしか
 /// 描画・ヒットテストされないため（AnnotatedCanvasView+Gestures.swift の `rectRole != .target` ガード
 /// 等）、他モードで選ばれたままだと操作不能なツールが残ってしまう。
 final class CanvasToolGatingTests: XCTestCase {
@@ -16,7 +16,7 @@ final class CanvasToolGatingTests: XCTestCase {
     private static let allModes: [EditorMode] = [.single, .beforeAfter, .variants]
 
     /// single モード専用ツール（isAvailable(in:) の唯一の判定源に対する期待値）。
-    private static let singleOnlyTools: Set<CanvasTool> = [.arrow, .text, .freehand, .redaction]
+    private static let singleOnlyTools: Set<CanvasTool> = [.arrow, .text, .freehand]
 
     private func makeFixturePNG(width: Int = 16, height: Int = 16) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
@@ -46,7 +46,7 @@ final class CanvasToolGatingTests: XCTestCase {
 
     // MARK: - 1. Exhaustive matrix: CanvasTool.isAvailable(in:)
 
-    /// 全 13 ツール × 全 3 モードを総当たりし、single 専用の 4 ツール以外は常に true であることを保証する。
+    /// 全 13 ツール × 全 3 モードを総当たりし、single 専用の 3 ツール以外は常に true であることを保証する。
     /// CanvasTool に新規ケースが増えると CaseIterable 経由でここも自動的に対象へ入るため、
     /// singleOnlyTools への追記漏れがあれば即座に失敗する。
     func testIsAvailable_ExhaustiveMatrix() {
@@ -59,16 +59,23 @@ final class CanvasToolGatingTests: XCTestCase {
         }
     }
 
-    /// beforeAfter / variants で使用不可なツール集合が、正確に {arrow, text, freehand, redaction} と一致すること。
+    /// beforeAfter / variants で使用不可なツール集合が、正確に {arrow, text, freehand} と一致すること
+    /// （redaction はパネルごとのマスクとして全モードで使える, docs/spec/07）。
     func testIsAvailable_UnavailableSetIsExactlySingleOnlyTools() {
         for mode in [EditorMode.beforeAfter, .variants] {
             let unavailable = Set(CanvasTool.allCases.filter { !$0.isAvailable(in: mode) })
             XCTAssertEqual(unavailable, Self.singleOnlyTools,
-                           "\(mode) で使用不可なツール集合が single 専用 4 種と一致しない: \(unavailable)")
+                           "\(mode) で使用不可なツール集合が single 専用 3 種と一致しない: \(unavailable)")
         }
     }
 
     /// single モードでは全ツールが使用可能であること。
+    func testIsAvailable_RedactionAvailableInEveryMode() {
+        for mode in Self.allModes {
+            XCTAssertTrue(CanvasTool.redaction.isAvailable(in: mode), "マスクは \(mode) でも描ける")
+        }
+    }
+
     func testIsAvailable_AllToolsAvailableInSingleMode() {
         for tool in CanvasTool.allCases {
             XCTAssertTrue(tool.isAvailable(in: .single), "\(tool) は single では常に使用可能なはず")
@@ -178,14 +185,14 @@ final class CanvasToolGatingTests: XCTestCase {
     func testNewProject_IncompatibleToolFallsBackToSelect() {
         let vm = ProjectViewModel()
         vm.newProject(mode: .single)
-        vm.selectTool(.redaction)
+        vm.selectTool(.arrow)
 
         vm.newProject(mode: .variants)
 
         // newProject も canvasState を丸ごと初期化するため select になる（詳細は
         // ResetsToolToSelectEvenWhenPriorToolWasCompatible 参照）。非互換ツールでも同じ結果。
         XCTAssertEqual(vm.editorMode, .variants)
-        XCTAssertEqual(vm.canvasState.tool, .select, "redaction は variants で使用不可であり、select になる")
+        XCTAssertEqual(vm.canvasState.tool, .select, "arrow は variants で使用不可であり、select になる")
     }
 
     /// newProject も openProject と同様に setEditorMode 直後に canvasState を丸ごと

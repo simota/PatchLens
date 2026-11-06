@@ -40,6 +40,18 @@ extension AnnotatedCanvasView {
         let imageSize = imageSize(image: image, role: role)
         let mapper = makeMapper(containerSize: containerSize, imageSize: imageSize)
         let ref = viewModel.imageRef(forRole: role)
+        // マスクはこのパネルの画像だけに適用する（docs/spec/07）。作成中プレビューはドラッグ中のパネルにだけ出す。
+        let maskPanel = viewModel.maskImageRef(for: rectRole)
+        let redactionInProgress: CGRect? = {
+            guard viewModel.canvasState.tool == .redaction, dragRectRole == rectRole,
+                  let start = dragStart, let current = dragCurrent,
+                  dragTargetID == nil, dragRedactionID == nil
+            else { return nil }
+            return CGRect(
+                x: min(start.x, current.x), y: min(start.y, current.y),
+                width: abs(current.x - start.x), height: abs(current.y - start.y)
+            )
+        }()
 
         ZStack(alignment: .topLeading) {
             Color(nsColor: .underPageBackgroundColor)
@@ -49,6 +61,8 @@ extension AnnotatedCanvasView {
             // ZoomInset マーカー: このパネルの役割の cropRect（before/afterCropRect）を描く。
             // これが無いと zoomInset 作成直後にプレビューだけ出て成果が見えなくなる。
             ZoomInsetLayerView(mapper: mapper, rectRole: rectRole)
+            // ぼかしマスク: このパネルの画像に向けたマスク（と全画像向けのマスク）を描く。
+            RedactionLayerView(mapper: mapper, inProgressRect: redactionInProgress, panel: maskPanel)
             // Relation コネクタ: このパネルに矩形を持つ注釈同士の関係を描く。
             RelationLayerView(mapper: mapper, rectRole: rectRole)
             // beforeAfter パネルでは role に対応する ImageRef のエンドポイントのみ描く。

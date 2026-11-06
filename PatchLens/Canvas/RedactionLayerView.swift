@@ -9,18 +9,22 @@ struct RedactionLayerView: View {
     let mapper: CoordinateMapper
     /// ドラッグ中の in-progress 矩形（ビュー座標）。nil のとき非表示。
     let inProgressRect: CGRect?
+    /// このパネルが表す画像。そのパネルに向けたマスクと、画像指定の無いマスクだけを描く
+    /// （nil = single のキャンバスで、全マスクを描く）。
+    let panel: ImageRef?
 
     /// マスク色: ダーク系グレー（`BadgeStyle.color` で生成）。
     private static let maskColor = Color(cgColor: BadgeStyle.color(0x1E293B))
 
-    init(mapper: CoordinateMapper = CoordinateMapper(), inProgressRect: CGRect? = nil) {
+    init(mapper: CoordinateMapper = CoordinateMapper(), inProgressRect: CGRect? = nil, panel: ImageRef? = nil) {
         self.mapper = mapper
         self.inProgressRect = inProgressRect
+        self.panel = panel
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            ForEach(viewModel.project.redactions) { redaction in
+            ForEach(viewModel.redactions(visibleOn: panel)) { redaction in
                 redactionView(redaction)
             }
             // ドラッグ中プレビュー（半透明破線）

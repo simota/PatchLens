@@ -122,8 +122,8 @@ extension ProjectViewModel {
     /// ドラッグ開始時に既存オブジェクトを掴まないため、タップだけでは無反応になる。
     /// このヘルパーは、そうしたツールでのタップ位置に既存の注釈またはマスクがあれば
     /// select ツールへ自動切替してそれを選択し、以降ドラッグで移動できるようにする。
-    /// 注釈を優先してヒットテストし、当たらなければ（`rectRole == .target` の場合のみ）
-    /// マスクを試す（マスクは single/target パネルでのみ描画されるため他ロールでは無視する）。
+    /// 注釈を優先してヒットテストし、当たらなければこのパネルに表示されているマスクを試す
+    /// （before/after・variants のマスクは描いたパネルにだけ表示される）。
     /// ヒットなしなら状態を一切変更せず false を返す。
     @discardableResult
     func adoptSelectToolIfObjectTapped(
@@ -137,7 +137,7 @@ extension ProjectViewModel {
             selectedRedactionID = nil
             return true
         }
-        if rectRole == .target, let redactionID = redactionID(atViewPoint: point, mapper: mapper) {
+        if let redactionID = redactionID(atViewPoint: point, mapper: mapper, panel: maskImageRef(for: rectRole)) {
             selectTool(.select)
             selectedRedactionID = redactionID
             selectedAnnotationID = nil

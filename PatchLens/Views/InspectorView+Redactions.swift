@@ -17,11 +17,17 @@ extension InspectorView {
                     Text("x=\(Int(r.rect.x)), y=\(Int(r.rect.y))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                    // before/after・variants では、マスクを描いた画像だけに適用されることを文字で示す。
+                    if viewModel.project.mode != .single || r.imageRef != nil {
+                        Text("Applies to: \(viewModel.maskTargetLabel(for: r))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Select mask \(redaction.id)")
+            .accessibilityLabel("Select mask \(redaction.id), applies to \(viewModel.maskTargetLabel(for: r))")
             .accessibilityAddTraits(viewModel.selectedRedactionID == redaction.id ? .isSelected : [])
             Spacer()
             Button(role: .destructive) {

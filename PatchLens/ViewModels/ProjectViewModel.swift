@@ -74,15 +74,17 @@ enum CanvasTool: CaseIterable {
         }
     }
 
-    /// このツールが `mode` で使用可能か。arrow/text/freehand/redaction は target rect
+    /// このツールが `mode` で使用可能か。arrow/text/freehand は target rect
     /// （single モードのパネル）にしか描画・ヒットテストされない（AnnotatedCanvasView+Gestures.swift
     /// の `rectRole != .target` ガード、+VariantsMode.swift の variantPanelGesture に該当ケースが
     /// 無いこと）ため、beforeAfter/variants では選べても何も作成できず操作が死んでしまう。
+    /// redaction（マスク）は全モードで使える。before/after・variants では描いたパネルの画像だけに
+    /// 適用する（`Redaction.imageRef`, docs/spec/07）。
     /// ここを唯一の判定源にし、ツールバーの活性制御とモード切替時のフォールバック
     /// （ProjectViewModel+Canvas.swift の `setEditorMode`）の両方から参照する。
     func isAvailable(in mode: EditorMode) -> Bool {
         switch self {
-        case .arrow, .text, .freehand, .redaction:
+        case .arrow, .text, .freehand:
             return mode == .single
         default:
             return true

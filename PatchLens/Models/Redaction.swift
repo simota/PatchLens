@@ -14,6 +14,37 @@ struct Redaction: Codable, Identifiable, Equatable {
     var style: RedactionStyle
     /// ガウシアンブラー半径（画像ピクセル単位）。既定値 12。
     var radius: Double
+    /// マスクを適用する画像（docs/spec/07）。before/after・variants では、マスクを描いたパネルの
+    /// 画像だけを指す（`role=before|after` / `variant=<key>`）。nil はプロジェクトの全画像へ適用する
+    /// （single モードの既定、および画像指定を持たない旧プロジェクトの互換）。
+    /// nil のときは project.json へキーを書かないため、single の保存内容は従来と同一。
+    var imageRef: ImageRef?
+
+    /// このマスクが `asset` の書き出し画像へ焼き込まれるか。画像指定の無いマスクは全画像へ適用する。
+    func applies(to asset: ImageAsset) -> Bool {
+        guard let imageRef else { return true }
+        switch imageRef.kind {
+        case .variant:
+            return asset.variant?.key == imageRef.value
+        case .role:
+            return asset.variant == nil && asset.role.rawValue == imageRef.value
+        }
+    }
+
+    /// このマスクを `panel`（キャンバスのパネルが表す画像）に表示・ヒットさせるか。
+    /// `panel == nil`（single のキャンバス）は全マスクを表示する。
+    func isVisible(onPanel panel: ImageRef?) -> Bool {
+        guard let panel, let imageRef else { return true }
+        return imageRef == panel
+    }
+}
+
+extension ProjectDocument {
+    /// `asset` の書き出し画像へ焼き込むマスク。asset が不明（nil）のときは取りこぼしを避けて全マスクを返す。
+    func redactionsApplying(to asset: ImageAsset?) -> [Redaction] {
+        guard let asset else { return redactions }
+        return redactions.filter { $0.applies(to: asset) }
+    }
 }
 
 /// マスク方式。MVP は `.blur`（ガウシアンブラー）のみ。

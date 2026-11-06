@@ -143,6 +143,19 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
             throw DecodingError.dataCorruptedError(forKey: .redactions, in: c,
                                                    debugDescription: "Redaction radii must be positive, representable pixel values.")
         }
+        // マスクの適用先が読めない値だと、どの画像にも焼き込まれず個人情報がそのまま出力される。
+        // 手で編集された project.json などは、黙って無視せず開く時点で拒否する（docs/spec/07）。
+        let maskRoles = Set([ImageAsset.Role.source, .before, .after].map(\.rawValue))
+        guard redactions.allSatisfy({ redaction in
+            guard let ref = redaction.imageRef else { return true }
+            switch ref.kind {
+            case .role:    return maskRoles.contains(ref.value)
+            case .variant: return !ref.value.isEmpty
+            }
+        }) else {
+            throw DecodingError.dataCorruptedError(forKey: .redactions, in: c,
+                                                   debugDescription: "Redaction image targets must name an image role (source, before, after) or a variant key.")
+        }
         guard zoomInsets.allSatisfy({ $0.magnification > 0 && Int(exactly: $0.magnification.rounded()) != nil }) else {
             throw DecodingError.dataCorruptedError(forKey: .zoomInsets, in: c,
                                                    debugDescription: "Zoom magnification must be positive and representable.")

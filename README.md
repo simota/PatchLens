@@ -11,6 +11,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 単一画像、before/after、複数 variant のプロジェクト（variant ごとの領域も Inspector で px 単位に指定可能）
 - クリップボードのスクリーンショットや、コピーした画像ファイルの貼り付け（Edit > Paste Image, ⇧⌘V / File > New Project from Clipboard、[仕様](docs/spec/22_clipboard_images.md)）
 - 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
+- 書き出し画像だけに適用する個人情報マスク。before/after・variants では画像ごとに別の位置へ置ける（原本は変更しない）
 - 差分候補の検出と確認フロー（候補の統合・領域内の再検出による分割）
 - Changes 一覧の検索と状態別の絞り込み（Edit > Find in Changes, ⇧⌘F）
 - 複数選択した変更の一括編集（状態・意図・優先度・種類）、複製（⌘D）、並び替え（出力の読み順 `A1..An` を決める）

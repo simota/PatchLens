@@ -71,6 +71,17 @@ extension AnnotatedCanvasView {
         let rectRole = AnnotationRectRole.variant(key: variantKey)
 
         let variantRef = ImageRef(kind: .variant, value: variantKey)
+        // マスクの作成中プレビュー（ドラッグ中のアクティブパネルだけ。既存マスクの移動中は出さない）。
+        let redactionInProgress: CGRect? = {
+            guard isActive, viewModel.canvasState.tool == .redaction,
+                  let start = dragStart, let current = dragCurrent,
+                  dragTargetID == nil, dragRedactionID == nil
+            else { return nil }
+            return CGRect(
+                x: min(start.x, current.x), y: min(start.y, current.y),
+                width: abs(current.x - start.x), height: abs(current.y - start.y)
+            )
+        }()
 
         ZStack(alignment: .topLeading) {
             Color(nsColor: .underPageBackgroundColor)
@@ -84,13 +95,15 @@ extension AnnotatedCanvasView {
             AnnotationLayerView(mapper: mapper, rectRole: rectRole)
             // ZoomInset マーカー: この variant の cropRect のみ描く（座標系はパネルごとに独立）。
             ZoomInsetLayerView(mapper: mapper, rectRole: rectRole)
+            // ぼかしマスク: この版の画像に向けたマスク（と全画像向けのマスク）を描く（docs/spec/07）。
+            RedactionLayerView(mapper: mapper, inProgressRect: redactionInProgress, panel: variantRef)
             // Relation コネクタ: このパネルに variantRect を持つ注釈同士の関係を描く。
             RelationLayerView(mapper: mapper, rectRole: rectRole)
             // Correspondence: このパネルの variantKey に一致するエンドポイントのみ描く。
             CorrespondenceLayerView(mapper: mapper, imageRefFilter: variantRef)
             SelectionLayerView(mapper: mapper, rectRole: rectRole)
             // ドラッグプレビュー: このパネルがアクティブかつドラッグ中のとき表示する。
-            if isActive, let start = dragStart, let current = dragCurrent, dragTargetID == nil {
+            if isActive, let start = dragStart, let current = dragCurrent, dragTargetID == nil, dragRedactionID == nil {
                 DragPreviewLayer(tool: viewModel.canvasState.tool, start: start, current: current)
             }
             // アクティブパネルの強調枠。
@@ -122,7 +135,9 @@ extension AnnotatedCanvasView {
     ///   選択なし / single 注釈選択中は新規 variants 注釈を作成する。
     /// - `.select` ツール: ヒットした variantRect を選択。
     private func variantPanelGesture(variantKey: String, mapper: CoordinateMapper, hasImage: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        // マスクはこの版の画像だけに適用する（docs/spec/07）。
+        let maskPanel = viewModel.maskImageRef(for: .variant(key: variantKey))
+        return DragGesture(minimumDistance: 0)
             .onChanged { value in
                 // パネルをアクティブにする。
                 viewModel.activeVariantKey = variantKey
@@ -143,6 +158,17 @@ extension AnnotatedCanvasView {
                                 .flatMap { viewModel.rect(of: $0, for: .variant(key: variantKey)) }
                         }
                     }
+                    // 注釈に当たらなければ、このパネルのマスクを掴む（single / before-after と同じ規則。
+                    // マスクツールでは既存マスク上からのドラッグを新規作成ではなく移動にする）。
+                    if dragTargetID == nil,
+                       viewModel.toolAllowsObjectGrab(viewModel.canvasState.tool) || viewModel.canvasState.tool == .redaction,
+                       let rid = viewModel.redactionID(atViewPoint: value.startLocation, mapper: mapper, panel: maskPanel) {
+                        dragRedactionID = rid
+                        dragStartRedactionRect = viewModel.project.redactions.first(where: { $0.id == rid })?.rect
+                        viewModel.selectedRedactionID = rid
+                        viewModel.selectedAnnotationID = nil
+                        viewModel.selectedAnnotationIDs.removeAll()
+                    }
                     lastDragLocation = value.startLocation
                 }
                 dragCurrent = value.location
@@ -162,6 +188,16 @@ extension AnnotatedCanvasView {
                     )
                 }
 
+                // 掴んだマスクの移動。開始位置からの総変位で動かし、タップの揺れ（3pt 未満）では動かさない。
+                if let id = dragRedactionID, let original = dragStartRedactionRect {
+                    viewModel.moveGrabbedRedaction(
+                        id: id,
+                        from: original,
+                        viewTranslation: Self.isTapTranslation(value.translation) ? .zero : value.translation,
+                        mapper: mapper
+                    )
+                }
+
                 // pan ツール。
                 if viewModel.canvasState.tool == .pan, let last = lastDragLocation {
                     viewModel.panCanvas(by: CGSize(
@@ -176,6 +212,8 @@ extension AnnotatedCanvasView {
                     dragStart = nil
                     dragTargetID = nil
                     dragStartAnnotationRect = nil
+                    dragRedactionID = nil
+                    dragStartRedactionRect = nil
                     lastDragLocation = nil
                     dragCurrent = nil
                 }
@@ -185,6 +223,14 @@ extension AnnotatedCanvasView {
                 // 掴み操作（移動）は onChanged で完了済み。
                 if dragTargetID != nil {
                     finishAnnotationGrab(isTap: Self.isTapTranslation(value.translation))
+                    return
+                }
+                // マスクも同様。タップなら選択ツールへ切り替えて選択を保つ。
+                if let grabbedID = dragRedactionID {
+                    if Self.isTapTranslation(value.translation), viewModel.canvasState.tool != .select {
+                        viewModel.canvasState.tool = .select
+                    }
+                    viewModel.selectedRedactionID = grabbedID
                     return
                 }
 
@@ -200,6 +246,22 @@ extension AnnotatedCanvasView {
                             variantKey: variantKey,
                             mapper: mapper
                         )
+                        // 空白のタップではマスクの選択も解除する（マスク上なら onChanged で掴んで選択済み）。
+                        if viewModel.selectedAnnotationID == nil {
+                            viewModel.selectedRedactionID = nil
+                        }
+                    }
+                case .redaction:
+                    // この版の画像だけに適用するマスクを作る。タップは誤作成を防ぎ、注釈上なら選択へ切り替える
+                    // （既存マスク上のタップ・ドラッグは onChanged で掴んで処理済み）。
+                    if isTap {
+                        if let id = viewModel.variantAnnotationID(atViewPoint: value.location, variantKey: variantKey, mapper: mapper) {
+                            viewModel.canvasState.tool = .select
+                            viewModel.selectedAnnotationID = id
+                            viewModel.selectedRedactionID = nil
+                        }
+                    } else {
+                        viewModel.addRedaction(from: start, to: value.location, mapper: mapper, imageRef: maskPanel)
                     }
                 case .rectangle:
                     if !isTap {

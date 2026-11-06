@@ -268,6 +268,16 @@ extension ProjectViewModel {
             pendingCorrespondenceReference = nil
         }
 
+        // マスク: そのパネルの画像だけに向けたマスクは適用先が無くなるため削除する。残すと、後で
+        // 同じキーを得た別のパネル画像へ意図しないマスクが焼き込まれる（画像指定の無いマスクは残す）。
+        let removedRedactionIDs = Set(project.redactions
+            .filter { $0.imageRef.map { isVariantRef($0, key) } ?? false }
+            .map(\.id))
+        project.redactions.removeAll { removedRedactionIDs.contains($0.id) }
+        if let sel = selectedRedactionID, removedRedactionIDs.contains(sel) {
+            selectedRedactionID = nil
+        }
+
         // アクティブパネルが消えたら残りの先頭へ寄せる（無ければ nil）。
         if activeVariantKey == key {
             activeVariantKey = variantAssets.first?.variant?.key

@@ -3,10 +3,39 @@ import CoreGraphics
 
 // MARK: - Redactions（ぼかしマスク, docs/spec/07）
 extension ProjectViewModel {
+    /// キャンバスのパネル（注釈の矩形の役割）が表すマスクの適用先。
+    /// single（`.target`）は nil = 全画像（従来どおり）。before/after・variants はそのパネルの画像だけ。
+    func maskImageRef(for rectRole: AnnotationRectRole) -> ImageRef? {
+        switch rectRole {
+        case .target:          return nil
+        case .before:          return ImageRef(kind: .role, value: ImageAsset.Role.before.rawValue)
+        case .after:           return ImageRef(kind: .role, value: ImageAsset.Role.after.rawValue)
+        case .variant(let key): return ImageRef(kind: .variant, value: key)
+        }
+    }
+
+    /// `panel` に表示するマスク（画像指定の無いマスクは全パネルに表示する）。
+    func redactions(visibleOn panel: ImageRef?) -> [Redaction] {
+        project.redactions.filter { $0.isVisible(onPanel: panel) }
+    }
+
+    /// マスクの適用先を利用者向けに表す（Inspector・アクセシビリティ用）。
+    func maskTargetLabel(for redaction: Redaction) -> String {
+        guard let ref = redaction.imageRef else {
+            return project.mode == .single ? "Screenshot" : "All images"
+        }
+        let variantLabels = Dictionary(
+            project.images.compactMap { asset in asset.variant.map { ($0.key, $0.label) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return ref.label(variantLabels: variantLabels)
+    }
+
     /// ドラッグ開始点〜終了点のビュー矩形をマスク領域として追加する。
     /// rect は画像座標（CoordinateMapper 経由）に変換して保持する。
+    /// `imageRef`: マスクを描いたパネルの画像（`maskImageRef(for:)`）。nil は全画像へ適用する。
     @discardableResult
-    func addRedaction(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper) -> Redaction {
+    func addRedaction(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, imageRef: ImageRef? = nil) -> Redaction {
         let viewRect = CGRect(
             x: min(start.x, end.x),
             y: min(start.y, end.y),
@@ -17,7 +46,8 @@ extension ProjectViewModel {
             id: nextRedactionID(),
             rect: mapper.viewToImage(viewRect),
             style: .blur,
-            radius: 12
+            radius: 12,
+            imageRef: imageRef
         )
         project.redactions.append(redaction)
         selectedRedactionID = redaction.id
@@ -26,10 +56,11 @@ extension ProjectViewModel {
 
     /// ビュー座標のタップ位置にあるマスク（最前面優先）の ID を返す。なければ nil。
     /// rect は画像座標で保持しているため、タップ点を画像座標へ変換して contains 判定する。
-    func redactionID(atViewPoint point: CGPoint, mapper: CoordinateMapper) -> String? {
+    /// `panel`: タップしたパネルの画像。そのパネルに表示されているマスクだけを当てる（nil は全マスク）。
+    func redactionID(atViewPoint point: CGPoint, mapper: CoordinateMapper, panel: ImageRef? = nil) -> String? {
         let imagePointRect = mapper.viewToImage(CGRect(origin: point, size: .zero))
         let imagePoint = CGPoint(x: imagePointRect.x, y: imagePointRect.y)
-        return project.redactions.reversed().first { redaction in
+        return redactions(visibleOn: panel).reversed().first { redaction in
             if CGRect(
                 x: redaction.rect.x,
                 y: redaction.rect.y,

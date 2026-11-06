@@ -618,6 +618,21 @@
             "description": "Gaussian blur radius in source image pixels. Default 12.",
             "exclusiveMinimum": 0,
             "maximum": 9223372036854774784
+          },
+          "imageRef": {
+            "type": "object",
+            "description": "Image the mask is applied to. Omitted = every image in the project (single mode default and legacy projects). Masks drawn on a before/after or variants panel target only that panel's image.",
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["role", "variant"] },
+              "value": { "type": "string", "minLength": 1, "description": "role=source|before|after, or a variant key." }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "kind": { "const": "role" } } },
+                "then": { "properties": { "value": { "enum": ["source", "before", "after"] } } }
+              }
+            ]
           }
         }
       }

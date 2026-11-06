@@ -77,7 +77,9 @@ extension AnnotatedCanvasView {
     /// `rectRole`: このパネルが描画している矩形の役割（single=.target / beforeAfter=.before/.after）。
     /// ヒットテスト・移動・作成はすべてこの役割の rect に対して行う（パネルごとの座標系独立）。
     func canvasGesture(mapper: CoordinateMapper, hasImage: Bool, imageRef: ImageRef, rectRole: AnnotationRectRole = .target) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        // マスクはこのパネルの画像に向けたもの（と全画像向け）だけを掴み・当て・作成する（docs/spec/07）。
+        let maskPanel = viewModel.maskImageRef(for: rectRole)
+        return DragGesture(minimumDistance: 0)
             .onChanged { value in
                 if dragStart == nil {
                     dragStart = value.startLocation
@@ -96,9 +98,10 @@ extension AnnotatedCanvasView {
                             dragStartAnnotationRect = viewModel.project.annotations
                                 .first(where: { $0.id == id })
                                 .flatMap { viewModel.rect(of: $0, for: rectRole) }
-                        } else if rectRole == .target, let rid = viewModel.redactionID(
+                        } else if let rid = viewModel.redactionID(
                             atViewPoint: value.startLocation,
-                            mapper: mapper
+                            mapper: mapper,
+                            panel: maskPanel
                         ) {
                             dragRedactionID = rid
                             dragStartRedactionRect = viewModel.project.redactions
@@ -108,9 +111,9 @@ extension AnnotatedCanvasView {
                             viewModel.selectedAnnotationIDs.removeAll()
                         }
                     }
-                    if viewModel.canvasState.tool == .redaction, rectRole == .target,
+                    if viewModel.canvasState.tool == .redaction,
                        dragTargetID == nil, dragRedactionID == nil,
-                       let rid = viewModel.redactionID(atViewPoint: value.startLocation, mapper: mapper) {
+                       let rid = viewModel.redactionID(atViewPoint: value.startLocation, mapper: mapper, panel: maskPanel) {
                         dragRedactionID = rid
                         dragStartRedactionRect = viewModel.project.redactions
                             .first(where: { $0.id == rid })?.rect
@@ -288,19 +291,18 @@ extension AnnotatedCanvasView {
                         rectRole: rectRole
                     ))
                 case .redaction:
-                    // マスクは single（target）でのみ描画・管理される。
-                    if rectRole != .target { break }
+                    // マスクは描いたパネルの画像に適用する（single は全画像 = nil、before/after は各パネル）。
                     // 微小ドラッグ（タップ）は誤作成防止のため無視する。
                     let isTap = value.translation.width * value.translation.width
                         + value.translation.height * value.translation.height < 9.0
                     if isTap {
                         // 既存オブジェクト上のタップなら新規マスクを作らず、選択ツールへ切替えて選択する。
                         // 自身の生成物であるマスクを優先し、なければ注釈をヒットさせる。
-                        if let id = viewModel.redactionID(atViewPoint: value.location, mapper: mapper) {
+                        if let id = viewModel.redactionID(atViewPoint: value.location, mapper: mapper, panel: maskPanel) {
                             viewModel.canvasState.tool = .select
                             viewModel.selectedRedactionID = id
                             viewModel.selectedAnnotationID = nil
-                        } else if let id = viewModel.annotationID(atViewPoint: value.location, mapper: mapper) {
+                        } else if let id = viewModel.annotationID(atViewPoint: value.location, mapper: mapper, rectRole: rectRole) {
                             viewModel.canvasState.tool = .select
                             viewModel.selectedAnnotationID = id
                             viewModel.selectedRedactionID = nil
@@ -309,7 +311,8 @@ extension AnnotatedCanvasView {
                         viewModel.addRedaction(
                             from: dragStart ?? value.startLocation,
                             to: value.location,
-                            mapper: mapper
+                            mapper: mapper,
+                            imageRef: maskPanel
                         )
                     }
                 case .move:
@@ -378,8 +381,7 @@ extension AnnotatedCanvasView {
                         viewModel.selectAnnotation(hit, multiSelect: isShiftPressed)
                         // 空白タップではマスクの選択も解除する（注釈グラブ時のクリアと対称）。
                         if hit == nil,
-                           rectRole != .target
-                            || viewModel.redactionID(atViewPoint: value.location, mapper: mapper) == nil {
+                           viewModel.redactionID(atViewPoint: value.location, mapper: mapper, panel: maskPanel) == nil {
                             viewModel.selectedRedactionID = nil
                         }
                     }
