@@ -280,6 +280,9 @@ final class ProjectViewModel: ObservableObject {
     /// Export Preview の instructions.md（+ human_summary.md）テキストキャッシュ。
     /// `project` が前回と同一（Equatable）なら再レンダリングしない（+ExportPreview.swift）。
     var exportPreviewMarkdownCache: (project: ProjectDocument, text: String)?
+    /// LLM Readability 診断の直近結果。`project`（Equatable）が前回と同一なら再評価しない
+    /// （+Diagnostics.swift）。1 回の再描画で HUD・Toolbar・Changes 一覧などが何度も参照するため。
+    var liveDiagnosticsCache: (project: ProjectDocument, diagnostics: [ReadabilityDiagnostics.Diagnostic])?
 
     /// variants モードでユーザーが操作中のパネルの variantKey。注釈作成時の対象パネルを示す。
     @Published var activeVariantKey: String?

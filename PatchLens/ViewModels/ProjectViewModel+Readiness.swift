@@ -35,7 +35,8 @@ struct ExportReadiness: Equatable {
 extension ProjectViewModel {
     var exportReadiness: ExportReadiness {
         let annotations = project.annotations
-        let diagnostics = ReadabilityDiagnostics().run(on: project, config: project.exportConfig)
+        // HUD と同じ診断結果（project が同一なら再計算しない、+Diagnostics.swift）。
+        let diagnostics = liveDiagnostics
         let blockingDiagnostics = diagnostics.filter(\.blocksExport)
         return ExportReadiness(
             totalCount: annotations.count,

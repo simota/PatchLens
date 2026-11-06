@@ -87,6 +87,47 @@ final class LiveDiagnosticsTests: XCTestCase {
         XCTAssertEqual(live, exportTime, "live と export 時の診断は同一（同じロジック・同条件）")
     }
 
+    // MARK: - 同一 project の結果は再利用し、変更（注釈・exportConfig・文書差し替え）では必ず再評価する
+
+    @MainActor
+    func testLiveDiagnosticsReevaluateAfterEveryProjectChange() {
+        let vm = makeVM()
+        func assertFresh(_ message: String, file: StaticString = #filePath, line: UInt = #line) {
+            let fresh = ReadabilityDiagnostics().run(on: vm.project, config: vm.project.exportConfig)
+            XCTAssertEqual(vm.liveDiagnostics, fresh, message, file: file, line: line)
+            XCTAssertEqual(vm.exportReadiness.blockingDiagnosticCount, fresh.filter(\.blocksExport).count,
+                           message, file: file, line: line)
+            XCTAssertEqual(vm.liveDiagnostics, fresh, "2 回目の参照も同じ結果: \(message)", file: file, line: line)
+        }
+        vm.project.annotations = [
+            Annotation(
+                id: "A1", type: .layout, mode: .single,
+                targetRect: RectValue(x: 0, y: 0, width: 150, height: 150),
+                beforeRect: nil, afterRect: nil, callout: nil,
+                instruction: "", before: nil, after: nil,
+                priority: .medium, classification: nil,
+                doNotChange: false, tags: [], status: .confirmed
+            )
+        ]
+        assertFresh("空指示")
+        XCTAssertTrue(vm.liveDiagnostics.contains { $0.code == "empty-instruction" })
+
+        vm.project.annotations[0].instruction = "Tighten the spacing here."
+        assertFresh("指示文を入力")
+        XCTAssertFalse(vm.liveDiagnostics.contains { $0.code == "empty-instruction" },
+                       "直前の結果を使い回さない")
+
+        vm.project.exportConfig.outputWidth = 200
+        assertFresh("exportConfig の変更")
+
+        vm.project.annotations[0].instruction = ""
+        vm.project.annotations[0].instruction = "Tighten the spacing here."
+        assertFresh("同じ値に戻した")
+
+        vm.newProject(mode: .single)
+        assertFresh("文書の差し替え")
+    }
+
     // MARK: - 候補注釈は個別に診断されない（confirmed のみが出力対象）
 
     @MainActor
