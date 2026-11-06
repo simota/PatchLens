@@ -21,17 +21,26 @@ extension ProjectDocument {
         var map: [Annotation.ID: String] = [:]
         map.reserveCapacity(annotations.count)
         for (index, annotation) in annotations.enumerated() {
-            map[annotation.id] = "A\(index + 1)"
+            map[annotation.id] = Self.annotationDisplayLabel(atIndex: index)
         }
         return map
+    }
+
+    /// `annotations[index]` の表示ラベル。写像と単発参照が同じ書式を使うための唯一の定義。
+    private static func annotationDisplayLabel(atIndex index: Int) -> String {
+        "A\(index + 1)"
     }
 
     /// 単一注釈の表示ラベル。未登録 ID（削除済み注釈への参照など）は `"<内部ID> (removed)"` を返す。
     /// 内部 ID（`A<seq>`）は表示ラベル（`A<index+1>`）と同じ書式のため、内部 ID を素通しすると
     /// 削除済み注釈の参照（roundHistory.residualIDs など）が生存注釈の表示ラベルと衝突し、
     /// instructions.md で LLM が別注釈と誤読する。衝突しない形に変換して区別する。
+    ///
+    /// キャンバスのバッジや一覧の行ごとに呼ばれるため、全注釈分の辞書は作らず配列を走査する。
+    /// 辞書は同じ ID が重複すると後の注釈で上書きされるので、後ろから探して同じラベルを返す。
     func annotationDisplayLabel(for id: Annotation.ID) -> String {
-        annotationDisplayLabels[id] ?? "\(id) (removed)"
+        guard let index = annotations.lastIndex(where: { $0.id == id }) else { return "\(id) (removed)" }
+        return Self.annotationDisplayLabel(atIndex: index)
     }
 
     /// variant キー（v1/v2…）→ ユーザー設定ラベルの写像。Correspondence のエンドポイント表示や

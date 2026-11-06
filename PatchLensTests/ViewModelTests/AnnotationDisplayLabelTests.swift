@@ -55,6 +55,23 @@ final class AnnotationDisplayLabelTests: XCTestCase {
                        "削除済み参照は \"(removed)\" 付きで生存注釈の表示ラベルと区別する")
     }
 
+    /// 単発参照は辞書を作らずに引くが、結果は `annotationDisplayLabels` の値と常に一致する。
+    /// 編集途中の値に重複 ID があっても辞書と同じく後の注釈の番号を返し、正準等価な ID も同一視する。
+    func testSingleLookupMatchesLabelMapIncludingDuplicateIDs() {
+        var doc = ProjectDocument.empty()
+        doc.annotations = [
+            annotation(id: "A1"), annotation(id: "A4"), annotation(id: "A1"),
+            annotation(id: "caf\u{E9}"), annotation(id: "cafe\u{301}")
+        ]
+        let labels = doc.annotationDisplayLabels
+        for id in ["A1", "A4", "caf\u{E9}", "cafe\u{301}", "A7", ""] {
+            XCTAssertEqual(doc.annotationDisplayLabel(for: id), labels[id] ?? "\(id) (removed)", id)
+        }
+        XCTAssertEqual(doc.annotationDisplayLabel(for: "A1"), "A3", "重複 ID は辞書と同じく後勝ち")
+        XCTAssertEqual(doc.annotationDisplayLabel(for: "caf\u{E9}"), "A5")
+        XCTAssertEqual(ProjectDocument.empty().annotationDisplayLabel(for: "A1"), "A1 (removed)")
+    }
+
     // MARK: - 削除で表示ラベルが繰り上がる（欠番が出ない）。内部 ID は不変。
 
     @MainActor
