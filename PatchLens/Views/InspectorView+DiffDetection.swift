@@ -53,7 +53,8 @@ extension InspectorView {
             runDetectDiffs()
         }
         .disabled(viewModel.isDetectingDiffs || !canDetectDiffs)
-        .errorAlert("Find Changes Failed", message: $viewModel.diffErrorMessage)
+        // 失敗のアラートは ToolbarView が同じ `diffErrorMessage` で出す（常に表示されている）。ここにも付けると、
+        // 1 つの状態へ題名の違う 2 つのアラートが結び付く。
         if !canDetectDiffs {
             Label("Add both Before and After images to find changes.", systemImage: "photo.on.rectangle")
                 .font(.caption)

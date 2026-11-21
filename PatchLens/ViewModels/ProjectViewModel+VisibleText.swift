@@ -98,11 +98,19 @@ extension ProjectViewModel {
         var empty = 0
         var failed = 0
         var moved = 0
+        var remasked = 0
         for result in results {
             guard let index = project.annotations.firstIndex(where: { $0.id == result.id }) else { continue }
             // 読み取り中に領域を動かした注釈には、古い位置の文字を書き込まない。
             guard VisibleText.readingTarget(for: project.annotations[index], in: project)?.rect == result.rect else {
                 moved += 1
+                continue
+            }
+            // 読み取り中にマスクを追加・移動・付け替えた注釈には、古いマスクで読んだ文字を書き込まない
+            // （新しく隠した範囲の文字を指示文へ出さない）。
+            if let job = jobs.first(where: { $0.id == result.id }),
+               project.redactionsApplying(to: job.target.asset) != job.masks {
+                remasked += 1
                 continue
             }
             if result.failed { failed += 1; continue }
@@ -118,6 +126,7 @@ extension ProjectViewModel {
         if empty > 0 { notes.append("No readable text was found in \(empty) change\(empty == 1 ? "" : "s").") }
         if failed > 0 { notes.append("Text could not be read for \(failed) change\(failed == 1 ? "" : "s").") }
         if moved > 0 { notes.append("\(moved) change\(moved == 1 ? " was" : "s were") moved while reading; read again.") }
+        if remasked > 0 { notes.append("Masks changed while reading; read the text again.") }
         if unreadable > 0 { notes.append("\(unreadable) image\(unreadable == 1 ? "" : "s") could not be opened.") }
         visibleTextMessage = notes.isEmpty ? nil : notes.joined(separator: " ")
         return written

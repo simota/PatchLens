@@ -88,7 +88,7 @@ extension AnnotatedCanvasView {
             if cgImage == nil {
                 CanvasEmptyState(
                     title: "Add a panel image",
-                    message: "Choose Add image in the matching panel in Images."
+                    message: "Choose Add image in the matching panel in Variant Panels."
                 )
             }
             ImageLayerView(image: cgImage, mapper: mapper, imageSize: imageSize)
@@ -121,6 +121,9 @@ extension AnnotatedCanvasView {
         // 横 ScrollView 内のため、パネルのドラッグ（選択・移動・矩形作成）を ScrollView の
         // スクロールジェスチャより優先させる。.gesture だと ScrollView に奪われ select/move が効かない。
         .highPriorityGesture(variantPanelGesture(variantKey: variantKey, mapper: mapper, hasImage: cgImage != nil))
+        // before/after のパネルと同じく、どの版のキャンバスかを読み上げで区別できるようにする。
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(asset.variant?.label ?? variantKey) panel canvas")
     }
 
     /// パネル名と Active の文字を併記し、色に依存せず操作対象を識別する。

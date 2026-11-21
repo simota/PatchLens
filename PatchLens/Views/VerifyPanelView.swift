@@ -233,8 +233,10 @@ struct VerifyPanelView: View {
                 Spacer(minLength: 0)
                 Button("Generate Follow-up Round") { viewModel.startFollowUpRound() }
                     .disabled(!viewModel.canStartFollowUpRound || isRunning || isImporting)
-                    .help("Carry violated/unclear annotations into a new round; resolved areas become "
-                        + "Do Not Change. The verify image becomes the new baseline.")
+                    .help(viewModel.canStartFollowUpRound
+                          ? "Carry violated/unclear annotations into a new round; resolved areas become "
+                            + "Do Not Change. The verify image becomes the new baseline."
+                          : "Available when a Conformance Pass leaves at least one violated or unclear change.")
             }
         }
         .padding(16)

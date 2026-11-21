@@ -228,7 +228,9 @@ extension InspectorView {
                 Label(isReading ? "Reading…" : "Read from Image", systemImage: "text.viewfinder")
             }
             .disabled(isReading || !viewModel.canReadVisibleText(for: annotation.id))
-            .help("Read the text inside this area on this Mac. Masked areas are never read.")
+            .help(viewModel.canReadVisibleText(for: annotation.id)
+                  ? "Read the text inside this area on this Mac. Masked areas are never read."
+                  : "Draw this change's area on a loaded image to read its text.")
             .accessibilityIdentifier("annotation-read-visible-text")
             if isReading {
                 ProgressView().controlSize(.small)

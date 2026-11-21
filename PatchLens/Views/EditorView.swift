@@ -96,7 +96,8 @@ struct EditorView: View {
             }
             AccessibilityNotification.Announcement(newValue).post()
             exportWarningToastDismissTask = Task {
-                try? await Task.sleep(for: .seconds(3))
+                // 失敗の理由は任意の長さの文で、操作できないトーストに出る。削除の通知（3 秒）より長く表示する。
+                try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.2)) {
                     exportWarningToastMessage = nil

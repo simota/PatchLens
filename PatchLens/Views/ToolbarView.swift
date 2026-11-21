@@ -126,7 +126,10 @@ struct ToolbarView: View {
                           : "Add both Before and After images to find changes.")
                 Button("Accept All") { viewModel.acceptAllDiffGroups() }
                     .disabled(!hasCandidateDiffs || !viewModel.canCreateAnnotation)
-                    .help(viewModel.annotationCapacityMessage ?? "Add annotations from all candidate differences")
+                    .help(viewModel.annotationCapacityMessage
+                          ?? (hasCandidateDiffs
+                              ? "Add annotations from all candidate differences"
+                              : "Run Detect Diffs first. There are no candidate differences to accept."))
             }
             if viewModel.project.mode == .variants {
                 Button("Add Panel", action: addVariantPanel)
