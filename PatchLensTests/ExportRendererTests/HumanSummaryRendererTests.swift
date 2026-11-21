@@ -353,4 +353,18 @@ final class HumanSummaryRendererTests: XCTestCase {
 
         XCTAssertFalse(md.contains("Stay within the 720px form column."), md)
     }
+
+    /// 変更禁止のメモは「変更しない範囲」にだけ書く。「補足」へ重ねて出すと、サマリーの件数と合わない。
+    func testDoNotChangeNoteIsListedOnlyUnderConstraints() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [
+            makeAnnotation(id: "A1", type: .note, instruction: "LOCKED-NOTE-BODY", doNotChange: true),
+            makeAnnotation(id: "A2", type: .note, instruction: "PLAIN-NOTE-BODY")
+        ]
+
+        let human = try HumanSummaryRenderer().render(project: project)
+        XCTAssertEqual(human.components(separatedBy: "LOCKED-NOTE-BODY").count - 1, 1, human)
+        XCTAssertEqual(human.components(separatedBy: "PLAIN-NOTE-BODY").count - 1, 1, human)
+        XCTAssertTrue(human.contains("- 変更しない範囲: 1 件"), human)
+    }
 }

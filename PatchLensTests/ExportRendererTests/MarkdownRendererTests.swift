@@ -409,4 +409,26 @@ final class MarkdownRendererTests: XCTestCase {
         let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
         XCTAssertFalse(md.contains("## When you are done"))
     }
+
+    /// instructions.md の Directive 見出しは複合語の種類も読める形で出す（`Densitychange` にしない）。
+    func testDirectiveHeadingUsesReadableTypeName() throws {
+        XCTAssertEqual(DirectiveType.allCases.map(\.displayName),
+                       ["Modernize", "Restyle", "Rebrand", "Density Change", "Accessibility Uplift", "Dark Mode", "Custom"])
+        for type in DirectiveType.allCases where !type.rawValue.contains(where: \.isUppercase) {
+            XCTAssertEqual(type.displayName, type.rawValue.capitalized, "単語 1 つの種類は従来の出力と同じ")
+        }
+        var project = ProjectDocument.empty()
+        project.annotations = [makeAnnotation(id: "A1")]
+        project.directives = [ProjectDirective(id: "D1", type: .densityChange)]
+        let markdown = try MarkdownRenderer().render(project: project)
+        XCTAssertTrue(markdown.contains("### D1 - Density Change"), markdown)
+    }
+
+    /// Relation の種類・軸の選択肢は識別子（`equalSpacing`）ではなく表示名で出す。
+    func testRelationDisplayNamesAreReadable() {
+        XCTAssertEqual(RelationKind.allCases.map(\.displayName),
+                       ["Align", "Equal Spacing", "Match Size", "Same Style", "Keep Ratio"])
+        XCTAssertEqual(RelationAxis.allCases.map(\.displayName),
+                       ["Top", "Bottom", "Left", "Right", "Horizontal Center", "Vertical Center"])
+    }
 }
