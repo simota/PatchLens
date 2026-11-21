@@ -108,6 +108,18 @@ final class CodeHintTests: XCTestCase {
         XCTAssertNil(CodeHints.hints(fromEditorText: " \n "))
     }
 
+    func testAMaximumLengthValueSurvivesTheEditorRoundTrip() {
+        // 上限は接頭辞を外した値に適用する。`selector: ` の 10 文字分だけ値が切られてはいけない。
+        let long = String(repeating: "a", count: CodeHints.maxValueLength)
+        let hints = [hint(.selector, long), hint(.file, "src/" + String(repeating: "b", count: CodeHints.maxValueLength - 4))]
+        XCTAssertEqual(CodeHints.normalized(hints), hints)
+        XCTAssertEqual(CodeHints.hints(fromEditorText: CodeHints.editorText(hints)), hints)
+        // 上限を超える値は、接頭辞の有無にかかわらず同じ長さで切る。
+        let over = String(repeating: "c", count: CodeHints.maxValueLength + 5)
+        XCTAssertEqual(CodeHints.hint(fromEditorLine: "selector: " + over)?.value.count, CodeHints.maxValueLength)
+        XCTAssertEqual(CodeHints.hint(fromEditorLine: over)?.value.count, CodeHints.maxValueLength)
+    }
+
     func testAValueThatLooksLikeAKindPrefixSurvivesTheRoundTrip() {
         let hints = [hint(.selector, "route: x"), hint(.component, "file")]
         XCTAssertEqual(CodeHints.hints(fromEditorText: CodeHints.editorText(hints)), hints)

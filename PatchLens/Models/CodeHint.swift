@@ -62,18 +62,20 @@ enum CodeHints {
 
     /// 1 行を解釈する。空行は nil。接頭辞は大文字小文字を区別せず、区切りは最初の `:` だけを見る
     /// （`file: src/a.tsx:42` や `selector: a:hover` の値に含まれる `:` はそのまま残す）。
+    /// 長さの上限は接頭辞を外した値にだけ適用する（`selector: ` の分だけ長い値が切られないように）。
     static func hint(fromEditorLine line: String) -> CodeHint? {
-        let trimmed = normalizedValue(line)
-        guard !trimmed.isEmpty else { return nil }
-        if let colon = trimmed.firstIndex(of: ":") {
-            let head = trimmed[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+        let collapsed = collapsedWhitespace(line)
+        guard !collapsed.isEmpty else { return nil }
+        if let colon = collapsed.firstIndex(of: ":") {
+            let head = collapsed[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
             if let kind = CodeHint.Kind(rawValue: head) {
-                let value = trimmed[trimmed.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                let value = truncated(collapsed[collapsed.index(after: colon)...].trimmingCharacters(in: .whitespaces))
                 // `file:` だけの行は入力途中。空の手がかりは作らない。
                 return value.isEmpty ? nil : CodeHint(kind: kind, value: value)
             }
         }
-        return CodeHint(kind: inferredKind(for: trimmed), value: trimmed)
+        let value = truncated(collapsed)
+        return CodeHint(kind: inferredKind(for: value), value: value)
     }
 
     /// 種類を省いた値の推定。確実に決められない値は `selector`（最も制約の緩い「要素を選ぶ式」）にする。
@@ -138,6 +140,11 @@ enum CodeHints {
     }
 
     private static func normalizedValue(_ raw: String) -> String {
+        truncated(collapsedWhitespace(raw))
+    }
+
+    /// 改行・タブ・制御文字を空白 1 つにまとめ、前後の空白を除く（長さは変えない）。
+    private static func collapsedWhitespace(_ raw: String) -> String {
         var scalars = String.UnicodeScalarView()
         var lastWasSpace = false
         for scalar in raw.unicodeScalars {
@@ -151,7 +158,11 @@ enum CodeHints {
                 lastWasSpace = false
             }
         }
-        let value = String(scalars).trimmingCharacters(in: .whitespaces)
+        return String(scalars).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 上限（コードポイント数）を超える分を書記素の境界で切る。
+    private static func truncated(_ value: String) -> String {
         guard value.unicodeScalars.count > maxValueLength else { return value }
         // JSON Schema の maxLength はコードポイント数で数える。書記素の途中では切らない。
         var truncated = ""
