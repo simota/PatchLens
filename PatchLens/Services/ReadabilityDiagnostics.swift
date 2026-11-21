@@ -29,28 +29,15 @@ struct ReadabilityDiagnostics {
         }
     }
 
-    /// 既存 9 章診断 + config 依存のテキストレイアウト診断（Small Text / Overlapping Callouts, docs/spec/09）
-    /// + 人間向け 6 診断（docs/spec/18 §LLM Readability Diagnostics）を合成する公開オーバーロード。
-    /// テキストレイアウト診断は human-readable 専用機能ではないため `includeHumanReadable` の値に
-    /// 関わらず常に評価する。`config.includeHumanReadable=false` のときは人間向け 6 診断だけが
-    /// 追加されない（= 1-arg `run(on:)` と完全同一ではなくなり得る。テキストレイアウト診断がどちらも
-    /// 発火しない config では従来どおり 1-arg と同一集合になる）。
-    func run(on project: ProjectDocument, config: ExportConfig) -> [Diagnostic] {
-        let base = run(on: project) + runTextLayoutDiagnostics(on: project, config: config)
-        guard config.includeHumanReadable else { return sortDiagnostics(base) }
-        let humanReadable = runHumanReadable(on: project, config: config)
-        // 並び順は run(on:) と同じ規約に合わせて再ソートする（warning → info、ID 昇順）。
-        return sortDiagnostics(base + humanReadable)
-    }
-
-    /// `run(on:)` 末尾のソートロジックを公開オーバーロードでも再利用するための共通化。
-    private func sortDiagnostics(_ diagnostics: [Diagnostic]) -> [Diagnostic] {
+    /// `run(on:)` と `run(on:config:)`（ReadabilityDiagnostics+TextLayout.swift）が共有する並び順。
+    func sortDiagnostics(_ diagnostics: [Diagnostic]) -> [Diagnostic] {
         diagnostics.sorted { lhs, rhs in
             if lhs.severity != rhs.severity {
                 return severityRank(lhs.severity) < severityRank(rhs.severity)
             }
             let lid = lhs.annotationID ?? "", rid = rhs.annotationID ?? ""
             if lid != rid { return lid < rid }
+            // 同一 ID で複数検査がヒットした場合は code で決定的に並べる（ソート安定性）。
             return lhs.code < rhs.code
         }
     }
@@ -419,16 +406,8 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // warning を先に、その中で ID 昇順に安定ソートする。
-        return diagnostics.sorted { lhs, rhs in
-            if lhs.severity != rhs.severity {
-                return severityRank(lhs.severity) < severityRank(rhs.severity)
-            }
-            let lid = lhs.annotationID ?? "", rid = rhs.annotationID ?? ""
-            if lid != rid { return lid < rid }
-            // 同一 ID で複数検査がヒットした場合は code で決定的に並べる（ソート安定性）。
-            return lhs.code < rhs.code
-        }
+        // warning を先に、その中で ID 昇順に安定ソートする（同一 ID は code で決定的に並べる）。
+        return sortDiagnostics(diagnostics)
     }
 
     /// 線分 p1-p2 と p3-p4 が真に交差するかを判定する（端点共有・共線接触は false）。

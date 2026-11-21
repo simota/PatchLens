@@ -215,9 +215,14 @@ final class RecoveryStore: @unchecked Sendable {
         try data.write(to: packageURL.appendingPathComponent("project.json"), options: .atomic)
 
         // project.json の書き込み後に、参照されなくなった退避画像を整理する。
+        // 整理に失敗しても退避そのものは成立しているので続行する（次回の退避で再試行される）。
         if let entries = try? fileManager.contentsOfDirectory(at: imagesURL, includingPropertiesForKeys: nil) {
             for entry in entries where !retained.contains(entry.lastPathComponent) {
-                try? fileManager.removeItem(at: entry)
+                do {
+                    try fileManager.removeItem(at: entry)
+                } catch {
+                    Self.logger.error("Could not prune recovery image \(entry.lastPathComponent): \(error.localizedDescription)")
+                }
             }
         }
         copiedImages = copiedImages.filter { retained.contains($0.value.name) }

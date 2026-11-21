@@ -27,11 +27,15 @@ struct RecentProjectsStore {
     }
 
     func entries() -> [Entry] {
-        guard let data = defaults.data(forKey: key),
-              let decoded = try? JSONDecoder().decode([Entry].self, from: data) else {
+        guard let data = defaults.data(forKey: key) else { return [] }
+        do {
+            return try JSONDecoder().decode([Entry].self, from: data)
+        } catch {
+            // 読めない一覧は空として扱う（次の追加で置き換わる）。原因を追えるよう記録だけ残す。
+            Logger(subsystem: "com.patchlens.PatchLens", category: "recent-projects")
+                .error("Stored recent projects could not be read: \(error.localizedDescription)")
             return []
         }
-        return decoded
     }
 
     /// 開く／保存に成功した URL を先頭へ記録する。呼び出し時点で URL への

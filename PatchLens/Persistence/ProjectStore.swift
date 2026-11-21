@@ -91,6 +91,8 @@ struct ProjectStore {
             // 有限だが描画不能な数値や重複 ID を保存して、次回開けない JSON に置換しない。
             _ = try JSONDecoder().decode(ProjectDocument.self, from: data)
         } catch {
+            // 利用者には「書き込めない」とだけ伝わる。どの値が検証に通らなかったかは、ここで記録しないと残らない。
+            Self.logger.error("Project did not pass validation before save: \(String(describing: error))")
             throw PatchLensError.fileWriteFailed(url)
         }
         // アトミック書き込み: コピー成功後に JSON 書き込みが失敗しても壊れた中間状態を残さない。
