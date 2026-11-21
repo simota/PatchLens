@@ -278,52 +278,37 @@ final class CodeHintTests: XCTestCase {
         XCTAssertEqual(copy.codeHints, [hint(.component, "LoginForm")])
     }
 
-    // MARK: Diagnostics
+    // MARK: Ambiguous targets (pure grouping; the diagnostic text is tested in CodeHintDiagnosticsTests)
 
-    private func ambiguous(_ document: ProjectDocument) -> [ReadabilityDiagnostics.Diagnostic] {
-        ReadabilityDiagnostics().run(on: document).filter { $0.code == "ambiguous-target" }
-    }
-
-    private func change(_ id: String, text: [String]?, hints: [CodeHint]? = nil,
-                        status: AnnotationStatus = .confirmed) -> Annotation {
+    private func change(_ id: String, text: [String]?, hints: [CodeHint]? = nil) -> Annotation {
         var result = annotation(id: id, codeHints: hints)
         result.visibleText = text
-        result.status = status
         return result
     }
 
-    func testSameVisibleTextWithoutHintsSuggestsCodeHintsWithoutBlockingExport() {
-        let document = project([change("A1", text: ["Sign in"]), change("A2", text: ["Help"]),
-                                change("A3", text: ["Sign in"])])
-        let found = ambiguous(document)
-        XCTAssertEqual(found.count, 1)
-        XCTAssertEqual(found.first?.severity, .info)
-        XCTAssertEqual(found.first?.annotationID, "A1")
-        XCTAssertEqual(found.first?.blocksExport, false)
-        XCTAssertTrue(found.first?.message.hasPrefix("A1, A3 show the same text \"Sign in\"") ?? false, found.first?.message ?? "")
-    }
+    func testAmbiguousGroupsNeedTheSameTextOnTwoChangesThatDoNotAllHaveHints() {
+        XCTAssertEqual(CodeHints.ambiguousGroups(in: [
+            change("A1", text: ["Sign in"]), change("A2", text: ["Help"]), change("A3", text: ["Sign in"]),
+        ]), [CodeHints.AmbiguousGroup(text: ["Sign in"], ids: ["A1", "A3"], firstWithoutHints: "A1")])
 
-    func testTheDiagnosticPointsAtTheFirstChangeThatStillLacksHints() {
-        let document = project([change("A1", text: ["Sign in"], hints: [hint(.component, "HeaderSignIn")]),
-                                change("A2", text: ["Sign in"])])
-        XCTAssertEqual(ambiguous(document).first?.annotationID, "A2")
-    }
+        XCTAssertEqual(CodeHints.ambiguousGroups(in: [
+            change("A1", text: ["Sign in"], hints: [hint(.component, "HeaderSignIn")]), change("A2", text: [" Sign in "]),
+        ]).first?.firstWithoutHints, "A2", "text is compared after normalization; the first change without hints is named")
 
-    func testNoDiagnosticWhenEveryChangeHasHintsTextDiffersOrOnlyDraftsMatch() {
-        XCTAssertTrue(ambiguous(project([
+        XCTAssertTrue(CodeHints.ambiguousGroups(in: [
             change("A1", text: ["Sign in"], hints: [hint(.component, "HeaderSignIn")]),
             change("A2", text: ["Sign in"], hints: [hint(.component, "FormSignIn")]),
-        ])).isEmpty)
-        // 行の集合が違えば別の要素（部分一致では報告しない）。
-        XCTAssertTrue(ambiguous(project([change("A1", text: ["Sign in"]), change("A2", text: ["Sign in", "Help"])])).isEmpty)
-        XCTAssertTrue(ambiguous(project([change("A1", text: ["Sign in"]),
-                                         change("A2", text: ["Sign in"], status: .candidate)])).isEmpty)
-        XCTAssertTrue(ambiguous(project([change("A1", text: nil), change("A2", text: nil)])).isEmpty)
+        ]).isEmpty, "every change already names its element")
+        XCTAssertTrue(CodeHints.ambiguousGroups(in: [
+            change("A1", text: ["Sign in"]), change("A2", text: ["Sign in", "Help"]),
+        ]).isEmpty, "different sets of lines are different elements")
+        XCTAssertTrue(CodeHints.ambiguousGroups(in: [change("A1", text: nil), change("A2", text: nil)]).isEmpty)
     }
 
-    func testMultiLineTextIsQuotedByItsFirstLine() {
-        let text = ["Sign in", "Forgot password?"]
-        let found = ambiguous(project([change("A1", text: text), change("A2", text: text)]))
-        XCTAssertTrue(found.first?.message.contains("\"Sign in\" (+1 lines)") ?? false, found.first?.message ?? "")
+    func testAmbiguousGroupsKeepTheOrderOfFirstAppearance() {
+        let groups = CodeHints.ambiguousGroups(in: [
+            change("A1", text: ["B"]), change("A2", text: ["A"]), change("A3", text: ["A"]), change("A4", text: ["B"]),
+        ])
+        XCTAssertEqual(groups.map(\.text), [["B"], ["A"]])
     }
 }

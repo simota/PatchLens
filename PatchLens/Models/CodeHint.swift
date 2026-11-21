@@ -47,6 +47,37 @@ enum CodeHints {
         return result.isEmpty ? nil : result
     }
 
+    // MARK: - Ambiguous targets
+
+    /// 同じ「画面上の文字」を持つ注釈のまとまり（`ambiguous-target` 診断、docs/spec/09）。
+    struct AmbiguousGroup: Equatable {
+        /// 共通の画面上の文字（正規化済み）。
+        var text: [String]
+        /// 該当する注釈の ID（入力順）。
+        var ids: [String]
+        /// まだコード上の手がかりが無い最初の注釈（診断の移動先）。
+        var firstWithoutHints: String
+    }
+
+    /// 2 件以上が同じ画面上の文字（行の集合が完全一致）を持ち、全件には手がかりが無いまとまりを入力順に返す。
+    /// 呼び出し側が対象（確定済みなど）を絞った注釈を渡す。
+    static func ambiguousGroups(in annotations: [Annotation]) -> [AmbiguousGroup] {
+        var idsByText: [[String]: [String]] = [:]
+        var textOrder: [[String]] = []
+        var withHints = Set<String>()
+        for annotation in annotations {
+            guard let text = VisibleText.normalized(annotation.visibleText) else { continue }
+            if idsByText[text] == nil { textOrder.append(text) }
+            idsByText[text, default: []].append(annotation.id)
+            if normalized(annotation.codeHints) != nil { withHints.insert(annotation.id) }
+        }
+        return textOrder.compactMap { text in
+            guard let ids = idsByText[text], ids.count > 1,
+                  let first = ids.first(where: { !withHints.contains($0) }) else { return nil }
+            return AmbiguousGroup(text: text, ids: ids, firstWithoutHints: first)
+        }
+    }
+
     // MARK: - Editor text
 
     /// Inspector の複数行入力から変換する。各行は `file: src/LoginForm.tsx` のように種類を前置する。
