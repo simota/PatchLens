@@ -32,6 +32,7 @@ jobs:
           make distribution-signing-test
           make export-validation-test
           make review-test
+          make architecture-check
 
   test:
     name: Unit, acceptance, and UI tests
