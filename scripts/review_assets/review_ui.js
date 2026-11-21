@@ -758,6 +758,10 @@
     $("project-title").textContent = model.screenName || "PatchLens Review";
     $("project-goal").textContent = model.goal;
     $("project-goal").hidden = !model.goal;
+    const screenHints = Array.isArray(model.codeHints) ? model.codeHints : [];
+    $("project-code-hints").textContent = screenHints.length
+      ? "コード上の手がかり: " + screenHints.map(hint => hint.kind + " " + hint.value).join(" · ") : "";
+    $("project-code-hints").hidden = !screenHints.length;
     $("mode-badge").textContent = labelFrom(modeLabels, model.mode);
     const priorities = [...new Set(model.items.map(item => item.priority).filter(Boolean))];
     priorities.sort((a, b) => ["high", "medium", "low"].indexOf(a) - ["high", "medium", "low"].indexOf(b));

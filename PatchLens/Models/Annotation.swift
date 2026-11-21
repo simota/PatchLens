@@ -146,6 +146,9 @@ struct Annotation: Codable, Identifiable, Equatable {
     /// 対象の要素を特定するための手がかりで、指示ではない。手入力、または画像から読み取る
     /// （`VisibleText`）。空なら nil（キーごと省略）。
     var visibleText: [String]?
+    /// 対象の要素がソースコードのどこにあるかの手がかり（ファイル・コンポーネント・セレクタ・経路）。
+    /// 依頼者が知っている場合だけ入力する。空なら nil（キーごと省略、`CodeHints`）。
+    var codeHints: [CodeHint]?
 
     init(
         id: String,
@@ -174,7 +177,8 @@ struct Annotation: Codable, Identifiable, Equatable {
         behaviorSpec: BehaviorSpec? = nil,
         variantRects: [VariantRect]? = nil,
         variantInstructions: [VariantInstruction]? = nil,
-        visibleText: [String]? = nil
+        visibleText: [String]? = nil,
+        codeHints: [CodeHint]? = nil
     ) {
         self.id = id
         self.type = type
@@ -203,6 +207,7 @@ struct Annotation: Codable, Identifiable, Equatable {
         self.shape = shape
         self.pathPoints = pathPoints
         self.visibleText = VisibleText.normalized(visibleText)
+        self.codeHints = CodeHints.normalized(codeHints)
     }
 
     init(from decoder: Decoder) throws {
@@ -241,5 +246,6 @@ struct Annotation: Codable, Identifiable, Equatable {
         pathPoints = try container.decodeIfPresent([PointValue].self, forKey: .pathPoints)
         // 手編集された project.json の空行・前後空白・上限超過は、保存・出力と同じ規則へ正規化する。
         visibleText = VisibleText.normalized(try container.decodeIfPresent([String].self, forKey: .visibleText))
+        codeHints = CodeHints.normalized(try container.decodeIfPresent([CodeHint].self, forKey: .codeHints))
     }
 }

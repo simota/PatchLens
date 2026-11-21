@@ -129,6 +129,7 @@ class ReviewExportTests(unittest.TestCase):
                 self.assertEqual(model["mode"], mode)
                 self.assertEqual(model["screenName"], payload["screenName"])
                 self.assertEqual(model["goal"], payload["goal"])
+                self.assertEqual(model["codeHints"], [])
                 self.assertEqual(model["instructions"], (folder / "instructions.md").read_text())
                 self.assertEqual(len(items), 5)  # Three annotations, one correspondence, one directive.
                 for annotation in payload["annotations"]:
@@ -153,6 +154,22 @@ class ReviewExportTests(unittest.TestCase):
         item = self.items(build_review_data(folder))["annotation:A1"]
         self.assertIn(dict(label="画面上の文字", value="Sign in\nログイン"), item["fields"])
         self.assertEqual(item["data"]["visibleText"], ["Sign in", "ログイン"])
+
+    def test_screen_code_hints_are_passed_to_the_review_model(self):
+        folder, manifest, payload = self.bundle()
+        payload["codeHints"] = [dict(kind="route", value="/login")]
+        write_documents(folder, manifest, payload)
+        self.assertEqual(build_review_data(folder)["codeHints"], [dict(kind="route", value="/login")])
+
+    def test_code_hints_are_shown_one_hint_per_line_with_their_kind(self):
+        folder, manifest, payload = self.bundle()
+        hints = [dict(kind="file", value="src/Login.tsx:42"), dict(kind="selector", value=".btn-primary")]
+        payload["annotations"][0]["codeHints"] = hints
+        write_documents(folder, manifest, payload)
+        item = self.items(build_review_data(folder))["annotation:A1"]
+        self.assertIn(dict(label="コード上の手がかり", value="file: src/Login.tsx:42\nselector: .btn-primary"),
+                      item["fields"])
+        self.assertEqual(item["data"]["codeHints"], hints)
 
     def test_single_overlay_uses_source_dimensions_and_never_overview(self):
         folder, _, payload = self.bundle()

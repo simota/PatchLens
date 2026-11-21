@@ -12,6 +12,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - クリップボードのスクリーンショットや、コピーした画像ファイルの貼り付け（Edit > Paste Image, ⇧⌘V / File > New Project from Clipboard、[仕様](docs/spec/22_clipboard_images.md)）
 - 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
 - 変更ごとの「画面上の文字」（Visible text）。エージェントがコード検索で対象の要素を見つける手がかりとして `instructions.md` / `annotations.json` へ出力。手入力のほか、端末内で画像から読み取れる（Read from Image / Edit > Read Visible Text ⌃⌘T、マスクした部分は読まない）
+- 変更ごと・画面全体の「コード上の手がかり」（Code hints: `file:` / `component:` / `selector:` / `route:`）。依頼者が知っている所在を名指しし、同じ見た目の別コンポーネントをエージェントが直す危険を減らす。`instructions.md` / `annotations.json` / オフラインレビューへ出力
 - 変更のコピーと貼り付け（Edit > Copy Changes ⌥⌘C / Paste Changes ⌥⌘V）。別のプロジェクトや解像度の違う撮影へ、指示と保護範囲を画像寸法に合わせて持ち込む（縦横比が違う等で位置が近似になった変更は Needs work）
 - 書き出し画像だけに適用する個人情報マスク。before/after・variants では画像ごとに別の位置へ置ける（原本は変更しない）
 - 差分候補の検出と確認フロー（候補の統合・領域内の再検出による分割）

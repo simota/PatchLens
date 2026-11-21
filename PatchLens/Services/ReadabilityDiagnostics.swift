@@ -267,6 +267,30 @@ struct ReadabilityDiagnostics {
             ))
         }
 
+        // 19. ambiguous-target: 確定済みの 2 件以上が同じ「画面上の文字」を持ち、全件にはコード上の手がかりが無い。
+        // 文字だけで要素を探すエージェントは、同じ文言の別の要素（別画面の同じボタン、ヘッダーとフッターの同じリンク）を
+        // 選び得る。手がかりを足すよう提案するだけで、同じ文言が並ぶ正当な画面もあるため Export は止めない（info）。
+        // 行の集合が完全に一致する場合だけを同一とみなす（部分一致は誤検出が多い）。グループごとに 1 件、表示順で報告する。
+        var groupsByText: [[String]: [String]] = [:]
+        var textOrder: [[String]] = []
+        for annotation in confirmedAnnotations {
+            guard let text = VisibleText.normalized(annotation.visibleText) else { continue }
+            if groupsByText[text] == nil { textOrder.append(text) }
+            groupsByText[text, default: []].append(annotation.id)
+        }
+        let hasHints = Set(confirmedAnnotations.filter { CodeHints.normalized($0.codeHints) != nil }.map(\.id))
+        for text in textOrder {
+            guard let ids = groupsByText[text], ids.count > 1,
+                  let first = ids.first(where: { !hasHints.contains($0) }) else { continue }
+            let quoted = text.count == 1 ? "\"\(text[0])\"" : "\"\(text[0])\" (+\(text.count - 1) lines)"
+            diagnostics.append(Diagnostic(
+                severity: .info,
+                code: "ambiguous-target",
+                message: "\(ids.map(label).joined(separator: ", ")) show the same text \(quoted) — add code hints (file, component or selector) so the agent edits the right element.",
+                annotationID: first
+            ))
+        }
+
         // 2. duplicate-relation: (from, to, kind) が同一の relation。後から現れた方を冗長として報告する。
         var seen: [RelationSignature: String] = [:]
         for relation in project.relations {

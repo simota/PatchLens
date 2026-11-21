@@ -114,6 +114,8 @@ extension InspectorView {
 
             visibleTextRows(for: annotation)
 
+            codeHintRows(for: annotation)
+
             if annotation.type == .move {
                 moveDestinationRows(for: annotation)
             }
@@ -239,6 +241,22 @@ extension InspectorView {
                 .fixedSize(horizontal: false, vertical: true)
         }
         Text("Exact text shown in this area. Agents use it to find the element in code; it is not an instruction.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// コード上の手がかり（1 行 = 1 件、`file:` / `component:` / `selector:` / `route:` を前置）。
+    /// 種類を省いた行は推定し、欄を離れると `種類: 値` の形で表示し直す（docs/spec/07）。
+    @ViewBuilder
+    private func codeHintRows(for annotation: Annotation) -> some View {
+        IMEStableTextField("Code hints (one per line)", text: Binding {
+            CodeHints.editorText(currentAnnotation(for: annotation.id)?.codeHints)
+        } set: { value in
+            viewModel.updateCodeHints(editorText: value, for: annotation.id)
+        }, axis: .vertical, lineLimit: 1...4)
+        .accessibilityIdentifier("annotation-code-hints")
+        Text("Where this element lives in code, if you know: file: src/LoginForm.tsx, component: LoginForm, selector: .btn-primary, route: /login. Agents use it to find the element; it is not an instruction.")
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

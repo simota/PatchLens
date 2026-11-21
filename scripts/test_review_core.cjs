@@ -356,6 +356,16 @@ test("feedback includes every unresolved item and preserves all protections and 
   assert.equal((markdown.match(/^### 指摘 /gm) || []).length, 2);
 });
 
+test("feedback names the screen's code hints only when the export has them", () => {
+  const model = modelFixture();
+  const session = review.createSession(model);
+  change(session, "annotation:A1", "needsChanges", "見出しに余分な語が残っています。");
+  assert.doesNotMatch(review.buildFeedbackMarkdown(model, session), /コード上の手がかり/);
+  model.codeHints = [{kind: "route", value: "/login"}, {kind: "file", value: "app/`login`/page.tsx"}];
+  const markdown = review.buildFeedbackMarkdown(model, session);
+  assert.match(markdown, /^- コード上の手がかり（画面全体）: route ` "\/login" `, file `` "app\/`login`\/page\.tsx" ``$/m);
+});
+
 test("relevant relations retain from-to direction, and correspondence geometry keeps reference and target", () => {
   const model = modelFixture();
   const session = review.createSession(model);

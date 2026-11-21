@@ -89,6 +89,11 @@ struct HumanSummaryRenderer {
             lines.append("")
             lines.append("作成者: \(preparedBy)")
         }
+        // 画面全体のコード上の手がかり（経路・画面のファイル）。依頼者が入力した場合だけ出す。
+        if let hints = codeHintsJa(project.codeHints) {
+            lines.append("")
+            lines.append("コード上の手がかり（画面全体）: \(hints)")
+        }
         lines.append("")
     }
 
@@ -224,6 +229,9 @@ struct HumanSummaryRenderer {
         if let visible = VisibleText.normalized(annotation.visibleText) {
             lines.append("- 画面上の文字：" + visible.map(MarkdownRenderer.codeSpan).joined(separator: "、"))
         }
+        if let hints = codeHintsJa(annotation.codeHints) {
+            lines.append("- コード上の手がかり：\(hints)")
+        }
 
         // type=behavior の項目だけを出力する（MarkdownRenderer / JSONRenderer と同じ規則）。
         if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
@@ -334,6 +342,13 @@ struct HumanSummaryRenderer {
         text.split(whereSeparator: { $0.isNewline }).first.map(String.init) ?? text
     }
 
+    /// コード上の手がかりを「ファイル `…`、セレクタ `…`」の形で並べる。無ければ nil。
+    private func codeHintsJa(_ hints: [CodeHint]?) -> String? {
+        guard let hints = CodeHints.normalized(hints) else { return nil }
+        return hints.map { "\(localizer.codeHintKindJa($0.kind)) \(MarkdownRenderer.codeSpan($0.value))" }
+            .joined(separator: "、")
+    }
+
     // MARK: - 5. 変更しない範囲
 
     private func appendConstraints(project: ProjectDocument,
@@ -352,6 +367,9 @@ struct HumanSummaryRenderer {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason)")
             } else {
                 lines.append("- **\(label)**（\(cLabel)）：\(reason) — \(oneLine(detail))")
+            }
+            if let hints = codeHintsJa(c.codeHints) {
+                lines.append("  - コード上の手がかり：\(hints)")
             }
             // 版別に上書きした不変指示（docs/spec/16 の優先順位は constraint にも効く）。
             for variantOverride in MarkdownRenderer.variantInstructionOverrides(for: c, in: project) {

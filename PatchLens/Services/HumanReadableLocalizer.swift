@@ -51,6 +51,18 @@ struct HumanReadableLocalizer {
         }
     }
 
+    // MARK: - code hint kind → 日本語ラベル
+
+    /// コード上の手がかりの種類（human_summary.md の「コード上の手がかり」行で使う）。
+    func codeHintKindJa(_ kind: CodeHint.Kind) -> String {
+        switch kind {
+        case .file:      return "ファイル"
+        case .component: return "コンポーネント"
+        case .selector:  return "セレクタ"
+        case .route:     return "経路"
+        }
+    }
+
     // MARK: - parity → 日本語ラベル
 
     /// Correspondence の parity 日本語表記（spec/18 §Correspondence 節）。

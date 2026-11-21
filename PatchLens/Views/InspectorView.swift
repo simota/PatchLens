@@ -119,6 +119,13 @@ struct InspectorView: View {
                         get: { viewModel.project.preparedBy },
                         set: { viewModel.updatePreparedBy($0) }
                     ))
+                    // 画面全体のコード上の手がかり（経路・画面のファイル）。変更ごとの手がかりは各変更の Details に置く。
+                    IMEStableTextField("Screen code hints (one per line)", text: Binding(
+                        get: { CodeHints.editorText(viewModel.project.codeHints) },
+                        set: { viewModel.updateProjectCodeHints(editorText: $0) }
+                    ), axis: .vertical, lineLimit: 1...3)
+                    .accessibilityIdentifier("project-code-hints")
+                    .help("Where this screen lives in code, for example route: /login or file: app/login/page.tsx")
                 } label: {
                     disclosureLabel("Project", systemImage: "folder", summary: projectSummary)
                 }
@@ -326,7 +333,7 @@ struct InspectorView: View {
         if !title.isEmpty { return title }
         let extraCount = [viewModel.project.goal, viewModel.project.preparedBy]
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .count
+            .count + (viewModel.project.codeHints == nil ? 0 : 1)
         if extraCount > 0 { return "\(extraCount) fields set" }
         return "Not set"
     }

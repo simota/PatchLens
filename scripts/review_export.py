@@ -49,6 +49,10 @@ def _json_text(value):
 def _display(value):
     if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
         return "\n".join(value)  # visibleText: one displayed line per item
+    if isinstance(value, list) and value and all(
+            isinstance(item, dict) and set(item) == {"kind", "value"}
+            and all(isinstance(part, str) for part in item.values()) for item in value):
+        return "\n".join(f"{item['kind']}: {item['value']}" for item in value)  # codeHints
     return value if isinstance(value, str) else _json_text(value)
 
 
@@ -331,7 +335,8 @@ def _items(payload):
             panel_ids.update("variant:" + instruction["variantKey"]
                              for instruction in annotation.get("variantInstructions", []))
         fields = _fields(annotation, (
-            ("before", "変更前"), ("after", "変更後"), ("visibleText", "画面上の文字"), ("reason", "保護理由"),
+            ("before", "変更前"), ("after", "変更後"), ("visibleText", "画面上の文字"),
+            ("codeHints", "コード上の手がかり"), ("reason", "保護理由"),
             ("numericDelta", "数値指定"), ("behaviorSpec", "動作指定"),
             ("destinationAnchor", "移動先の基準"), ("moveDelta", "移動量"),
             ("variantInstructions", "版ごとの指示（共通指示より優先）"),
@@ -387,7 +392,8 @@ def build_review_data(folder):
     if any(len(item["key"].encode("utf-8")) > MAX_ITEM_KEY_BYTES for item in items):
         raise ReviewError("resource_limit", f"項目の種類とIDは合計{MAX_ITEM_KEY_BYTES} UTF-8バイト以内で指定してください。")
     result = dict(version=REVIEW_VERSION, bundleFingerprint=_fingerprint(validator.contents),
-                  screenName=payload.get("screenName", ""), goal=payload.get("goal", ""), mode=payload["mode"],
+                  screenName=payload.get("screenName", ""), goal=payload.get("goal", ""),
+                  codeHints=payload.get("codeHints", []), mode=payload["mode"],
                   instructions=validator.instructions, overview=validator.overview,
                   panels=validator.panels, items=items,
                   relations=payload.get("relations", []), excludedAnnotations=payload.get("excludedAnnotations", []),

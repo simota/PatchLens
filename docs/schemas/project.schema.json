@@ -35,6 +35,10 @@
       "type": "string",
       "description": "Author / reviewer name shown in the exported sheet header (spec05: Prepared by)."
     },
+    "codeHints": {
+      "$ref": "annotation.schema.json#/$defs/codeHints",
+      "description": "Source-code locating hints that apply to the whole screen (for example its route or page file). Exported as the top-level codeHints of annotations.json and the 'Code hints (screen)' line of instructions.md. Omitted when empty."
+    },
     "mode": {
       "type": "string",
       "enum": [

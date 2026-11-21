@@ -150,6 +150,19 @@ class Validator:
         # Negative origins, zero sizes and off-image geometry are valid existing exports.
         return tuple(numbers)
 
+    def code_hints(self, owner, location):
+        """codeHints（file / component / selector / route）の形だけを検査する。未知のkindは将来の追加として許容する。"""
+        if "codeHints" not in owner:
+            return
+        path = location + ".codeHints"
+        hints = self.array(owner["codeHints"], path)
+        self.require(bool(hints) or type(owner["codeHints"]) is not list, "invalid_type",
+                     path, "Expected at least one hint when codeHints is present.")
+        for index, hint in enumerate(hints):
+            hint = self.obj(hint, f"{path}[{index}]")
+            for key in ("kind", "value"):
+                self.string(hint.get(key), f"{path}[{index}].{key}")
+
     def annotation_details(self, annotation, location):
         for key in ("before", "after", "reason"):
             if key in annotation:
@@ -160,6 +173,7 @@ class Validator:
                          location + ".visibleText", "Expected at least one line when visibleText is present.")
             for index, line in enumerate(lines):
                 self.string(line, f"{location}.visibleText[{index}]")
+        self.code_hints(annotation, location)
         for key, strings, numbers in (
             ("numericDelta", ("property", "unit"), ("beforeValue", "afterValue")),
             ("moveDelta", (), ("dx", "dy")),
@@ -486,6 +500,7 @@ class Validator:
         for key in ("screenName", "goal"):
             if key in data:
                 self.string(data[key], path + "." + key, empty=True)
+        self.code_hints(data, path)
         for key, source_key in (("imageWidth", "width"), ("imageHeight", "height")):
             number = self.number(data.get(key), path + "." + key, 0, COORD_MAX, integer=True)
             self.require(number == self.obj(manifest.get("image"), "manifest.json.image").get(source_key),

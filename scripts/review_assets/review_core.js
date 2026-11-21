@@ -387,6 +387,14 @@
     return context;
   }
 
+  // 画面全体のコード上の手がかり（annotations.json の codeHints）。無ければ行を出さない。
+  function screenCodeHintLines(model) {
+    const hints = Array.isArray(model.codeHints) ? model.codeHints : [];
+    if (!hints.length) return [];
+    return ["- コード上の手がかり（画面全体）: " +
+      hints.map(hint => String(hint.kind) + " " + inlineCode(hint.value)).join(", ")];
+  }
+
   function appendContext(lines, item, panels) {
     lines.push(fenced(JSON.stringify(contextForItem(item, panels), null, 2), "json"), "");
   }
@@ -412,6 +420,7 @@
       "- 書き出し束の識別子: " + inlineCode(model.bundleFingerprint),
       "- 画面: " + inlineCode(model.screenName || "未設定"),
       "- モード: " + inlineCode(model.mode),
+      ...screenCodeHintLines(model),
       "- 未解決指摘: " + unresolved.length + " 件", "",
       "実装意図は `instructions.md`、幾何は `annotations.json`、視覚参照は `annotated.png` を確認してください。",
       "下記のIDはこの識別子の束に対応します。別の書き出しの同じ番号へ転用しないでください。", "",

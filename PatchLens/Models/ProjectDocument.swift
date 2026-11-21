@@ -16,6 +16,9 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     var goal: String
     var screenName: String
     var preparedBy: String
+    /// この画面全体のコード上の手がかり（経路・画面のファイルなど）。変更ごとの `Annotation.codeHints` とは
+    /// 別に、どの変更にも共通する所在を 1 か所で渡す。空なら nil（キーごと省略、docs/spec/07）。
+    var codeHints: [CodeHint]?
     var mode: ProjectMode
     var images: [ImageAsset]
     /// 編集した注釈の判定だけを失効させる。初期化・デコードや文書全体の置換では observer が
@@ -59,7 +62,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     // MARK: - Codable
 
     enum CodingKeys: String, CodingKey {
-        case id, schemaVersion, title, goal, screenName, preparedBy
+        case id, schemaVersion, title, goal, screenName, preparedBy, codeHints
         case mode, images, annotations, diffGroups, zoomInsets, relations, correspondences
         case directives, redactions, verifyImageRef, verdicts, round, roundHistory, exportConfig
         case annotationSeq
@@ -80,6 +83,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
         goal           = try c.decodeIfPresent(String.self, forKey: .goal) ?? ""
         screenName     = try c.decodeIfPresent(String.self, forKey: .screenName) ?? ""
         preparedBy     = try c.decodeIfPresent(String.self, forKey: .preparedBy) ?? ""
+        codeHints      = CodeHints.normalized(try c.decodeIfPresent([CodeHint].self, forKey: .codeHints))
         mode           = try c.decode(ProjectMode.self, forKey: .mode)
         images         = try c.decodeIfPresent([ImageAsset].self, forKey: .images) ?? []
         annotations    = try c.decodeIfPresent([Annotation].self, forKey: .annotations) ?? []
@@ -171,6 +175,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
         goal: String,
         screenName: String = "",
         preparedBy: String = "",
+        codeHints: [CodeHint]? = nil,
         mode: ProjectMode,
         images: [ImageAsset],
         annotations: [Annotation],
@@ -193,6 +198,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
         self.goal          = goal
         self.screenName    = screenName
         self.preparedBy    = preparedBy
+        self.codeHints     = CodeHints.normalized(codeHints)
         self.mode          = mode
         self.images        = images
         self.annotations   = annotations

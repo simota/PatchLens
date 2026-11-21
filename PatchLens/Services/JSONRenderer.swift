@@ -19,6 +19,8 @@ struct JSONRenderer {
         var after: String?
         // 領域内に表示されている文字列（読み順の行）。ソースコード検索の手がかり。空なら省略。
         var visibleText: [String]?
+        // 対象の要素がコードのどこにあるかの手がかり（file / component / selector / route）。空なら省略。
+        var codeHints: [CodeHint]?
         // J-1: additive fields
         var doNotChange: Bool
         // R-5: 構造化された変更禁止理由（doNotChange のときのみ出力）。
@@ -117,6 +119,8 @@ struct JSONRenderer {
         var imageWidth: Int
         var imageHeight: Int
         var goal: String
+        /// 画面全体のコード上の手がかり（経路・画面のファイル）。空ならキーごと省略。
+        var codeHints: [CodeHint]?
         var mode: String
         /// variants モードだけ出力する（他モードではキーごと省略）。パネルの並び順を保つ。
         var variants: [AgentVariant]?
@@ -149,6 +153,7 @@ struct JSONRenderer {
             imageWidth: Int(imageSize.width),
             imageHeight: Int(imageSize.height),
             goal: project.goal,
+            codeHints: CodeHints.normalized(project.codeHints),
             mode: project.mode.rawValue,
             variants: project.mode == .variants
                 ? project.images.compactMap { image in
@@ -200,6 +205,7 @@ struct JSONRenderer {
                         before: (a.before?.isEmpty == false) ? a.before : nil,
                         after: (a.after?.isEmpty == false) ? a.after : nil,
                         visibleText: VisibleText.normalized(a.visibleText),
+                        codeHints: CodeHints.normalized(a.codeHints),
                         doNotChange: a.doNotChange,
                         reason: a.doNotChange ? a.constraintReason?.rawValue : nil,
                         destinationRect: a.type == .move ? a.destinationRect : nil,

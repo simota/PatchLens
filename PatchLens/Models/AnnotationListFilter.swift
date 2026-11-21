@@ -42,7 +42,7 @@ enum AnnotationListScope: String, CaseIterable, Identifiable {
 ///
 /// 検索語は空白で区切った語の AND。大文字小文字・濁点などの発音区別・全角半角を区別しない。
 /// `A3` のような表示ラベル形式の語は、部分一致で A30 なども拾わないよう表示ラベルと完全一致で照合する。
-/// 照合対象は、表示ラベル・種類・優先度・状態・指示文・変更前後の値・画面上の文字・分類・タグ・除外理由・
+/// 照合対象は、表示ラベル・種類・優先度・状態・指示文・変更前後の値・画面上の文字・コード上の手がかり・分類・タグ・除外理由・
 /// 保護理由・版別指示・適用先の版ラベル。内部 ID（表示ラベルと異なり得る）は混乱を避けるため照合しない。
 struct AnnotationListFilter: Equatable {
     var query: String = ""
@@ -105,6 +105,7 @@ struct AnnotationListFilter: Equatable {
         if let before = annotation.before { fields.append(before) }
         if let after = annotation.after { fields.append(after) }
         fields.append(contentsOf: annotation.visibleText ?? [])
+        fields.append(contentsOf: (annotation.codeHints ?? []).map(\.value))
         if let classification = annotation.classification { fields.append(classification) }
         if let reason = annotation.exclusionReason { fields.append(reason) }
         if annotation.doNotChange {

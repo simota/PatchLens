@@ -138,6 +138,24 @@ class ExportValidationTests(unittest.TestCase):
                 self.payload["annotations"][0]["visibleText"] = value
                 self.assert_issue(self.report(), "invalid_type")
 
+    def test_code_hints_are_accepted_for_annotations_and_the_screen_and_malformed_values_rejected(self):
+        hints = [dict(kind="file", value="src/Login.tsx:42"), dict(kind="selector", value=".btn-primary")]
+        self.payload["annotations"][0]["codeHints"] = hints
+        self.payload["codeHints"] = [dict(kind="route", value="/login")]
+        self.assert_valid(self.report())
+        # 将来追加される種類は、形が正しければ受け入れる（追加フィールドと同じ互換方針）。
+        self.payload["codeHints"] = [dict(kind="storybook", value="Login/Default", note="extra")]
+        self.assert_valid(self.report())
+        del self.payload["codeHints"]
+        for value in ([], [dict(kind="file")], [dict(kind="file", value="  ")], [dict(kind="", value="a")],
+                      [dict(kind=1, value="a")], ["file: a"], "file: a", None, dict(kind="file", value="a")):
+            for owner in (self.payload["annotations"][0], self.payload):
+                with self.subTest(value=value, top_level=owner is self.payload):
+                    owner["codeHints"] = value
+                    self.assert_issue(self.report(), "invalid_type")
+                    owner["codeHints"] = hints
+            del self.payload["codeHints"]
+
     def test_annotation_order_and_additive_rect_fields_do_not_change_comparison(self):
         self.payload["annotations"].reverse()
         self.payload["annotations"][0]["rect"]["extraMetadata"] = "not geometry"

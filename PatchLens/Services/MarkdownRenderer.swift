@@ -131,6 +131,14 @@ struct MarkdownRenderer {
         return "Visible text: " + lines.map(codeSpan).joined(separator: ", ")
     }
 
+    /// コード上の手がかりを、種類ごとの接頭辞つきコードスパンで並べる
+    /// （例: Code hints: file `src/LoginForm.tsx`, selector `.btn-primary`）。無ければ nil。
+    /// `label` は変更ごとの行（`Code hints`）と画面全体の行（`Code hints (screen)`）で変える。
+    static func codeHintsLine(_ hints: [CodeHint]?, label: String = "Code hints") -> String? {
+        guard let hints = CodeHints.normalized(hints) else { return nil }
+        return "\(label): " + hints.map { "\($0.kind.prefix) \(codeSpan($0.value))" }.joined(separator: ", ")
+    }
+
     /// CommonMark のコードスパン。本文中の最長のバッククォート連続より 1 つ長い区切りで囲み、
     /// 区切りと接する端のバッククォート・空白は空白 1 つで離す（表示時に除かれる）。
     static func codeSpan(_ text: String) -> String {
@@ -202,6 +210,10 @@ struct MarkdownRenderer {
             canvasLine += String(format: ", scale %.1fx", scale)
         }
         lines.append(canvasLine)
+        // 画面全体のコード上の手がかり（経路・画面のファイル）。無ければ行ごと出さない（既存出力は不変）。
+        if let screenHints = Self.codeHintsLine(project.codeHints, label: "Code hints (screen)") {
+            lines.append(screenHints)
+        }
         lines.append("")
 
         // Global Design Direction: 大域指示を局所変更の前に出力する（docs/spec/14）。
@@ -265,6 +277,9 @@ struct MarkdownRenderer {
             if let visible = Self.visibleTextLine(annotation) {
                 lines.append(visible)
             }
+            if let hints = Self.codeHintsLine(annotation.codeHints) {
+                lines.append(hints)
+            }
             // behaviorSpec は type=behavior の構造化項目（docs/spec/07）。type を変えた後に残った値は
             // Inspector に表示されないため、move の移動先と同じく type で出力を絞る。
             if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
@@ -304,6 +319,10 @@ struct MarkdownRenderer {
                 // 保護対象の要素もコード上で特定できるよう、画面上の文字を添える。
                 if let visible = Self.visibleTextLine(c) {
                     lines.append("  - \(visible)")
+                }
+                // 保護対象のコード上の所在も渡す（触ってはいけないファイル・コンポーネントを名指しできる）。
+                if let hints = Self.codeHintsLine(c.codeHints) {
+                    lines.append("  - \(hints)")
                 }
                 // 共通指示だけの制約でも対象版を特定できるようにする。既存の指示・override 行は保つ。
                 let targets = Self.variantTargets(for: c, in: project)

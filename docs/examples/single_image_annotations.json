@@ -6,6 +6,9 @@
   "id": "00000000-0000-4000-8000-000000000001",
   "title": "Login screen spacing fix",
   "goal": "Improve spacing and clarity on the login screen.",
+  "codeHints": [
+    { "kind": "route", "value": "/login" }
+  ],
   "mode": "single",
   "images": [
     {
@@ -52,6 +55,10 @@
       "instruction": "Replace helper text with: \"Use your email and password to sign in.\"",
       "before": "Sign in to your account to continue.",
       "visibleText": ["Sign in to your account to continue."],
+      "codeHints": [
+        { "kind": "component", "value": "LoginHelperText" },
+        { "kind": "file", "value": "src/features/auth/LoginForm.tsx" }
+      ],
       "after": "Use your email and password to sign in.",
       "priority": "medium",
       "doNotChange": false,

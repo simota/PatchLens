@@ -157,6 +157,9 @@ enum AnnotationClipboard {
             if let visible = annotation.visibleText {
                 line += " — visible text: " + visible.map { "\"\($0)\"" }.joined(separator: ", ")
             }
+            if let hints = annotation.codeHints {
+                line += " — code hints: " + hints.map { "\($0.kind.prefix) \($0.value)" }.joined(separator: ", ")
+            }
             return line
         }.joined(separator: "\n")
     }

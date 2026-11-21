@@ -279,6 +279,10 @@
           "maxItems": 20,
           "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }
         },
+        "codeHints": {
+          "$ref": "#/$defs/codeHints",
+          "description": "Where the annotated element lives in source code, as far as the requester knows (file, component, selector, route). A locating hint for the agent, not an instruction. Omitted when empty."
+        },
         "priority": {
           "type": "string",
           "enum": [
@@ -357,6 +361,25 @@
             "$ref": "#/$defs/point"
           }
         }
+      }
+    },
+    "codeHints": {
+      "type": "array",
+      "description": "Source-code locating hints, kept exactly as entered after whitespace normalization. Duplicates (same kind and value) are removed. This version writes only the four kinds below. scripts/validate_export.py checks only that kind and value are non-blank strings, so a later version can add a kind without breaking consumers.",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["kind", "value"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["file", "component", "selector", "route"],
+            "description": "file: source path (repository-relative recommended, optional :line). component: component/view/class name. selector: CSS selector, test id or accessibility identifier. route: URL path, deep link or screen route."
+          },
+          "value": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" }
+        },
+        "additionalProperties": false
       }
     },
     "rect": {
