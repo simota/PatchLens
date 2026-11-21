@@ -201,6 +201,67 @@ final class ExportDataIntegrityTests: XCTestCase {
         XCTAssertTrue(markdown.contains("Carried over from the previous round: A2, A10."), markdown)
     }
 
+    /// 複製・並べ替えの後は、内部 ID の順と表示ラベル（配列順）の順が食い違う。conformance.md は
+    /// 見出しに出す表示ラベルの昇順で並べる（`patchlens verify` の stdout と同じ順）。
+    func testConformanceSectionsFollowDisplayLabelOrderAfterReorder() throws {
+        var project = ProjectDocument.empty()
+        // 配列順: 内部 ID A3（表示 A1）, A1（表示 A2）, A2（表示 A3）。
+        var constraint = annotation(id: "A3")
+        constraint.doNotChange = true
+        var secondConstraint = annotation(id: "A1")
+        secondConstraint.doNotChange = true
+        project.annotations = [constraint, secondConstraint, annotation(id: "A2")]
+        project.verdicts = ["A1", "A2", "A3", "A9"].map {
+            ConformanceVerdict(annotationID: $0, verdict: .violated, changedPixelRatio: 0.5, source: .auto)
+        }
+
+        let conformance = MarkdownRenderer().renderConformance(project: project)
+        let headings = conformance.components(separatedBy: "\n").filter { $0.hasPrefix("## A") }
+        XCTAssertEqual(headings, ["## A1", "## A2", "## A3", "## A9 (removed)"], conformance)
+        let constraintHeadings = conformance.components(separatedBy: "\n").filter { $0.hasPrefix("### A") }
+        XCTAssertEqual(constraintHeadings, ["### A1", "### A2"], conformance)
+    }
+
+    /// instructions.md の Directive 見出しは複合語の種類も読める形で出す（`Densitychange` にしない）。
+    func testDirectiveHeadingUsesReadableTypeName() throws {
+        XCTAssertEqual(DirectiveType.allCases.map(\.displayName),
+                       ["Modernize", "Restyle", "Rebrand", "Density Change", "Accessibility Uplift", "Dark Mode", "Custom"])
+        for type in DirectiveType.allCases where !type.rawValue.contains(where: \.isUppercase) {
+            XCTAssertEqual(type.displayName, type.rawValue.capitalized, "単語 1 つの種類は従来の出力と同じ")
+        }
+        var project = ProjectDocument.empty()
+        project.annotations = [annotation(id: "A1")]
+        project.directives = [ProjectDirective(id: "D1", type: .densityChange)]
+        let markdown = try MarkdownRenderer().render(project: project)
+        XCTAssertTrue(markdown.contains("### D1 - Density Change"), markdown)
+    }
+
+    /// Relation の種類・軸の選択肢は識別子（`equalSpacing`）ではなく表示名で出す。
+    func testRelationDisplayNamesAreReadableAndUnique() {
+        let kinds = RelationKind.allCases.map(\.displayName)
+        XCTAssertEqual(kinds, ["Align", "Equal Spacing", "Match Size", "Same Style", "Keep Ratio"])
+        let axes = RelationAxis.allCases.map(\.displayName)
+        XCTAssertEqual(axes, ["Top", "Bottom", "Left", "Right", "Horizontal Center", "Vertical Center"])
+    }
+
+    /// 変更禁止のメモは「変更しない範囲」にだけ書く。「補足」へ重ねて出すと、サマリーの件数と合わない。
+    func testHumanSummaryListsDoNotChangeNoteOnlyUnderConstraints() throws {
+        var project = ProjectDocument.empty()
+        var lockedNote = annotation(id: "A1")
+        lockedNote.type = .note
+        lockedNote.doNotChange = true
+        lockedNote.instruction = "LOCKED-NOTE-BODY"
+        var plainNote = annotation(id: "A2")
+        plainNote.type = .note
+        plainNote.instruction = "PLAIN-NOTE-BODY"
+        project.annotations = [lockedNote, plainNote]
+
+        let human = try HumanSummaryRenderer().render(project: project)
+        XCTAssertEqual(human.components(separatedBy: "LOCKED-NOTE-BODY").count - 1, 1, human)
+        XCTAssertEqual(human.components(separatedBy: "PLAIN-NOTE-BODY").count - 1, 1, human)
+        XCTAssertTrue(human.contains("- 変更しない範囲: 1 件"), human)
+    }
+
     /// human_summary.md の箇条書きへ埋め込む自由文の改行は、別項目や見出しを作らない。
     func testHumanSummaryKeepsMultilineTextInsideItsListItem() throws {
         var project = ProjectDocument.empty()

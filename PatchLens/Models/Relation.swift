@@ -7,11 +7,34 @@ enum RelationKind: String, Codable, CaseIterable {
     case matchSize      // サイズを合わせる
     case sameStyle      // スタイルを揃える
     case keepRatio      // 比率を保つ
+
+    /// Inspector / ツールバーの選択肢に出す表示名（rawValue は保存・出力用の識別子）。
+    var displayName: String {
+        switch self {
+        case .align:        return "Align"
+        case .equalSpacing: return "Equal Spacing"
+        case .matchSize:    return "Match Size"
+        case .sameStyle:    return "Same Style"
+        case .keepRatio:    return "Keep Ratio"
+        }
+    }
 }
 
 /// align 時の基準軸。
 enum RelationAxis: String, Codable, CaseIterable {
     case top, bottom, left, right, horizontalCenter, verticalCenter
+
+    /// Inspector の選択肢に出す表示名。
+    var displayName: String {
+        switch self {
+        case .top:              return "Top"
+        case .bottom:           return "Bottom"
+        case .left:             return "Left"
+        case .right:            return "Right"
+        case .horizontalCenter: return "Horizontal Center"
+        case .verticalCenter:   return "Vertical Center"
+        }
+    }
 }
 
 /// 注釈ID(from)を基準に注釈ID(to)へ関係を課す構造化リレーション。

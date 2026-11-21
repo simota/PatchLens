@@ -497,7 +497,7 @@ struct MarkdownRenderer {
         lines.append("## Global Design Direction")
         for d in directives {
             lines.append("")
-            lines.append("### \(d.id) - \(d.type.rawValue.capitalized)")
+            lines.append("### \(d.id) - \(d.type.displayName)")
 
             if let ref = d.referenceStyle {
                 if let preset = ref.named {
@@ -570,8 +570,8 @@ struct MarkdownRenderer {
 
     // MARK: - Conformance report (Conformance Pass フェーズ6)
 
-    /// `doNotChange=true` 制約注釈のうち verdict=violated のものだけを、注釈 ID 昇順
-    /// （numeric-aware、`VerifyContract.sortedAscending` と同じ規則）で抽出する（F4: docs/spec/15
+    /// `doNotChange=true` 制約注釈のうち verdict=violated のものだけを、表示ラベルの昇順
+    /// （= 注釈の配列順）で抽出する（F4: docs/spec/15
     /// 「Violated Constraints セクション」）。制約違反は Conformance Pass 中で最もトラスト影響が
     /// 大きい失敗のため、通常注釈の violated と分離して扱う。
     private func violatedConstraints(project: ProjectDocument) -> [(verdict: ConformanceVerdict, annotation: Annotation)] {
@@ -579,10 +579,15 @@ struct MarkdownRenderer {
         let candidates = project.verdicts.filter { verdict in
             verdict.verdict == .violated && annotationsByID[verdict.annotationID]?.doNotChange == true
         }
-        return VerifyContract.sortedAscending(candidates).compactMap { verdict in
+        let items: [(verdict: ConformanceVerdict, annotation: Annotation)] = candidates.compactMap { verdict in
             guard let annotation = annotationsByID[verdict.annotationID] else { return nil }
             return (verdict, annotation)
         }
+        // 見出しは表示ラベル（配列順の連番）なので、内部 ID ではなく配列順で並べる（複製・並べ替えの後も
+        // A1, A2 … の順になる。`renderConformance` の注釈別セクションと同じ並び）。
+        let order = Dictionary(project.annotations.enumerated().map { ($0.element.id, $0.offset) },
+                               uniquingKeysWith: { _, last in last })
+        return items.sorted { (order[$0.annotation.id] ?? 0) < (order[$1.annotation.id] ?? 0) }
     }
 
     /// 採点対象の矩形（Image Coordinate）。`ConformanceEngine.region(for:)` と同じフォールバック
@@ -634,12 +639,18 @@ struct MarkdownRenderer {
 
         appendViolatedConstraints(project: project, to: &lines)
 
-        // Violated Constraints と同じ numeric-aware の注釈 ID 昇順で安定出力する（文字列順では
-        // A10 が A2 より前に来る）。見出しには表示ラベルを使い、削除済みの参照は `(removed)` で区別する。
+        // 見出しには表示ラベルを使い、削除済みの参照は `(removed)` で区別する。並び順は表示ラベルの
+        // numeric-aware 昇順（文字列順では A10 が A2 より前に来る）。内部 ID の順で並べると、複製・並べ替えの
+        // 後に `## A2` が `## A1` より前に出て、ラベル昇順の `patchlens verify` と食い違う（docs/spec/15）。
         let label = project.annotationDisplayLabel(for:)
-        for verdict in VerifyContract.sortedAscending(project.verdicts) {
+        let labeledVerdicts = project.verdicts.map { verdict -> ConformanceVerdict in
+            var copy = verdict
+            copy.annotationID = label(verdict.annotationID)
+            return copy
+        }
+        for verdict in VerifyContract.sortedAscending(labeledVerdicts) {
             let ratioPercent = Int((verdict.changedPixelRatio * 100).rounded())
-            lines.append("## \(label(verdict.annotationID))")
+            lines.append("## \(verdict.annotationID)")
             lines.append("- Verdict: \(verdict.verdict.rawValue)")
             lines.append("- Source: \(verdict.source.rawValue)")
             lines.append("- Changed pixels: \(ratioPercent)%")

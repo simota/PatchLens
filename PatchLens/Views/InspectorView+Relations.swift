@@ -20,14 +20,14 @@ extension InspectorView {
         }
         Picker("Kind", selection: relationKindBinding(for: relation)) {
             ForEach(RelationKind.allCases, id: \.self) { kind in
-                Text(kind.rawValue).tag(kind)
+                Text(kind.displayName).tag(kind)
             }
         }
         let current = currentRelation(for: relation.id) ?? relation
         if current.kind == .align {
             Picker("Axis", selection: relationAxisBinding(for: relation)) {
                 ForEach(RelationAxis.allCases, id: \.self) { axis in
-                    Text(axis.rawValue).tag(axis)
+                    Text(axis.displayName).tag(axis)
                 }
             }
         }

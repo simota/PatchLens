@@ -348,7 +348,7 @@ struct InspectorView: View {
 
     private var styleSummary: String {
         guard let directive = viewModel.project.directives.first else { return "Not set" }
-        return directive.referenceStyle?.named?.displayName ?? directive.type.rawValue.capitalized
+        return directive.referenceStyle?.named?.displayName ?? directive.type.displayName
     }
 
     private var styleNeedsReview: Bool {

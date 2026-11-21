@@ -38,7 +38,7 @@ extension InspectorView {
 
         Picker("Type", selection: directiveTypeBinding(for: directive)) {
             ForEach(DirectiveType.allCases, id: \.self) { type in
-                Text(type.rawValue.capitalized).tag(type)
+                Text(type.displayName).tag(type)
             }
         }
 

@@ -424,8 +424,9 @@ struct HumanSummaryRenderer {
     // MARK: - 6. 補足
 
     private func appendNotes(project: ProjectDocument, to lines: inout [String]) {
+        // サマリーの「メモ」件数と同じ条件。変更禁止のメモは「変更しない範囲」に書くため、ここへ重ねて出さない。
         let notes = project.annotations.filter {
-            $0.status == .confirmed && $0.type == .note
+            $0.status == .confirmed && !$0.doNotChange && $0.type == .note
         }
         let hasConformance = !project.verdicts.isEmpty
         guard !notes.isEmpty || hasConformance

@@ -14,6 +14,20 @@ enum DirectiveType: String, Codable, CaseIterable {
     case accessibilityUplift
     case darkMode
     case custom
+
+    /// UI / instructions.md / annotated.png に出す表示名。`rawValue.capitalized` は複合語の 2 語目以降を
+    /// 小文字にする（`densityChange` → "Densitychange"）ため使わない。annotations.json は rawValue のまま。
+    var displayName: String {
+        switch self {
+        case .modernize:           return "Modernize"
+        case .restyle:             return "Restyle"
+        case .rebrand:             return "Rebrand"
+        case .densityChange:       return "Density Change"
+        case .accessibilityUplift: return "Accessibility Uplift"
+        case .darkMode:            return "Dark Mode"
+        case .custom:              return "Custom"
+        }
+    }
 }
 
 /// 参照デザインスタイルのプリセット（docs/spec/14 カタログ）。

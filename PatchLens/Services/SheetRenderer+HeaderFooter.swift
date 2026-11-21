@@ -51,9 +51,9 @@ extension SheetRenderer {
         let preset = d.referenceStyle?.named
         let header: String
         if let preset {
-            header = "Design Direction — \(d.type.rawValue.capitalized): \(preset.displayName)"
+            header = "Design Direction — \(d.type.displayName): \(preset.displayName)"
         } else {
-            header = "Design Direction — \(d.type.rawValue.capitalized)"
+            header = "Design Direction — \(d.type.displayName)"
         }
         var body: [String] = []
         if let preset { body.append(preset.character) }

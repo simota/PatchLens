@@ -163,7 +163,7 @@ struct ToolbarView: View {
         if viewModel.canvasState.tool == .relation {
             Picker("Relation kind", selection: $viewModel.nextRelationKind) {
                 ForEach(RelationKind.allCases, id: \.self) { kind in
-                    Text(kind.rawValue).tag(kind)
+                    Text(kind.displayName).tag(kind)
                 }
             }
             .pickerStyle(.menu)
