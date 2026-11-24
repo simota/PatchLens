@@ -97,6 +97,10 @@ struct ToolbarView: View {
             VerifyPanelView(isPresented: $viewModel.isVerifyPanelPresented)
                 .environmentObject(viewModel)
         }
+        .sheet(isPresented: $viewModel.isAgentReportPresented) {
+            AgentReportView(isPresented: $viewModel.isAgentReportPresented)
+                .environmentObject(viewModel)
+        }
         .sheet(item: $viewModel.exportHandoff) { handoff in
             ExportHandoffView(handoff: handoff, showsVerifyHint: viewModel.conformancePassAvailable)
         }
@@ -137,6 +141,12 @@ struct ToolbarView: View {
             if viewModel.conformancePassAvailable {
                 Button("Verify") { viewModel.isVerifyPanelPresented = true }
             }
+            // エージェントの「ID ごとの報告」を契約と照合する（docs/spec/23）。variants でも使える。
+            Button("Check Agent Report\u{2026}") { viewModel.isAgentReportPresented = true }
+                .disabled(!viewModel.canCheckAgentReport)
+                .help(viewModel.canCheckAgentReport
+                      ? "Paste the agent's reply and see which IDs it reported, missed or contradicted"
+                      : "Include at least one change or Do Not Change area. The contract asks for no report yet.")
         } label: {
             Label("Actions", systemImage: "ellipsis.circle")
         }

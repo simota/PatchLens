@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patchlens.local/schemas/agent_report_check.schema.json",
+  "title": "PatchLens agent report check",
+  "description": "Output of `patchlens report --format json` (docs/spec/23). Lists which contract items the agent's reply reported, missed or contradicted. It is not a conformance verdict and does not say whether the work is correct.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "kind", "summary", "items", "strayReferences", "followUp"],
+  "$defs": {
+    "evidence": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "text"],
+        "properties": {
+          "line": { "type": "integer", "minimum": 1, "description": "1-based line number in the reply." },
+          "text": { "type": "string", "description": "The line without surrounding spaces, at most 240 Unicode scalars plus an ellipsis." }
+        }
+      }
+    }
+  },
+  "properties": {
+    "contractVersion": { "const": "1.0" },
+    "kind": { "const": "patchlens-agent-report-check" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "reported", "needsAttention", "strayReferences"],
+      "properties": {
+        "items": { "type": "integer", "minimum": 1 },
+        "reported": { "type": "integer", "minimum": 0 },
+        "needsAttention": { "type": "integer", "minimum": 0 },
+        "strayReferences": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "items": {
+      "type": "array",
+      "description": "Contract items in the order of the instructions.md completion clause.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "role", "claim", "issues", "evidence"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[AC][1-9][0-9]*$", "description": "Display label (A1..An) or correspondence ID." },
+          "role": { "enum": ["change", "correspondence", "constraint"] },
+          "claim": { "enum": ["missing", "changed", "unchanged", "unclear", "conflicting"] },
+          "verdict": { "enum": ["satisfied", "violated", "unclear"], "description": "Conformance Pass verdict of the current round. Omitted when there is none." },
+          "issues": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "notReported", "reportedNotDone", "protectedAreaReportedChanged", "claimUnclear",
+                "conflictingClaims", "verificationDisagreesChanged", "verificationDisagreesUntouched"
+              ]
+            }
+          },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+    "strayReferences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "evidence"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[AC][1-9][0-9]*$" },
+          "kind": { "enum": ["unknown", "notInContract"] },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+    "followUp": {
+      "type": ["string", "null"],
+      "description": "English message to send back to the agent, or null when nothing needs attention."
+    }
+  }
+}

@@ -138,3 +138,17 @@ enum HeadlessVerifyCLI {
         return VerifyContract.buildResult(alignment: alignment, verdicts: labeled)
     }
 }
+
+extension ContractPrintCLI {
+    /// 画像の実寸をヘッダから読む（全画素をデコードしない）。Export がデコードした画像の寸法と同じ値になる。
+    /// 読めなければ nil（asset の記録値へ退避する）。
+    static func pixelSize(atPath path: String) -> CGSize? {
+        let url = URL(fileURLWithPath: path)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
+        return CGSize(width: width, height: height)
+    }
+}

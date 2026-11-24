@@ -20,7 +20,8 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 複数選択した変更の一括編集（状態・意図・優先度・種類）、複製（⌘D）、並び替え（出力の読み順 `A1..An` を決める）
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し（File > Export… ⇧⌘E。前回の出力先を記憶し、File > Export Again ⌥⌘E でパネルなしに同じ場所へ再出力。書き出し後のシートから依頼文と `annotated.png` をそれぞれクリップボードへコピー可能）
 - `.patchlens` パッケージによるローカル保存と、未保存作業の自動退避・異常終了後の復元（[仕様](docs/spec/21_crash_recovery.md)）
-- GUI と同じ検証ロジックを利用するヘッドレス `patchlens verify` CLI
+- エージェントの返答の照合（Actions › Check Agent Report…）。`instructions.md` が求める「ID ごとの報告」を貼ると、報告の抜け・変えなかった変更・保護範囲を変えたという記述・存在しない ID・Conformance Pass の判定との食い違いを一覧し、エージェントへ返す確認文をコピーできる（全モード対応、[仕様](docs/spec/23_agent_report_check.md)）
+- GUI と同じ検証ロジックを利用するヘッドレス CLI: スクリーンショットを採点する `patchlens verify`、返答を照合する `patchlens report`、`.patchlens` から契約の本文を出す `patchlens instructions`
 - Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査・未記載ファイルの検査に対応）
 - 書き出しから単独HTMLを生成するオフラインレビュー（検索・絞り込み・対象確認、レビューJSONでの再開、複数レビューの競合を確認して統合、指摘Markdownの返却）
 
@@ -73,6 +74,25 @@ build/Build/Products/Debug/patchlens verify \
 ```
 
 検証結果は JSON として標準出力へ出力されます。判定に応じた終了コードを返すため、ローカルスクリプトや CI から利用できます。
+
+エージェントの返答（`instructions.md` の「Report back by ID」への報告）を契約と照合するときは `report` を使います。
+返答はファイルまたは標準入力（`-`）から読み、既定は人が読むテキスト、`--format json` で
+[Schema](docs/schemas/agent_report_check.schema.json) に沿った JSON を出します。終了コードは `0` が注意点なし、
+`1` が報告の抜け・食い違い・契約外の ID あり、`3` が入力の誤りです。報告の真偽や実装の合否は判定しません。
+
+```sh
+pbpaste | build/Build/Products/Debug/patchlens report \
+  --project /path/to/project.patchlens --report -
+```
+
+アプリを開かずに契約の本文を読む・CI で差分を見るときは `instructions` を使います。Export と同じ規則で
+`instructions.md`（`--format json` で `annotations.json`）の本文を標準出力へ書きます。画像やマスクは扱いません。
+
+```sh
+build/Build/Products/Debug/patchlens instructions --project /path/to/project.patchlens
+```
+
+照合の規則と制限は [エージェント報告の照合仕様](docs/spec/23_agent_report_check.md) を参照してください。
 
 `make cli-test` は CLI 本体をビルドし、合成プロジェクトでプロセスとしての契約を検証します。
 コミット済みの golden JSON は更新しません。意図的に期待値を再生成する場合は `make verify-fixtures` を使います。

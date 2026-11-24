@@ -45,11 +45,14 @@ struct ExportHandoffView: View {
                     .accessibilityIdentifier("handoff-request")
             }
 
-            if showsVerifyHint {
-                Label("Next: Verify after the agent's change.", systemImage: "checkmark.seal")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            // 報告の照合は全モードで使える。Verify は対応モードだけ案内する（docs/spec/23, 15）。
+            Label(showsVerifyHint
+                  ? "Next: when the agent replies, use Actions › Check Agent Report, then Verify a screenshot."
+                  : "Next: when the agent replies, use Actions › Check Agent Report.",
+                  systemImage: "checkmark.seal")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let copyImageErrorMessage {
                 Label(copyImageErrorMessage, systemImage: "exclamationmark.triangle")

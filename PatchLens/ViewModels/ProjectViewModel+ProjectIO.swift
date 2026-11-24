@@ -147,12 +147,15 @@ extension ProjectViewModel {
             // featureFlags を渡し、フラグ ON かつ verdict ありのとき conformance.md も出力する。
             let generation = documentGeneration
             let round = project.round
+            // 書き出す内容と同じ時点の番号を控える（await 中の編集を混ぜない）。
+            let exportedLabels = project.annotationDisplayLabels
             let result = try await ExportRenderer(featureFlags: featureFlags).exportPackage(
                 project: project,
                 config: project.exportConfig,
                 to: exportDir
             )
             lastExportMarker = (generation, round)
+            lastExportLabelSnapshot = (generation, exportedLabels)
             return result
         } catch {
             // 各ファイルは先頭から順に書くため、途中で失敗すると instructions.md 等だけがあり

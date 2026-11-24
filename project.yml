@@ -95,6 +95,12 @@ targets:
       - path: PatchLens/Services/ConformancePassRunner.swift
       - path: PatchLens/Services/VerifyContract.swift
       - path: PatchLens/Services/HeadlessVerifyRunner.swift
+      # `patchlens report` / `patchlens instructions`（docs/spec/23）。照合と契約の本文生成はアプリと共有する。
+      - path: PatchLens/Services/AgentReportCheck.swift
+      - path: PatchLens/Services/AgentReportCLI.swift
+      - path: PatchLens/Services/ContractPrintCLI.swift
+      - path: PatchLens/Services/MarkdownRenderer.swift
+      - path: PatchLens/Services/JSONRenderer.swift
       - path: PatchLensVerifyCLI
     settings:
       base:

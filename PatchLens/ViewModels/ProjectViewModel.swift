@@ -201,6 +201,13 @@ final class ProjectViewModel: ObservableObject {
     /// Route Bar はこれが現在の世代・ラウンドと一致するときだけ Verify 段を current にする
     /// （書き出す前に検収を促さない。Follow-up Round で round が進むと自然に外れる）。
     @Published var lastExportMarker: (generation: Int, round: Int)?
+    /// 直近の Export 時点の表示ラベル（内部 ID → A1..An）。Check Agent Report が、書き出し後の並べ替え・削除で
+    /// エージェントの受け取った番号と現在の番号が食い違っていないかを確かめるために使う。永続化しない。
+    var lastExportLabelSnapshot: (generation: Int, labels: [Annotation.ID: String])?
+    /// Check Agent Report シートの表示状態。Toolbar の Actions メニューから開く。
+    @Published var isAgentReportPresented = false
+    /// Check Agent Report に貼った報告文。シートを閉じても同じプロジェクトの間は保持する（永続化しない）。
+    @Published var agentReportDraft: (projectID: UUID, text: String)?
     /// relation ツールで 1 つ目に選んだ注釈（from 側）。2 つ目をタップすると Relation を確定し nil に戻す。
     @Published var pendingRelationFromID: Annotation.ID?
     /// 次に作成する Relation の kind。ツールバーで作成前に選べ、updateRelationKind で last-used を保持する（R-4）。

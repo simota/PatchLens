@@ -1,0 +1,62 @@
+{
+  "contractVersion": "1.0",
+  "followUp": "Thanks for the report. Some items in the UI change contract need a follow-up:\n- A1: a screenshot check found this area still unchanged. Check the change again.\n- A2: not reported. Tell me what you changed, or why you left it unchanged.\n- A4: this ID is not in the contract. Do not act on it; check which ID you meant.\nKeep A3 unchanged.\nReport back by ID again for the items above.",
+  "items": [
+    {
+      "claim": "changed",
+      "evidence": [
+        {
+          "line": 2,
+          "text": "- A1: Increased the space above the sign-in button to 32px."
+        }
+      ],
+      "id": "A1",
+      "issues": [
+        "verificationDisagreesChanged"
+      ],
+      "role": "change",
+      "verdict": "violated"
+    },
+    {
+      "claim": "missing",
+      "evidence": [],
+      "id": "A2",
+      "issues": [
+        "notReported"
+      ],
+      "role": "change"
+    },
+    {
+      "claim": "unchanged",
+      "evidence": [
+        {
+          "line": 3,
+          "text": "- A3: Untouched."
+        }
+      ],
+      "id": "A3",
+      "issues": [],
+      "role": "constraint",
+      "verdict": "satisfied"
+    }
+  ],
+  "kind": "patchlens-agent-report-check",
+  "strayReferences": [
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "text": "- A4: Also tightened the footer links."
+        }
+      ],
+      "id": "A4",
+      "kind": "unknown"
+    }
+  ],
+  "summary": {
+    "items": 3,
+    "needsAttention": 2,
+    "reported": 2,
+    "strayReferences": 1
+  }
+}

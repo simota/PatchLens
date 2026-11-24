@@ -25,6 +25,7 @@ VIEW_MODEL = "ProjectViewModel"
 
 # Views / Canvas から直接使ってよい Services の型（I/O も状態も持たない値・計算）。
 VIEW_SAFE_TYPES = {
+    "AgentReportCheck",  # 報告照合の結果（値型）。照合の実行は ProjectViewModel.checkAgentReport を通す。
     "AlignmentResult",
     "AnnotationOrderMove",
     "BadgeCollisionTracker",
