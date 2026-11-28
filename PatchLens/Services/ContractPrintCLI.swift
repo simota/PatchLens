@@ -1,16 +1,19 @@
 import Foundation
 import CoreGraphics
 
-// `patchlens instructions --project <path.patchlens> [--format markdown|json]`（docs/spec/23）。
+// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]`（docs/spec/23）。
 //
 // `.patchlens` から、Export と同じ MarkdownRenderer / JSONRenderer で instructions.md / annotations.json の本文を
 // 標準出力へ書く。画像の焼き込み（annotated.png）やマスクの適用は行わない。アプリを開かずに、
 // リポジトリに置いたプロジェクトから契約を読む・CI で契約の差分を見るための読み取り専用コマンド。
+// `--format prompt` は instructions.md を埋め込んだチャット用の依頼文（AgentChatPrompt、docs/spec/09）を出す。
 
 struct ContractPrintOptions: Equatable {
     enum Format: String, Equatable {
         case markdown
         case json
+        /// instructions.md を埋め込んだチャット用の依頼文（Export の手渡しシートの Copy Chat Prompt と同じ文）。
+        case prompt
     }
 
     var projectPath: String
@@ -18,7 +21,7 @@ struct ContractPrintOptions: Equatable {
 }
 
 enum ContractPrintCLI {
-    static let usage = "Usage: patchlens instructions --project <path.patchlens> [--format markdown|json]"
+    static let usage = "Usage: patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]"
 
     static func parseArguments(_ args: [String]) -> Result<ContractPrintOptions, AgentReportCLIError> {
         var project: String?
@@ -44,7 +47,7 @@ enum ContractPrintCLI {
         }
         guard let project else { return .failure(AgentReportCLIError("missing required --project <path.patchlens>")) }
         guard let parsed = ContractPrintOptions.Format(rawValue: format ?? "markdown") else {
-            return .failure(AgentReportCLIError("--format must be markdown or json"))
+            return .failure(AgentReportCLIError("--format must be markdown, json or prompt"))
         }
         return .success(ContractPrintOptions(projectPath: project, format: parsed))
     }
@@ -66,10 +69,14 @@ enum ContractPrintCLI {
         } else {
             imageSize = .zero
         }
+        let scale = project.images.first(where: { $0.role == .source })?.scale ?? project.images.first?.scale
         switch format {
         case .markdown:
-            let scale = project.images.first(where: { $0.role == .source })?.scale ?? project.images.first?.scale
             return try MarkdownRenderer().render(project: project, imageSize: imageSize, scale: scale)
+        case .prompt:
+            let markdown = try MarkdownRenderer().render(project: project, imageSize: imageSize, scale: scale)
+            return AgentChatPrompt.render(instructionsMarkdown: markdown, mode: project.mode,
+                                          protectedLabels: AgentChatPrompt.protectedLabels(in: project))
         case .json:
             return String(decoding: try JSONRenderer().render(project: project, imageSize: imageSize), as: UTF8.self)
         }

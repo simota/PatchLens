@@ -2,11 +2,11 @@ import Foundation
 
 // `patchlens verify --project <path.patchlens> --screenshot <after.png>` (docs/spec/15).
 // `patchlens report --project <path.patchlens> --report <reply.md|-> [--format text|json]` (docs/spec/23).
-// `patchlens instructions --project <path.patchlens> [--format markdown|json]` (docs/spec/23).
+// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]` (docs/spec/23, 09).
 //
 // This file is a thin argument-parsing / stdout-stderr-exitcode shell only. All logic lives in shared
 // sources under PatchLens/Services (ConformancePassRunner, VerifyContract, HeadlessVerifyRunner,
-// AgentReportCheck, AgentReportCLI, ContractPrintCLI), compiled into both this tool target and the app
+// AgentReportCheck, AgentReportCLI, ContractPrintCLI, AgentChatPrompt), compiled into both this tool target and the app
 // target so PatchLensTests can exercise them directly with @testable import PatchLens.
 
 private func writeStderr(_ message: String) {

@@ -12,6 +12,9 @@ struct EditorView: View {
     @State private var exportWarningToastMessage: String?
     /// 上と同じ理由の自動消滅タイマー（連続 Export 対応）。
     @State private var exportWarningToastDismissTask: Task<Void, Never>?
+    /// Draft Missing Instructions の結果のトースト。nil で非表示。
+    @State private var draftToastMessage: String?
+    @State private var draftToastDismissTask: Task<Void, Never>?
 
     var body: some View {
         NavigationSplitView {
@@ -46,6 +49,10 @@ struct EditorView: View {
             VStack(spacing: 8) {
                 if let exportWarningToastMessage {
                     ExportWarningToastView(message: exportWarningToastMessage)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                if let draftToastMessage {
+                    InstructionDraftToastView(message: draftToastMessage)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
                 if let deletionToastLabel {
@@ -105,9 +112,27 @@ struct EditorView: View {
                 viewModel.lastExportWarningMessage = nil
             }
         }
+        // Edit > Draft Missing Instructions の結果（書いた件数と、確認が残る件数）。
+        .onChange(of: viewModel.lastInstructionDraftMessage) { _, newValue in
+            guard let newValue else { return }
+            draftToastDismissTask?.cancel()
+            withAnimation(.easeOut(duration: 0.2)) {
+                draftToastMessage = newValue
+            }
+            AccessibilityNotification.Announcement(newValue).post()
+            draftToastDismissTask = Task {
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    draftToastMessage = nil
+                }
+                viewModel.lastInstructionDraftMessage = nil
+            }
+        }
         .onDisappear {
             deletionToastDismissTask?.cancel()
             exportWarningToastDismissTask?.cancel()
+            draftToastDismissTask?.cancel()
         }
     }
 }
@@ -163,6 +188,29 @@ private struct ExportWarningToastView: View {
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
         )
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange.opacity(0.5)))
+        .allowsHitTesting(false)
+    }
+}
+
+/// Draft Missing Instructions の結果の一時トースト。表示のみ。
+private struct InstructionDraftToastView: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "text.badge.plus")
+            Text(message)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.3)))
         .allowsHitTesting(false)
     }
 }

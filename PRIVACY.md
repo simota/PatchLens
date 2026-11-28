@@ -12,7 +12,7 @@ PatchLens は、ユーザーが明示的に選択したスクリーンショッ�
 
 ### クリップボードから貼り付けた画像
 
-Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。詳細は [docs/spec/22_clipboard_images.md](docs/spec/22_clipboard_images.md) を参照してください。
+Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。Copy Chat Prompt は書き出した `instructions.md` の本文（指示・座標・画面上の文字・コード上の手がかりを含む）を依頼文としてクリップボードへ置くだけで、外部へは送信しません。貼り付け先のチャットへ送る内容は利用者が確認してください。詳細は [docs/spec/22_clipboard_images.md](docs/spec/22_clipboard_images.md) を参照してください。
 
 ### 画面上の文字の読み取りと、変更のコピー
 

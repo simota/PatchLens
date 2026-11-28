@@ -181,6 +181,8 @@ final class ProjectViewModel: ObservableObject {
     /// ときの警告メッセージ。spec/18 の方針どおり LLM 向け Export 自体は成功しているため、
     /// ブロッキング alert ではなく EditorView の一時トーストで通知する（ToolbarView.exportPackage）。
     @Published var lastExportWarningMessage: String?
+    /// 直近の Draft Missing Instructions の結果（書いた件数と、確認が残る件数）。EditorView の一時トーストで出す。
+    @Published var lastInstructionDraftMessage: String?
     /// Edit > Find in Changes（⇧⌘F）で Changes 一覧の検索欄へフォーカスを移す要求。値の変化だけに意味がある。
     @Published var changeSearchFocusRequest = 0
     /// 画面上の文字を読み取り中の注釈（Inspector の進行表示・二重実行の防止）。

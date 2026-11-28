@@ -108,6 +108,15 @@ struct PatchLensEditCommands: Commands {
             .keyboardShortcut("t", modifiers: [.command, .control])
             .disabled(!viewModel.canReadVisibleTextForSelection)
 
+            // 空の指示文を、Do Not Change・文言・数値デルタ・移動先・振る舞いから下書きする
+            // （選択中、無ければ全件。状態は変えない。docs/spec/07「指示文の下書き」）。
+            Button("Draft Missing Instructions") {
+                endTextEditing()
+                viewModel.draftMissingInstructions()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .control])
+            .disabled(viewModel.missingInstructionDraftTargets.isEmpty)
+
             // 標準の Find（⌘F / ⌥⌘F / ⌘G / ⌘E）と衝突しない ⇧⌘F で、Changes 一覧の検索欄へ移る。
             Button("Find in Changes") {
                 viewModel.changeSearchFocusRequest &+= 1

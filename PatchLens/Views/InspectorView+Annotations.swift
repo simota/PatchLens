@@ -63,6 +63,30 @@ extension InspectorView {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.3)))
         }
 
+        // 構造化項目（Do Not Change・文言・数値デルタ・移動先・振る舞い）から指示文を下書きする。
+        // 指示文が空のときだけ、文を先に見せ、押したときだけ書き込む（手入力と同じ規則。
+        // docs/spec/07「指示文の下書き」）。入力済みの文は上書きを勧めない。
+        if annotation.shape != .text,
+           instruction.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           let draft = viewModel.instructionDraft(for: annotation.id) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Draft: \(draft)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("annotation-instruction-draft")
+                Button("Use Draft") {
+                    // 入力中の欄の古い全文が後から書き戻されないよう、先に確定する。
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+                    viewModel.applyInstructionDraft(for: annotation.id)
+                }
+                .controlSize(.small)
+                .help("Write this sentence, made from the details below, into the instruction. ⌘Z undoes it.")
+                .accessibilityIdentifier("annotation-use-draft-button")
+            }
+        }
+
         // 案B: confirmed 注釈の instruction が空白のみのとき警告を表示する。
         // ReadabilityDiagnostics の empty-instruction 判定（status == .confirmed && trimmed.isEmpty）と整合。
         if current.status == .confirmed

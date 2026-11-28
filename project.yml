@@ -99,6 +99,7 @@ targets:
       - path: PatchLens/Services/AgentReportCheck.swift
       - path: PatchLens/Services/AgentReportCLI.swift
       - path: PatchLens/Services/ContractPrintCLI.swift
+      - path: PatchLens/Services/AgentChatPrompt.swift
       - path: PatchLens/Services/MarkdownRenderer.swift
       - path: PatchLens/Services/JSONRenderer.swift
       - path: PatchLensVerifyCLI

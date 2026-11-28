@@ -26,13 +26,14 @@ final class ContractPrintCLITests: XCTestCase {
         XCTAssertEqual(try ContractPrintCLI.parseArguments(["--project", "p.patchlens"]).get(),
                        ContractPrintOptions(projectPath: "p.patchlens", format: .markdown))
         XCTAssertEqual(try ContractPrintCLI.parseArguments(["--format", "json", "--project", "p"]).get().format, .json)
+        XCTAssertEqual(try ContractPrintCLI.parseArguments(["--project", "p", "--format", "prompt"]).get().format, .prompt)
         func failure(_ args: [String]) -> String? {
             if case .failure(let error) = ContractPrintCLI.parseArguments(args) { return error.message }
             return nil
         }
         XCTAssertEqual(failure([]), "missing required --project <path.patchlens>")
         XCTAssertEqual(failure(["--project"]), "--project requires a value")
-        XCTAssertEqual(failure(["--project", "p", "--format", "html"]), "--format must be markdown or json")
+        XCTAssertEqual(failure(["--project", "p", "--format", "html"]), "--format must be markdown, json or prompt")
         XCTAssertEqual(failure(["--project", "p", "--project", "q"]), "--project specified more than once")
         XCTAssertEqual(failure(["--out", "x"]), "unrecognized argument: --out")
     }
@@ -69,5 +70,20 @@ final class ContractPrintCLITests: XCTestCase {
             loadProject: { _ in throw CocoaError(.fileNoSuchFile) })) {
             XCTAssertTrue(($0 as? AgentReportCLIError)?.message.hasPrefix("Failed to load project: /missing.patchlens") == true)
         }
+    }
+
+    /// `--format prompt` は Export の手渡しシートの Copy Chat Prompt と同じ文（instructions.md を埋め込む）。
+    func testPromptEmbedsTheSameMarkdown() throws {
+        var document = project(images: [asset(role: .source, path: "/p/images/source.png", width: 1440, height: 900)])
+        document.annotations.append(Annotation(
+            id: "A2", type: .constraint, mode: .single,
+            targetRect: RectValue(x: 0, y: 0, width: 10, height: 10),
+            beforeRect: nil, afterRect: nil, callout: nil,
+            instruction: "Keep the logo.", before: nil, after: nil, priority: .medium,
+            classification: nil, doNotChange: true, tags: [], status: .confirmed))
+        let printed = try ContractPrintCLI.render(project: document, format: .prompt)
+        let markdown = try ContractPrintCLI.render(project: document, format: .markdown)
+        XCTAssertEqual(printed, AgentChatPrompt.render(instructionsMarkdown: markdown, mode: .single, protectedLabels: ["A2"]))
+        XCTAssertTrue(printed.contains("Keep A2 unchanged"), printed)
     }
 }

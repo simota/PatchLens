@@ -10,6 +10,7 @@ struct ExportHandoffView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var didCopy = false
     @State private var didCopyImage = false
+    @State private var didCopyChatPrompt = false
     @State private var copyImageErrorMessage: String?
 
     var body: some View {
@@ -68,6 +69,10 @@ struct ExportHandoffView: View {
                     NSWorkspace.shared.activateFileViewerSelecting([handoff.folderURL])
                 }
                 // チャット欄や画像を受け付けるエージェントへ、annotated.png をそのまま貼れるようにする。
+                // ファイルを読めないチャット欄向け: instructions.md の本文を埋め込んだ依頼文（docs/spec/09）。
+                Button(didCopyChatPrompt ? "Prompt Copied" : "Copy Chat Prompt", action: copyChatPrompt)
+                    .help("Copy a prompt that contains instructions.md, for chats that cannot open the export folder. Attach the image with Copy Image.")
+                    .accessibilityIdentifier("handoff-copy-chat-prompt-button")
                 Button(didCopyImage ? "Image Copied" : "Copy Image", action: copyImage)
                     .help("Copy annotated.png to the clipboard. The handoff request is copied separately.")
                     .accessibilityIdentifier("handoff-copy-image-button")
@@ -89,6 +94,23 @@ struct ExportHandoffView: View {
         didCopy = true
         // クリップボードは 1 つなので、直前にコピーした画像は置き換わっている。
         didCopyImage = false
+        didCopyChatPrompt = false
+    }
+
+    private func copyChatPrompt() {
+        do {
+            let prompt = try handoff.chatPrompt()
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(prompt, forType: .string)
+            didCopyChatPrompt = true
+            didCopy = false
+            didCopyImage = false
+            copyImageErrorMessage = nil
+        } catch {
+            didCopyChatPrompt = false
+            copyImageErrorMessage = "Could not read instructions.md: \(error.localizedDescription)"
+        }
     }
 
     private func copyImage() {
@@ -96,6 +118,7 @@ struct ExportHandoffView: View {
             try PasteboardImageWriter.writePNG(at: handoff.annotatedImagePath, to: .general)
             didCopyImage = true
             didCopy = false
+            didCopyChatPrompt = false
             copyImageErrorMessage = nil
         } catch {
             didCopyImage = false

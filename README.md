@@ -14,11 +14,13 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 変更ごとの「画面上の文字」（Visible text）。エージェントがコード検索で対象の要素を見つける手がかりとして `instructions.md` / `annotations.json` へ出力。手入力のほか、端末内で画像から読み取れる（Read from Image / Edit > Read Visible Text ⌃⌘T、マスクした部分は読まない）
 - 変更ごと・画面全体の「コード上の手がかり」（Code hints: `file:` / `component:` / `selector:` / `route:`）。依頼者が知っている所在を名指しし、同じ見た目の別コンポーネントをエージェントが直す危険を減らす。`instructions.md` / `annotations.json` / オフラインレビューへ出力
 - 変更のコピーと貼り付け（Edit > Copy Changes ⌥⌘C / Paste Changes ⌥⌘V）。別のプロジェクトや解像度の違う撮影へ、指示と保護範囲を画像寸法に合わせて持ち込む（縦横比が違う等で位置が近似になった変更は Needs work）
+- 構造化項目からの指示文の下書き。Do Not Change・文言の before/after・数値デルタ・移動先・振る舞いを英語の命令文へ言い換え、Inspector の **Use Draft** で 1 件、Edit > **Draft Missing Instructions**（⌃⌘I）で空の指示文をまとめて埋める（一括では状態を変えず、確認を残す）
 - 書き出し画像だけに適用する個人情報マスク。before/after・variants では画像ごとに別の位置へ置ける（原本は変更しない）
 - 差分候補の検出と確認フロー（候補の統合・領域内の再検出による分割）
 - Changes 一覧の検索と状態別の絞り込み（Edit > Find in Changes, ⇧⌘F）
 - 複数選択した変更の一括編集（状態・意図・優先度・種類）、複製（⌘D）、並び替え（出力の読み順 `A1..An` を決める）
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し（File > Export… ⇧⌘E。前回の出力先を記憶し、File > Export Again ⌥⌘E でパネルなしに同じ場所へ再出力。書き出し後のシートから依頼文と `annotated.png` をそれぞれクリップボードへコピー可能）
+- ファイルを開けないチャット欄向けの依頼文（手渡しシートの **Copy Chat Prompt**、CLI の `patchlens instructions --format prompt`）。`instructions.md` の本文を埋め込み、画像は Copy Image で添付する
 - `.patchlens` パッケージによるローカル保存と、未保存作業の自動退避・異常終了後の復元（[仕様](docs/spec/21_crash_recovery.md)）
 - エージェントの返答の照合（Actions › Check Agent Report…）。`instructions.md` が求める「ID ごとの報告」を貼ると、報告の抜け・変えなかった変更・保護範囲を変えたという記述・存在しない ID・Conformance Pass の判定との食い違いを一覧し、エージェントへ返す確認文をコピーできる（全モード対応、[仕様](docs/spec/23_agent_report_check.md)）
 - GUI と同じ検証ロジックを利用するヘッドレス CLI: スクリーンショットを採点する `patchlens verify`、返答を照合する `patchlens report`、`.patchlens` から契約の本文を出す `patchlens instructions`
@@ -90,6 +92,8 @@ pbpaste | build/Build/Products/Debug/patchlens report \
 
 ```sh
 build/Build/Products/Debug/patchlens instructions --project /path/to/project.patchlens
+# ファイルを開けないチャット欄へ貼る依頼文（instructions.md を埋め込む）
+build/Build/Products/Debug/patchlens instructions --project /path/to/project.patchlens --format prompt | pbcopy
 ```
 
 照合の規則と制限は [エージェント報告の照合仕様](docs/spec/23_agent_report_check.md) を参照してください。

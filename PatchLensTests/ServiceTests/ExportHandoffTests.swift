@@ -26,7 +26,7 @@ final class ExportHandoffTests: XCTestCase {
             folderURL: folder, readmePath: file("README.md"), manifestPath: file("manifest.json"),
             annotatedImagePath: file("annotated.png"), markdownPath: file("instructions.md"),
             annotationsJsonPath: file("annotations.json"))
-        return ExportHandoff(project: project, result: result)
+        return ExportHandoff(project: project, result: result, readText: { _ in nil })
     }
 
     /// シートの Copy Image が annotated.png を指すこと（docs/spec/22）。
@@ -74,5 +74,35 @@ final class ExportHandoffTests: XCTestCase {
         XCTAssertEqual(ExportHandoff.codeSpan("/a/b"), "`/a/b`")
         XCTAssertEqual(ExportHandoff.codeSpan("/a``b"), "```/a``b```")
         XCTAssertEqual(ExportHandoff.codeSpan("`x`"), "`` `x` ``")
+    }
+
+    /// Copy Chat Prompt は書き出した instructions.md の本文を埋め込む（書き出し後の編集に影響されない）。
+    func testChatPromptEmbedsTheExportedInstructionsFile() throws {
+        let h = handoff([annotation("A1"), annotation("A2", doNotChange: true)])
+        var readPath: String?
+        let prompt = try h.chatPrompt { url in
+            readPath = url.path
+            return "# UI Change Request\n"
+        }
+        XCTAssertEqual(readPath, "/tmp/Exports/Sign-in polish_2026-10-28_1804/instructions.md")
+        XCTAssertEqual(prompt, AgentChatPrompt.render(instructionsMarkdown: "# UI Change Request\n",
+                                                      mode: .single, protectedLabels: ["A2"]))
+        XCTAssertThrowsError(try h.chatPrompt { _ in throw CocoaError(.fileReadNoSuchFile) })
+    }
+
+    /// 書き出し直後に読めた本文があれば、後からファイルを読み直さない（Export Again の権限を手放した後も使える）。
+    func testChatPromptPrefersTheTextReadRightAfterExport() throws {
+        var project = ProjectDocument.empty()
+        project.annotations = [annotation("A1")]
+        let folder = URL(fileURLWithPath: "/tmp/E", isDirectory: true)
+        let result = ExportResult(
+            folderURL: folder, readmePath: folder.appendingPathComponent("README.md"),
+            manifestPath: folder.appendingPathComponent("manifest.json"),
+            annotatedImagePath: folder.appendingPathComponent("annotated.png"),
+            markdownPath: folder.appendingPathComponent("instructions.md"),
+            annotationsJsonPath: folder.appendingPathComponent("annotations.json"))
+        let h = ExportHandoff(project: project, result: result, readText: { _ in "# Exported\n" })
+        let prompt = try h.chatPrompt { _ in XCTFail("should not read again"); return "" }
+        XCTAssertTrue(prompt.contains("```markdown\n# Exported\n```"), prompt)
     }
 }
