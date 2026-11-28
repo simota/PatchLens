@@ -341,4 +341,19 @@ final class AgentReportCheckTests: XCTestCase {
         try Data("A1: changed".utf8).write(to: file)
         XCTAssertEqual(try AgentReportCLI.readReport(path: file.path), "A1: changed")
     }
+
+    /// 開けても読めないパス（ディレクトリ）は、空の報告として扱わず、読めないことを伝える。
+    /// 空の報告として扱うと「返答を貼ってください」という誤った案内になり、原因が利用者に届かない。
+    func testReadReportFailureIsNotReportedAsAnEmptyReport() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertThrowsError(try AgentReportCLI.readReport(path: directory.path)) {
+            XCTAssertEqual(($0 as? AgentReportCLIError)?.message, "cannot read report: \(directory.path)")
+        }
+        // 空のファイルは従来どおり読めて、照合で「空」として拒否される。
+        let empty = directory.appendingPathComponent("empty.md")
+        try Data().write(to: empty)
+        XCTAssertEqual(try AgentReportCLI.readReport(path: empty.path), "")
+    }
 }

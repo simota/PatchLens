@@ -186,7 +186,11 @@ enum AgentReportCLI {
                 throw AgentReportCLIError("cannot read report: \(path)")
             }
             defer { try? handle.close() }
-            data = (try? handle.read(upToCount: limit + 1)) ?? Data()
+            // 読み取りの失敗を空の報告として扱わない（「返答を貼ってください」という誤った案内になる）。
+            // nil は EOF（空のファイル）で、照合が空の報告として拒否する。
+            do { data = try handle.read(upToCount: limit + 1) ?? Data() } catch {
+                throw AgentReportCLIError("cannot read report: \(path)")
+            }
         }
         guard data.count <= limit else {
             throw AgentReportCLIError(AgentReportCheck.CheckError.reportTooLarge(bytes: data.count).message)
