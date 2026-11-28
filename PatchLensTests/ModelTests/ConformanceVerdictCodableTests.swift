@@ -78,4 +78,12 @@ final class ConformanceVerdictCodableTests: XCTestCase {
         XCTAssertNil(project.verifyImageRef)
         XCTAssertTrue(project.verdicts.isEmpty)
     }
+
+    /// 画面の表示名は rawValue と別に持ち、保存・出力の rawValue は変えない。
+    func testVerdictDisplayName_IsReadableAndKeepsRawValue() {
+        XCTAssertEqual(Verdict.satisfied.displayName, "Satisfied")
+        XCTAssertEqual(Verdict.violated.displayName, "Violated")
+        XCTAssertEqual(Verdict.unclear.displayName, "Unclear")
+        XCTAssertEqual([Verdict.satisfied, .violated, .unclear].map(\.rawValue), ["satisfied", "violated", "unclear"])
+    }
 }

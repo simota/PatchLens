@@ -417,9 +417,9 @@ struct VerifyPanelView: View {
 
     private func chipStyle(_ verdict: Verdict?) -> (label: String, symbol: String, color: Color) {
         switch verdict {
-        case .satisfied: return ("Satisfied", "checkmark.seal.fill", .green)
-        case .violated:  return ("Violated", "xmark.octagon.fill", .red)
-        case .unclear:   return ("Unclear", "questionmark.diamond.fill", .orange)
+        case .satisfied: return (Verdict.satisfied.displayName, "checkmark.seal.fill", .green)
+        case .violated:  return (Verdict.violated.displayName, "xmark.octagon.fill", .red)
+        case .unclear:   return (Verdict.unclear.displayName, "questionmark.diamond.fill", .orange)
         case nil:        return ("Not graded", "minus.circle", .secondary)
         }
     }

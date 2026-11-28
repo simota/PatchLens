@@ -9,7 +9,14 @@ struct AgentReportView: View {
     @Binding var isPresented: Bool
 
     @State private var result: Result<AgentReportCheck, AgentReportCheck.CheckError>?
+    /// `result` を作った時点の本文。編集後も古い一覧・確認文が最新に見えないよう、現在の本文と比べる。
+    @State private var checkedText: String?
     @State private var didCopy = false
+
+    /// 照合後に本文が編集され、一覧が現在の本文を表していない。
+    private var isResultStale: Bool {
+        result != nil && checkedText != viewModel.agentReportText
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -74,6 +81,7 @@ struct AgentReportView: View {
                 Button("Clear") {
                     viewModel.agentReportText = ""
                     result = nil
+                    checkedText = nil
                 }
                 .disabled(viewModel.agentReportText.isEmpty)
                 Spacer()
@@ -92,6 +100,16 @@ struct AgentReportView: View {
 
     @ViewBuilder
     private var results: some View {
+        if isResultStale {
+            Label("The reply was edited after the last check. Choose Check Report to update this list.",
+                  systemImage: "arrow.clockwise")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .accessibilityIdentifier("agent-report-stale-note")
+        }
         switch result {
         case .none:
             placeholder("Paste the reply, then choose Check Report.")
@@ -137,7 +155,7 @@ struct AgentReportView: View {
                 Spacer(minLength: 8)
                 Text(item.claim.displayName).font(.callout)
                 if let verdict = item.verdict {
-                    Text("Verify: \(verdict.rawValue)")
+                    Text("Verify: \(verdict.displayName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -184,7 +202,7 @@ struct AgentReportView: View {
 
     private func accessibilityLabel(for item: AgentReportCheck.Item) -> String {
         var parts = [item.label, item.role.displayName, item.claim.displayName]
-        if let verdict = item.verdict { parts.append("verify \(verdict.rawValue)") }
+        if let verdict = item.verdict { parts.append("Verify \(verdict.displayName)") }
         parts.append(contentsOf: item.issues.map(\.displayName))
         return parts.joined(separator: ", ")
     }
@@ -199,10 +217,8 @@ struct AgentReportView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button(didCopy ? "Copied" : "Copy Follow-up Message", action: copyFollowUp)
-                .disabled(followUpMessage == nil)
-                .help(followUpMessage == nil
-                      ? "Nothing to follow up: every item was reported without a disagreement."
-                      : "Copy a message for the agent that names each item to follow up")
+                .disabled(followUpMessage == nil || isResultStale)
+                .help(copyHelp)
                 .accessibilityIdentifier("agent-report-copy-follow-up-button")
         }
         .padding(16)
@@ -213,10 +229,18 @@ struct AgentReportView: View {
         return nil
     }
 
+    private var copyHelp: String {
+        if isResultStale { return "Check the edited reply first, so the message matches it." }
+        return followUpMessage == nil
+            ? "Nothing to follow up: every item was reported without a disagreement."
+            : "Copy a message for the agent that names each item to follow up"
+    }
+
     private var footerHint: String {
         guard case .some(.success(let check)) = result else {
             return "The report is kept only while this project is open."
         }
+        if isResultStale { return "Check Report again to compare the edited reply." }
         return check.needsAttention
             ? "Send the follow-up message to the agent, then check its next reply."
             : "Every item was reported. Use Verify to compare a screenshot of the result."
@@ -225,6 +249,7 @@ struct AgentReportView: View {
     // MARK: - Actions
 
     private func runCheck() {
+        checkedText = viewModel.agentReportText
         result = viewModel.checkAgentReport(viewModel.agentReportText)
         didCopy = false
     }
@@ -236,7 +261,7 @@ struct AgentReportView: View {
     }
 
     private func copyFollowUp() {
-        guard let message = followUpMessage else { return }
+        guard !isResultStale, let message = followUpMessage else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(message, forType: .string)

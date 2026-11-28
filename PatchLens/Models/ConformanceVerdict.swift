@@ -10,6 +10,16 @@ enum Verdict: String, Codable {
     /// 判定不能。アライメント信頼度不足、または変化比率が曖昧帯にある場合。
     /// ガードレール: 不確実なときは決して `.violated` にせず必ずこれに倒す（偽陽性防止）。
     case unclear
+
+    /// 画面に出す名前（Verify パネルのチップ、Check Agent Report の行）。
+    /// 出力ファイル・CLI・JSON は rawValue のままとし、この名前を使わない。
+    var displayName: String {
+        switch self {
+        case .satisfied: return "Satisfied"
+        case .violated:  return "Violated"
+        case .unclear:   return "Unclear"
+        }
+    }
 }
 
 /// 判定の出所。auto=エンジン推定、human=ユーザーが手動上書き。
