@@ -180,11 +180,10 @@ enum AnnotationClipboard {
                 summary.skippedCount += 1
                 continue
             }
-            guard working.annotationSeq >= 0, working.annotationSeq < Int.max else {
+            guard let id = working.issueAnnotationID() else {
                 throw PasteError.annotationLimitReached
             }
-            working.annotationSeq += 1
-            placed.id = "A\(working.annotationSeq)"
+            placed.id = id
             newIDs[source.id] = placed.id
             pasted.append(placed)
         }
@@ -271,15 +270,7 @@ enum AnnotationClipboard {
     }
 
     static func nextReusableID(prefix: Character, ids: [String]) -> String {
-        let numbers = Set(ids.compactMap { id -> Int? in
-            guard id.first == prefix, let number = Int(id.dropFirst()), number > 0 else { return nil }
-            return number
-        })
-        let maximum = numbers.max() ?? 0
-        if maximum < Int.max { return "\(prefix)\(maximum + 1)" }
-        var candidate = 1
-        while numbers.contains(candidate) { candidate += 1 }
-        return "\(prefix)\(candidate)"
+        SequentialID.nextReusable(prefix: prefix, existing: ids)
     }
 
     /// コピー元のパネル座標を、貼り付け先のパネル座標へ写す。

@@ -17,15 +17,7 @@ enum DiffGroupEditor {
     /// 次の候補 ID（"D" + 既存最大番号 + 1）。数値でない既存 ID は無視する。
     /// 最大番号が Int.max の外部データでは、存在しない最小の正整数へ退避する。
     static func nextGroupID(existing groups: [DiffGroup], reserved: Set<String> = []) -> String {
-        let numbers = Set((groups.map(\.id) + reserved).compactMap { id -> Int? in
-            guard id.first == "D", let number = Int(id.dropFirst()), number > 0 else { return nil }
-            return number
-        })
-        let maximum = numbers.max() ?? 0
-        if maximum < Int.max { return "D\(maximum + 1)" }
-        var candidate = 1
-        while numbers.contains(candidate) { candidate += 1 }
-        return "D\(candidate)"
+        SequentialID.nextReusable(prefix: "D", existing: groups.map(\.id) + reserved)
     }
 
     /// 2 件以上の候補を 1 件へ統合した結果。統合できない場合は nil（入力を変更しない）。

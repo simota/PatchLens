@@ -483,16 +483,16 @@ final class ProjectViewModel: ObservableObject {
     // その後の作成 API は nil を返す。その他の ID（Z / R / D / C / M）は再利用可能。
 
     /// 最後の番号も保存・Undo できる。使い切った番号は再利用せず、新規作成だけを停止する。
-    var canCreateAnnotation: Bool { project.annotationSeq >= 0 && project.annotationSeq < Int.max }
+    var canCreateAnnotation: Bool { project.canIssueAnnotationID }
 
     var annotationCapacityMessage: String? {
         canCreateAnnotation ? nil : "This project has reached the annotation ID limit. You can still edit existing annotations."
     }
 
     func nextAnnotationID() -> String? {
+        // 発行できないときに @Published の project へ書き込まない（変更通知・Undo の取り込みを起こさない）。
         guard canCreateAnnotation else { return nil }
-        project.annotationSeq += 1
-        return "A\(project.annotationSeq)"
+        return project.issueAnnotationID()
     }
 
     func nextZoomInsetID() -> String {
@@ -515,17 +515,8 @@ final class ProjectViewModel: ObservableObject {
         nextReusableID(prefix: "M", ids: project.redactions.map(\.id))
     }
 
-    /// A 以外は削除済み番号の再利用を許す。外部データが Int.max を使っている場合は
-    /// 増分を行わず、存在しない最小の正整数へ退避する。配列件数より多く探す必要はない。
+    /// A 以外は削除済み番号の再利用を許す（規則は `SequentialID.nextReusable`）。
     private func nextReusableID(prefix: Character, ids: [String]) -> String {
-        let numbers = Set(ids.compactMap { id -> Int? in
-            guard id.first == prefix, let number = Int(id.dropFirst()), number > 0 else { return nil }
-            return number
-        })
-        let maximum = numbers.max() ?? 0
-        if maximum < Int.max { return "\(prefix)\(maximum + 1)" }
-        var candidate = 1
-        while numbers.contains(candidate) { candidate += 1 }
-        return "\(prefix)\(candidate)"
+        SequentialID.nextReusable(prefix: prefix, existing: ids)
     }
 }

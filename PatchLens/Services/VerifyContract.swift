@@ -79,8 +79,7 @@ enum VerifyContract {
 
     /// `"A12"` → `12`。`"A"` 接頭辞 + 整数の形でなければ nil。
     private static func numericSuffix(_ annotationID: String) -> Int? {
-        guard annotationID.first == "A" else { return nil }
-        return Int(annotationID.dropFirst())
+        SequentialID.number(of: annotationID, prefix: "A")
     }
 
     /// 採点済み verdict のうち `unclear` が占める割合（0..1）。`verdicts` が空なら 0。

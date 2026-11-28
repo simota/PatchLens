@@ -111,10 +111,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
             referencedIDs += history.residualIDs
             referencedIDs += history.verdicts.map(\.annotationID)
         }
-        let maxExisting = referencedIDs.compactMap { id -> Int? in
-            guard id.first == "A" else { return nil }
-            return Int(id.dropFirst())
-        }.max() ?? 0
+        let maxExisting = referencedIDs.compactMap { SequentialID.number(of: $0, prefix: "A") }.max() ?? 0
         annotationSeq = max(decodedSeq, maxExisting)
 
         // デコード成功後は注釈 ID が辞書キーになり、カウンターは非負の値として扱う。
