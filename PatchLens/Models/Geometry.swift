@@ -116,6 +116,14 @@ struct MoveDelta: Codable, Equatable {
 }
 
 extension MoveDelta {
+    /// 変位の 1 成分を整数に丸め、符号付きで表す（`+12` / `-3` / `+0`）。
+    /// キャンバスのバッジ、`annotated.png`、`human_summary.md` が同じ表記を使う。
+    /// 値は decode 時に `isRepresentablePixelCoordinate` で検査済みのため、Int への変換で trap しない。
+    static func signedText(_ value: CGFloat) -> String {
+        let v = Int(value.rounded())
+        return v >= 0 ? "+\(v)" : "\(v)"
+    }
+
     private enum CodingKeys: String, CodingKey { case dx, dy }
 
     init(from decoder: Decoder) throws {

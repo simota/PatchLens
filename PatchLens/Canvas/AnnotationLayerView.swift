@@ -142,8 +142,7 @@ struct AnnotationLayerView: View {
     }
 
     private func signed(_ value: CGFloat) -> String {
-        let v = Int(value.rounded())
-        return v >= 0 ? "+\(v)" : "\(v)"
+        MoveDelta.signedText(value)
     }
 
     private func destinationBadge(for annotation: Annotation) -> some View {

@@ -289,8 +289,7 @@ struct HumanSummaryRenderer {
 
     /// 移動量の符号付き Int 表記（dx>=0 で "+8", dx<0 で "-3"）。
     private func signed(_ value: CGFloat) -> String {
-        let v = Int(value.rounded())
-        return v >= 0 ? "+\(v)" : "\(v)"
+        MoveDelta.signedText(value)
     }
 
     /// 1 注釈の座標を Image Coordinate ベースで列挙する。

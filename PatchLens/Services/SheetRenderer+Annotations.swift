@@ -211,8 +211,7 @@ extension SheetRenderer {
     }
 
     private func signed(_ value: CGFloat) -> String {
-        let v = Int(value.rounded())
-        return v >= 0 ? "+\(v)" : "\(v)"
+        MoveDelta.signedText(value)
     }
 
     /// ID バッジを描画する共有ヘルパー。anchor は矩形左上角（top-left 座標）。
