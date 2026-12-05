@@ -39,4 +39,9 @@ struct CoordinateMapper {
         CGSize(width: delta.width / zoom * imageScale,
                height: delta.height / zoom * imageScale)
     }
+
+    func imageDeltaToView(_ delta: CGSize) -> CGSize {
+        CGSize(width: delta.width / imageScale * zoom,
+               height: delta.height / imageScale * zoom)
+    }
 }

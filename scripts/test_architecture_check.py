@@ -34,7 +34,12 @@ CLEAN_TREE = {
     "PatchLens/Services/Layout.swift": "import Foundation\nenum BadgeLayout { static func rect() {} }\n",
     "PatchLens/Persistence/Store.swift": "import Foundation\nstruct Store { func load() {} }\n",
     "PatchLens/Views/MainView.swift": "import SwiftUI\nstruct MainView { let r = BadgeLayout.rect() }\n",
+    "PatchLens/Canvas/CoordinateMapper.swift": (
+        "import Foundation\n"
+        "struct CoordinateMapper { var viewOrigin = 0; var imageScale = 1 }\n"
+    ),
     "PatchLens/Canvas/Layer.swift": "import SwiftUI\nstruct Layer {}\n",
+    "PatchLensVerifyCLI/main.swift": "import Foundation\nexit(0)\n",
 }
 
 
@@ -110,6 +115,90 @@ class ArchitectureCheckTests(unittest.TestCase):
         stripped = strip_comments_and_strings('let a = "Engine()" // Engine()\n/* Engine() */ let b = 1\n')
         self.assertNotIn("Engine", stripped)
         self.assertIn("let b = 1", stripped)
+
+    def test_r5_model_referencing_service_or_persistence_type_is_reported(self):
+        model = "import Foundation\nstruct Document { var engine: Engine?; func save() { _ = Store() } }\n"
+        problems = self.run_check({"PatchLens/Models/Document.swift": model})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(any(p.startswith("R5:") and "Engine" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("R5:") and "Store" in p for p in problems), problems)
+
+    def test_r5_model_nested_coding_keys_and_comments_do_not_trigger(self):
+        service = "import Foundation\nstruct Engine { enum CodingKeys: String, CodingKey { case id } }\n"
+        model = (
+            'import Foundation\n'
+            '// Engine\n'
+            'struct Document { enum CodingKeys: String, CodingKey { case id }; let note = "Store" }\n'
+        )
+        self.assertEqual(
+            self.run_check({
+                "PatchLens/Services/Engine.swift": service,
+                "PatchLens/Models/Document.swift": model,
+            }),
+            [],
+        )
+
+    def test_r6_cli_main_forbids_non_foundation_imports(self):
+        for framework in ("SwiftUI", "AppKit", "Combine", "CoreGraphics", "ImageIO", "Vision"):
+            with self.subTest(framework=framework):
+                problems = self.run_check(
+                    {"PatchLensVerifyCLI/main.swift": f"import Foundation\nimport {framework}\nexit(0)\n"}
+                )
+                self.assertEqual([p[:3] for p in problems], ["R6:"], problems)
+                self.assertIn(f"imports {framework}", problems[0])
+
+    def test_r6_cli_main_forbids_type_declarations(self):
+        for decl in ("struct Helper {}", "class Runner {}", "enum Flag {}", "actor Coordinator {}"):
+            with self.subTest(decl=decl):
+                problems = self.run_check(
+                    {"PatchLensVerifyCLI/main.swift": f"import Foundation\n{decl}\n"}
+                )
+                self.assertEqual([p[:3] for p in problems], ["R6:"], problems)
+                self.assertIn("declares type", problems[0])
+
+    def test_r6_cli_main_enforces_line_limit_excluding_comments_and_blanks(self):
+        at_limit = "import Foundation\n" + "\n".join(f"let x{i} = {i}" for i in range(159)) + "\n// comment\n\n"
+        self.assertEqual(self.run_check({"PatchLensVerifyCLI/main.swift": at_limit}), [])
+        over_limit = at_limit + "let overflow = 161\n"
+        problems = self.run_check({"PatchLensVerifyCLI/main.swift": over_limit})
+        self.assertEqual([p[:3] for p in problems], ["R6:"], problems)
+        self.assertIn("161", problems[0])
+
+    def test_r7_views_and_canvas_cannot_read_mapper_internals(self):
+        view = "import SwiftUI\nstruct MainView { func f(_ m: CoordinateMapper) { _ = m.imageScale; _ = m.viewOrigin } }\n"
+        problems = self.run_check({"PatchLens/Views/MainView.swift": view})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(any(p.startswith("R7:") and ".imageScale" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("R7:") and ".viewOrigin" in p for p in problems), problems)
+
+        canvas = "import SwiftUI\nstruct Layer { func f(_ m: CoordinateMapper) { _ = m.viewOrigin } }\n"
+        canvas_problems = self.run_check({"PatchLens/Canvas/Layer.swift": canvas})
+        self.assertEqual([p[:3] for p in canvas_problems], ["R7:"], canvas_problems)
+
+    def test_r7_allows_constructor_labels_and_coordinate_mapper_itself(self):
+        view = (
+            "import SwiftUI\n"
+            "struct MainView {\n"
+            "    func make() -> CoordinateMapper {\n"
+            "        CoordinateMapper(viewOrigin: 0, imageScale: 1)\n"
+            "    }\n"
+            "}\n"
+        )
+        mapper = (
+            "import Foundation\n"
+            "struct CoordinateMapper {\n"
+            "    var viewOrigin = 0\n"
+            "    var imageScale = 1\n"
+            "    func f() -> Int { self.viewOrigin + self.imageScale }\n"
+            "}\n"
+        )
+        self.assertEqual(
+            self.run_check({
+                "PatchLens/Views/MainView.swift": view,
+                "PatchLens/Canvas/CoordinateMapper.swift": mapper,
+            }),
+            [],
+        )
 
     def test_repository_passes(self):
         root = Path(__file__).resolve().parent.parent

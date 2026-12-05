@@ -60,4 +60,32 @@ final class CoordinateMapperTests: XCTestCase {
         XCTAssertEqual(viewPointAfter.x, anchor.x, accuracy: 0.0001)
         XCTAssertEqual(viewPointAfter.y, anchor.y, accuracy: 0.0001)
     }
+
+    func testImageDeltaToViewIsInverseOfScaleDragDelta() {
+        let combinations: [(zoom: CGFloat, imageScale: CGFloat)] = [
+            (1.0, 1.0),
+            (2.0, 2.0),
+            (0.5, 2.0),
+            (1.75, 3.0),
+            (0.25, 1.5),
+        ]
+        let deltas: [CGSize] = [
+            CGSize(width: 0, height: 0),
+            CGSize(width: 24, height: -15),
+            CGSize(width: -120.5, height: 64.25),
+        ]
+
+        for (zoom, imageScale) in combinations {
+            let mapper = CoordinateMapper(viewOrigin: CGPoint(x: 40, y: 80), zoom: zoom, imageScale: imageScale)
+            for delta in deltas {
+                let roundTrippedView = mapper.imageDeltaToView(mapper.scaleDragDelta(delta))
+                XCTAssertEqual(roundTrippedView.width, delta.width, accuracy: 0.0001)
+                XCTAssertEqual(roundTrippedView.height, delta.height, accuracy: 0.0001)
+
+                let roundTrippedImage = mapper.scaleDragDelta(mapper.imageDeltaToView(delta))
+                XCTAssertEqual(roundTrippedImage.width, delta.width, accuracy: 0.0001)
+                XCTAssertEqual(roundTrippedImage.height, delta.height, accuracy: 0.0001)
+            }
+        }
+    }
 }

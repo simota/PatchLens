@@ -28,11 +28,7 @@ jobs:
         shell: bash
         run: |
           python3 --version
-          make cli-driver-test
-          make distribution-signing-test
-          make export-validation-test
-          make review-test
-          make architecture-check
+          make portable-checks
 
   test:
     name: Unit, acceptance, and UI tests
@@ -63,11 +59,7 @@ jobs:
 
       - name: Check validation scripts
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: |
-          make distribution-signing-test 2>&1 | tee artifacts/distribution-signing-test.log
-          make cli-driver-test 2>&1 | tee artifacts/cli-driver-test.log
-          make export-validation-test 2>&1 | tee artifacts/export-validation-test.log
-          make review-test 2>&1 | tee artifacts/review-test.log
+        run: make portable-checks 2>&1 | tee artifacts/portable-checks.log
 
       - name: Run the repository test suite
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}

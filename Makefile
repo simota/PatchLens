@@ -15,7 +15,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check repo-contracts-check schema-check hygiene-check portable-checks
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -152,6 +152,20 @@ clean: ## 生成物（.xcodeproj / build / DerivedData）を削除
 architecture-check: ## レイヤーの依存方向（View → ViewModel → Service、CLI 共有ソース）を静的に検査（Xcode不要）
 	python3 -B -m unittest discover -s scripts -p 'test_architecture_check.py'
 	python3 -B scripts/check_architecture.py
+
+repo-contracts-check: ## リポジトリ設定・entitlements・追跡禁止物・見本整合・相対リンクを検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_repo_contracts.py'
+	python3 -B scripts/check_repo_contracts.py
+
+schema-check: ## JSON Schema・書式（2スペース/lowerCamelCase）・Swift/Schema/Python三者同期を検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_schemas.py'
+	python3 -B scripts/check_schemas.py
+
+hygiene-check: ## 秘密情報・個人ローカルパス・見本自己完結性を検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_hygiene.py'
+	python3 -B scripts/check_hygiene.py
+
+portable-checks: cli-driver-test distribution-signing-test export-validation-test review-test architecture-check repo-contracts-check schema-check hygiene-check ## Xcode 不要のポータブル検証を一括実行
 
 portable-swift-test: ## Xcode なしで、Foundation だけで動く Swift のモデル・出力・保存のテストを実行（SWIFT_BIN で toolchain 指定可）
 	scripts/portable-swift-test.sh

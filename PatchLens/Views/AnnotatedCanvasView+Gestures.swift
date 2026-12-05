@@ -40,10 +40,10 @@ extension AnnotatedCanvasView {
         let isWithinTap = Self.isTapTranslation(viewTranslation)
         if isWithinTap { viewModel.activeSnapGuides.removeAll() }
         let total = isWithinTap ? .zero : mapper.scaleDragDelta(viewTranslation)
-        let delta = CGSize(
-            width: (original.x + total.width - current.x) / mapper.imageScale * mapper.zoom,
-            height: (original.y + total.height - current.y) / mapper.imageScale * mapper.zoom
-        )
+        let delta = mapper.imageDeltaToView(CGSize(
+            width: original.x + total.width - current.x,
+            height: original.y + total.height - current.y
+        ))
         guard delta.width != 0 || delta.height != 0 else { return }
         viewModel.moveAnnotation(
             id: id, viewTranslation: delta, mapper: mapper, rectRole: rectRole, enableSnap: enableSnap && !isWithinTap

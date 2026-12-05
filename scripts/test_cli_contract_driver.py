@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from check_cli_contract import check_contract, compare_json, ContractError, decode_json, SCENARIOS
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 FAKE_CLI = r'''#!/usr/bin/env python3
 import json
@@ -19,25 +20,128 @@ from pathlib import Path
 import sys
 
 mode = os.environ.get("PATCHLENS_TEST_DRIVER_MODE", "valid")
+site_dir = Path(os.environ["PATCHLENS_TEST_SITE_DIR"])
 arguments = sys.argv[1:]
-if (len(arguments) != 5 or arguments[0:2] != ["verify", "--project"]
-        or arguments[3] != "--screenshot" or not arguments[2] or not Path(arguments[2]).is_dir()):
-    print("Invalid input", file=sys.stderr)
+
+
+def fail(message="Invalid input"):
+    print(message, file=sys.stderr)
     if mode == "error_stdout":
         print("{}")
     sys.exit(3)
 
-project = Path(arguments[2])
-fixture = json.loads((project.parent / "response.json").read_text())
-payload = fixture["payload"]
-if mode == "stderr":
-    print("Unexpected log", file=sys.stderr)
-if mode == "mutation":
-    (project / "project.json").write_text("changed")
-if mode == "drift":
-    payload["alignment"]["confidence"] += 0.1
-print(json.dumps(payload))
-sys.exit(3 if mode == "exit" else fixture["exit"])
+
+if not arguments:
+    fail()
+
+subcommand = arguments[0]
+
+if subcommand == "verify":
+    if (len(arguments) != 5 or arguments[1] != "--project"
+            or arguments[3] != "--screenshot" or not arguments[2] or not Path(arguments[2]).is_dir()):
+        fail()
+    project = Path(arguments[2])
+    fixture = json.loads((project.parent / "response.json").read_text())
+    payload = fixture["payload"]
+    if mode == "stderr":
+        print("Unexpected log", file=sys.stderr)
+    if mode == "mutation":
+        (project / "project.json").write_text("changed")
+    if mode == "drift":
+        payload["alignment"]["confidence"] += 0.1
+    print(json.dumps(payload))
+    sys.exit(3 if mode == "exit" else fixture["exit"])
+
+elif subcommand == "instructions":
+    opts = {}
+    i = 1
+    while i < len(arguments):
+        flag = arguments[i]
+        if flag not in ("--project", "--format") or i + 1 >= len(arguments):
+            fail()
+        opts[flag] = arguments[i + 1]
+        i += 2
+    project = Path(opts.get("--project", ""))
+    fmt = opts.get("--format", "markdown")
+    if not opts.get("--project") or not project.is_dir() or fmt not in ("markdown", "json", "prompt"):
+        fail()
+    if mode == "instructions_mutation":
+        (project / "project.json").write_text("changed")
+    if mode == "instructions_stderr":
+        print("Unexpected instructions log", file=sys.stderr)
+    md = (site_dir / "instructions.md").read_text(encoding="utf-8")
+    ann = (site_dir / "annotations.json").read_text(encoding="utf-8")
+    if fmt == "markdown":
+        print("DRIFTED\n" + md if mode == "instructions_md_drift" else md)
+    elif fmt == "json":
+        data = json.loads(ann)
+        if mode == "instructions_json_drift":
+            data["goal"] = "drifted"
+        print(json.dumps(data))
+    else:
+        if mode == "instructions_prompt_drift":
+            print("Missing fence and image")
+        else:
+            print(f"I attached `annotated.png`.\n\n```markdown\n{md.rstrip()}\n```")
+    sys.exit(1 if mode == "instructions_exit" else 0)
+
+elif subcommand == "report":
+    opts = {}
+    i = 1
+    while i < len(arguments):
+        flag = arguments[i]
+        if flag not in ("--project", "--report", "--format") or i + 1 >= len(arguments):
+            fail()
+        opts[flag] = arguments[i + 1]
+        i += 2
+    project = Path(opts.get("--project", ""))
+    report_path = opts.get("--report", "")
+    fmt = opts.get("--format", "text")
+    if not opts.get("--project") or not project.is_dir() or not report_path or fmt not in ("text", "json"):
+        fail()
+    if mode == "report_mutation":
+        (project / "project.json").write_text("changed")
+    if mode == "report_stderr":
+        print("Unexpected report log", file=sys.stderr)
+    text = sys.stdin.read() if report_path == "-" else Path(report_path).read_text(encoding="utf-8")
+    has_a2 = "A2:" in text
+    if has_a2:
+        payload = {
+            "contractVersion": "1.0",
+            "kind": "patchlens-agent-report-check",
+            "summary": {"items": 3, "reported": 3, "needsAttention": 0, "strayReferences": 0},
+            "items": [
+                {"id": "A1", "role": "change", "claim": "changed", "issues": [], "evidence": [{"line": 1, "text": "A1: changed"}]},
+                {"id": "A2", "role": "change", "claim": "changed", "issues": [], "evidence": [{"line": 2, "text": "A2: changed"}]},
+                {"id": "A3", "role": "constraint", "claim": "unchanged", "issues": [], "evidence": [{"line": 3, "text": "A3: untouched"}]},
+            ],
+            "strayReferences": [],
+            "followUp": None,
+        }
+        exit_code = 0
+    else:
+        payload = {
+            "contractVersion": "1.0",
+            "kind": "patchlens-agent-report-check",
+            "summary": {"items": 3, "reported": 2, "needsAttention": 1, "strayReferences": 0},
+            "items": [
+                {"id": "A1", "role": "change", "claim": "changed", "issues": [], "evidence": [{"line": 1, "text": "A1: changed"}]},
+                {"id": "A2", "role": "change", "claim": "missing", "issues": ["notReported"], "evidence": []},
+                {"id": "A3", "role": "constraint", "claim": "unchanged", "issues": [], "evidence": [{"line": 2, "text": "A3: untouched"}]},
+            ],
+            "strayReferences": [],
+            "followUp": "Please report on A2.",
+        }
+        exit_code = 1
+    if mode == "report_schema_error":
+        payload["unexpectedKey"] = True
+    if mode == "report_bad_exit":
+        exit_code = 0 if not has_a2 else 1
+    print(json.dumps(payload))
+    sys.exit(exit_code)
+
+else:
+    fail(f"Unknown subcommand: {subcommand}")
 '''
 
 
@@ -52,6 +156,16 @@ class CLIContractDriverTests(unittest.TestCase):
         self.fixtures = root / "fixture inputs"
         self.golden = root / "golden"
         self.golden.mkdir()
+        self.sample_project = root / "sample project.patchlens"
+        self.sample_project.mkdir()
+        (self.sample_project / "project.json").write_text('{"schemaVersion": "1.5.0"}\n', encoding="utf-8")
+        self.site_dir = root / "site dir"
+        self.site_dir.mkdir()
+        (self.site_dir / "instructions.md").write_text("# UI Change Request\n\n## Changes\n- A1\n", encoding="utf-8")
+        (self.site_dir / "annotations.json").write_text(
+            json.dumps({"schemaVersion": "1.5.0", "goal": "Clean goal", "annotations": []}),
+            encoding="utf-8",
+        )
         for name, exit_code in SCENARIOS.items():
             fixture = self.fixtures / name
             project = fixture / "project.patchlens"
@@ -71,8 +185,19 @@ class CLIContractDriverTests(unittest.TestCase):
             (fixture / "response.json").write_text(json.dumps({"exit": exit_code, "payload": payload}))
 
     def run_driver(self, mode="valid"):
-        with patch.dict(os.environ, {"PATCHLENS_TEST_DRIVER_MODE": mode}), redirect_stdout(io.StringIO()):
-            check_contract(self.binary, self.fixtures, self.golden)
+        env = {
+            "PATCHLENS_TEST_DRIVER_MODE": mode,
+            "PATCHLENS_TEST_SITE_DIR": str(self.site_dir),
+        }
+        with patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
+            check_contract(
+                self.binary,
+                self.fixtures,
+                self.golden,
+                sample_project=self.sample_project,
+                site_dir=self.site_dir,
+                schema_dir=REPO_ROOT / "docs/schemas",
+            )
 
     def test_accepts_complete_contract_with_spaces_in_paths(self):
         self.run_driver()
@@ -86,6 +211,30 @@ class CLIContractDriverTests(unittest.TestCase):
     def test_rejects_project_mutation(self):
         with self.assertRaisesRegex(ContractError, "modified project.json"):
             self.run_driver("mutation")
+
+    def test_rejects_instructions_contract_violations(self):
+        cases = [
+            ("instructions_md_drift", "instructions.md"),
+            ("instructions_json_drift", "annotations.json"),
+            ("instructions_prompt_drift", "annotated.png"),
+            ("instructions_stderr", "stderr"),
+            ("instructions_exit", "exit"),
+            ("instructions_mutation", "modified project.json"),
+        ]
+        for mode, message in cases:
+            with self.subTest(mode=mode), self.assertRaisesRegex(ContractError, message):
+                self.run_driver(mode)
+
+    def test_rejects_report_contract_violations(self):
+        cases = [
+            ("report_schema_error", "schema errors"),
+            ("report_bad_exit", "exit"),
+            ("report_stderr", "stderr"),
+            ("report_mutation", "modified project.json"),
+        ]
+        for mode, message in cases:
+            with self.subTest(mode=mode), self.assertRaisesRegex(ContractError, message):
+                self.run_driver(mode)
 
     def test_missing_committed_golden_fails(self):
         next(self.golden.glob("*.json")).unlink()

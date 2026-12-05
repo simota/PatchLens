@@ -11,6 +11,10 @@ xcuserdata/
 # macOS
 .DS_Store
 
+# Python
+__pycache__/
+*.pyc
+
 # `make verify-fixtures` の実行時生成物（golden JSON は PatchLensTests/Fixtures/VerifyGoldenFixtures
 # にコミットする。ここは実 .patchlens パッケージ + screenshot の再生成物のみで追跡不要）。
 /fixtures/
