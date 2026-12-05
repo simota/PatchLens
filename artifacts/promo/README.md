@@ -2,7 +2,7 @@
 
 `final-promo.mp4` — 40 秒 / 1920×1080 / 30fps / H.264 (yuv420p, BT.709, CRF 30) + AAC 96 kbps 48 kHz stereo / 約 2.0 MB / −13.9 LUFS・ピーク −1.2 dBFS。
 
-コンセプトと構成は [`storyboard.md`](storyboard.md)、改善サイクルの記録は [`pdca-report.md`](pdca-report.md) を参照してください。
+コンセプトと構成は [`storyboard.md`](storyboard.md) を参照してください。
 
 ## ディレクトリ
 
@@ -10,7 +10,6 @@
 |---|---|
 | `final-promo.mp4` | 完成動画 |
 | `storyboard.md` | コンセプト、根拠、シーン構成 |
-| `pdca-report.md` | サイクルごとの評価・課題・変更・結果 |
 | `source/` | Remotion (React) プロジェクト、音声合成スクリプト、ビルド・検証スクリプト |
 | `assets/` | 制作に使った素材（下表） |
 | `previews/` | 各バージョンのコンタクトシート・キーフレーム・ffprobe / ラウドネス / 黒画面検出ログ、Codex レビュー |

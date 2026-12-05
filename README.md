@@ -212,14 +212,12 @@ Before/Afterは画像ごとの実寸を使います。元画像を同梱しな�
 元画像がない場合や版キーと画像の対応が確定しない場合も、全体図と座標・指示を確認できます。
 その場合は誤った画像へ矩形を重ねず、理由を表示します。
 仕様・保存形式・上限・ブラウザでの受入確認は [オフラインレビュー仕様](docs/spec/20_offline_review.md) を参照してください。
-実行した検証と未検証項目は [機能評価](docs/audits/2026-11-05-offline-review.md) に記録しています。
 
 ## サンプルとドキュメント
 
 - [samples/README.md](samples/README.md): 合成画像だけを使った確認用プロジェクト
-- [docs/README.md](docs/README.md): プロダクト仕様、データモデル、アーキテクチャの索引
+- [docs/README.md](docs/README.md): プロダクト仕様・公開契約の索引
 - [docs/schemas](docs/schemas): 注釈、プロジェクト、書き出し設定の JSON Schema
-- [docs/templates](docs/templates): エージェント向け Markdown テンプレート
 
 ## プライバシーとセキュリティ
 

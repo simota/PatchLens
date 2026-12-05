@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """レイヤーの依存方向を、ソースの静的検査で確かめる（Xcode 不要）。
 
-docs/spec/10_swiftui_architecture.md の規則のうち、テキストから機械的に判定できるものだけを扱う。
+レイヤーの依存方向・CLI薄さ・CoordinateMapper集約をソースの静的検査で強制する。
 
   R1  Models は SwiftUI / AppKit / Combine を import せず、ProjectViewModel を参照しない。
   R2  Services / Persistence は SwiftUI / Combine を import せず、ProjectViewModel を参照しない。

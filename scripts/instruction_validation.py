@@ -2,7 +2,6 @@
 
 既存の整合性検査に合格したpayloadだけを受け取る。ファイルや画像は開かず、
 文章の意味、Markdownとの一致、Visual Preflight全体の完了は判定しない。
-規則と互換性の境界は docs/audits/2026-11-05-instruction-validation.md を参照。
 """
 
 
