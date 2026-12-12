@@ -1,4 +1,6 @@
 import importlib.util
+import subprocess
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -29,6 +31,34 @@ class SelectionTests(unittest.TestCase):
 
     def test_any_change_runs_repository_wide_checks(self):
         self.assertTrue({"references", "repo-contracts", "hygiene"} <= self.selected("docs/README.md"))
+
+
+class BaseTests(unittest.TestCase):
+    def run_git(self, *args):
+        subprocess.run(["git", "-C", self.repo, *args], check=True, capture_output=True)
+
+    def test_pushed_feature_branch_is_compared_with_main_not_its_upstream(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.repo = tmp
+            ident = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            self.run_git("init", "-q", "-b", "main")
+            Path(tmp, "a.txt").write_text("a\n")
+            self.run_git("add", "a.txt"); self.run_git(*ident, "commit", "-qm", "base")
+            self.run_git("update-ref", "refs/remotes/origin/main", "HEAD")
+            self.run_git("checkout", "-qb", "feature")
+            Path(tmp, "b.swift").write_text("let b = 1\n")
+            self.run_git("add", "b.swift"); self.run_git(*ident, "commit", "-qm", "feature")
+            # pushed: the tracking branch equals HEAD
+            self.run_git("update-ref", "refs/remotes/origin/feature", "HEAD")
+            self.run_git("config", "remote.origin.url", tmp)
+            self.run_git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+            self.run_git("branch", "-q", "--set-upstream-to=origin/feature")
+            saved = verify.ROOT
+            verify.ROOT = Path(tmp)
+            try:
+                self.assertEqual(verify.changed_files(verify.integration_base()), ["b.swift"])
+            finally:
+                verify.ROOT = saved
 
 
 class ExcerptTests(unittest.TestCase):

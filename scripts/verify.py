@@ -84,11 +84,18 @@ def git(*args, check=True):
     return result.stdout
 
 
-def upstream_base():
-    for ref in ("@{upstream}", "origin/HEAD", "origin/main"):
+BASE_REFS = ("origin/HEAD", "origin/main", "main")
+
+
+def integration_base(explicit=None):
+    """変更点を測る起点。追跡ブランチ (@{upstream}) は使わない: push 済みの作業ブランチでは
+    HEAD と同じになり、未マージの変更がすべて「変更なし」に見えるため。"""
+    for ref in ((explicit,) if explicit else BASE_REFS):
         out = subprocess.run(["git", "-C", str(ROOT), "merge-base", "HEAD", ref], capture_output=True)
         if out.returncode == 0:
             return out.stdout.decode().strip()
+    if explicit:
+        raise SystemExit(f"verify: cannot find merge-base of HEAD and {explicit!r}")
     return None
 
 
@@ -155,7 +162,11 @@ def run_check(check):
 
 def verify(args):
     OUT.joinpath("logs").mkdir(parents=True, exist_ok=True)
-    base = None if args.all else upstream_base()
+    base = None if args.all else integration_base(args.base)
+    if not args.all and base is None:
+        # 比較の起点が分からないときは、変更なしと見なさず全検査を実行する。
+        print(f"verify: no integration branch found ({', '.join(BASE_REFS)}); running every check")
+        args.all = True
     changed = changed_files(base)
     print_before = fingerprint()
     results = []
@@ -236,6 +247,7 @@ def status(_args):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--all", action="store_true", help="run every check this machine can run")
+    parser.add_argument("--base", metavar="REF", help="compare against REF instead of origin/HEAD / origin/main / main")
     parser.add_argument("--status", action="store_true", help="report whether the last result matches the working tree")
     args = parser.parse_args(argv)
     os.chdir(ROOT)

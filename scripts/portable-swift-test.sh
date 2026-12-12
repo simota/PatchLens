@@ -20,8 +20,18 @@ command -v swift >/dev/null || { echo "swift not found (set SWIFT_BIN)" >&2; exi
 # each other's copied sources, and a second run in the same checkout waits for the first.
 WORK="${PORTABLE_SWIFT_WORK:-${TMPDIR:-/tmp}/patchlens-portable-swift-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)}"
 mkdir -p "$WORK"
-exec 9>"$WORK/.lock"
-flock 9
+if command -v flock >/dev/null; then
+  exec 9>"$WORK/.lock"; flock 9
+else
+  # macOS has no flock(1): mkdir is atomic. A lock left by a process that no longer exists is taken over.
+  until mkdir "$WORK/.lockdir" 2>/dev/null; do
+    holder="$(cat "$WORK/.lockdir/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -rf "$WORK/.lockdir"; continue; fi
+    sleep 1
+  done
+  echo $$ > "$WORK/.lockdir/pid"
+  trap 'rm -rf "$WORK/.lockdir"' EXIT
+fi
 LIST="$ROOT/scripts/portable_swift/portable-files.txt"
 REFRESH="${PORTABLE_SWIFT_REFRESH:-0}"
 [ -f "$LIST" ] || REFRESH=1
