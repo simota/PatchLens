@@ -4,7 +4,7 @@ import CoreGraphics
 /// コーディングエージェントに貼り付けやすい instructions.md を生成する（docs/spec/09）。
 struct MarkdownRenderer {
 
-    // MARK: - Priority sort (M-2): high → medium → low, stable tiebreak on id
+    // MARK: - Priority sort: high → medium → low, stable tiebreak on id
 
     /// change アノテーションを priority 降順で安定ソートする。同 priority 内は入力（= `annotations`
     /// 配列＝表示ラベル）順を保持する。これにより同 priority の変更は表示ラベル順（A1, A2, A3 …）で並ぶ。
@@ -200,7 +200,7 @@ struct MarkdownRenderer {
             lines.append("")
         }
 
-        // M-1: Canvas size line (image pixel coordinates, origin top-left).
+        // Canvas size line (image pixel coordinates, origin top-left).
         // Scale is appended when known so an agent doesn't have to cross-reference manifest.json
         // for a value that belongs right next to the pixel dimensions it scales.
         let w = Int(imageSize.width)
@@ -225,7 +225,7 @@ struct MarkdownRenderer {
 
         lines.append("## Changes")
 
-        // M-2: deterministic priority order
+        // deterministic priority order
         let changeAnnotations = project.annotations.filter { $0.status == .confirmed && !$0.doNotChange }
         let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
 
@@ -258,7 +258,7 @@ struct MarkdownRenderer {
             } else {
                 // single / beforeAfter モード（従来どおり）。
                 lines.append("Instruction: \(oneLine(annotation.instruction))")
-                // M-1: emit coords for single and beforeAfter modes
+                // emit coords for single and beforeAfter modes
                 if let rect = annotation.targetRect {
                     lines.append("Target: x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
                 }
@@ -299,13 +299,13 @@ struct MarkdownRenderer {
             lines.append("Priority: \(annotation.priority.rawValue.capitalized)")
         }
 
-        // M-2: constraints section LAST。confirmed のみ出力（candidate の漏れを防ぐ。Changes/Relations と一貫）。
+        // constraints section LAST。confirmed のみ出力（candidate の漏れを防ぐ。Changes/Relations と一貫）。
         let constraints = project.annotations.filter { $0.doNotChange && $0.status == .confirmed }
         if !constraints.isEmpty {
             lines.append("")
             lines.append("## Do not change")
             for c in constraints {
-                // R-5: 構造化理由があれば末尾に "(reason: …)" を付け、なぜ触らないかを明示する。
+                // 構造化理由があれば末尾に "(reason: …)" を付け、なぜ触らないかを明示する。
                 let cLabel = labels[c.id] ?? c.id
                 if let reason = c.constraintReason {
                     lines.append("- \(cLabel): \(oneLine(c.instruction)) (reason: \(reason.displayName))")
@@ -568,7 +568,7 @@ struct MarkdownRenderer {
         return base
     }
 
-    // MARK: - Conformance report (Conformance Pass フェーズ6)
+    // MARK: - Conformance report
 
     /// `doNotChange=true` 制約注釈のうち verdict=violated のものだけを、注釈 ID 昇順
     /// （numeric-aware、`VerifyContract.sortedAscending` と同じ規則）で抽出する（F4: docs/spec/15

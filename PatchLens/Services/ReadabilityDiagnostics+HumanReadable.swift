@@ -41,9 +41,8 @@ extension ReadabilityDiagnostics {
             }
         }
 
-        // human-png-too-narrow (warning): 吹き出し本文が 2 行に収まらない注釈が 3 件以上（S9 で実装）。
+        // human-png-too-narrow (warning): 吹き出し本文が 2 行に収まらない注釈が 3 件以上。
         // 計測は SheetRenderer.calloutOverflowCount に集約。spec/18 §エラー処理「3 件以上」。
-        // #TODO(agent): 閾値 3 は spec/18 と一致するが tune in v2 を予定（運用データを見て上げ下げ）。
         let imageSize = humanReadableImageSize(project: project)
         let overflow = SheetRenderer.calloutOverflowCount(
             project: project, config: config, imageSize: imageSize

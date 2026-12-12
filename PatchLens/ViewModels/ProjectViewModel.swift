@@ -48,7 +48,7 @@ enum CanvasTool: CaseIterable {
     /// ツールバーのツールチップ / アクセシビリティに表示する人間可読名。
     var displayName: String { metadata.displayName }
 
-    /// ツールバーの単一キー・ショートカット（no modifier）。UX-1: フォーカスがテキスト入力に
+    /// ツールバーの単一キー・ショートカット（no modifier）。フォーカスがテキスト入力に
     /// ないときだけ、macOS の標準挙動（フォーカス中のフィールドがキー入力を優先取得する）に従って
     /// ツール切替のショートカットとして働く。nil のツールにはショートカットを割り当てない。
     var keyboardShortcutKey: Character? { metadata.shortcutKey }
@@ -108,26 +108,8 @@ struct CanvasState: Equatable {
 
 /// アプリ全体の編集対象を保持する単一ドキュメント ViewModel。
 ///
-/// 機能ごとの操作は責務分離のため Swift extension で分割している。
 /// 本体には共通インフラ（@Published state, init, Undo/Redo, security-scoped file access,
-/// ID 採番）のみを置く。
-///
-/// 機能別 extension（同一クラスのファイル分割）:
-/// - `+ProjectIO`     新規/開く/保存/Export
-/// - `+Images`        画像読込み/キャッシュ取得
-/// - `+Variants`      variants モード（docs/spec/16）
-/// - `+Annotations`   注釈の追加/削除/移動/ヒットテスト
-/// - `+Diff`          差分検出と候補の昇格
-/// - `+ZoomInsets`    Zoom Inset
-/// - `+Relations`     2 注釈間の Relation（docs/spec/07）
-/// - `+Move`          Move 注釈（docs/spec/07）
-/// - `+Canvas`        zoom/pan/ツール切替
-/// - `+Conformance`   Conformance Pass / 収束ループ
-/// - `+Metadata`      Project 全体のメタ情報
-/// - `+Directives`    Design Direction（docs/spec/14）
-/// - `+Correspondences` 画像跨ぎ Correspondence（docs/spec/17）
-/// - `+Redactions`    ぼかしマスク（docs/spec/07）
-/// - `+BatchEdit`     複数選択の一括編集・複製・並び替え（docs/spec/04）
+/// ID 採番）のみを置き、機能ごとの操作は `ProjectViewModel+<機能>.swift` の extension に置く。
 @MainActor
 final class ProjectViewModel: ObservableObject {
     /// アプリ全体で共有する単一インスタンス。SwiftUI シーンのウィンドウ・フォールバック
@@ -173,7 +155,7 @@ final class ProjectViewModel: ObservableObject {
             }
         }
     }
-    /// UX-4: 直近で削除した注釈の表示ラベル（"A3" 等）。キャンバスの delete キーと Inspector の
+    /// 直近で削除した注釈の表示ラベル（"A3" 等）。キャンバスの delete キーと Inspector の
     /// ゴミ箱ボタン、どちらの削除経路でも deleteAnnotation が更新する。View 側（EditorView）が
     /// onChange で拾って一時トーストを表示し、表示側の責務でタイマー経過後に nil へ戻す。
     @Published var lastDeletedAnnotationLabel: String?
@@ -212,7 +194,7 @@ final class ProjectViewModel: ObservableObject {
     @Published var agentReportDraft: (projectID: UUID, text: String)?
     /// relation ツールで 1 つ目に選んだ注釈（from 側）。2 つ目をタップすると Relation を確定し nil に戻す。
     @Published var pendingRelationFromID: Annotation.ID?
-    /// 次に作成する Relation の kind。ツールバーで作成前に選べ、updateRelationKind で last-used を保持する（R-4）。
+    /// 次に作成する Relation の kind。ツールバーで作成前に選べ、updateRelationKind で last-used を保持する。
     /// プロジェクト跨ぎでリセットしない UI 既定値（newProject/openProject では触らない）。
     @Published var nextRelationKind: RelationKind = .align
     /// correspondence ツールの1段階目で確定したエンドポイント（基準側）。

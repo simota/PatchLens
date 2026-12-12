@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// Conformance Pass の export ゲート（フェーズ6）。
+/// Conformance Pass の export ゲート。
 /// フラグ ON かつ verdict ありで conformance.md を出力し、OFF では既存 3 ファイルのみ。
 final class ConformanceExportTests: XCTestCase {
 

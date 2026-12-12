@@ -8,7 +8,7 @@ enum ProjectMode: String, Codable {
     case variants
 }
 
-/// プロジェクトのルートモデル。`.patchlens` パッケージの `project.json` に対応する（docs/spec/10）。
+/// プロジェクトのルートモデル。`.patchlens` パッケージの `project.json` に対応する（docs/schemas/project.schema.json）。
 struct ProjectDocument: Codable, Identifiable, Equatable {
     var id: UUID
     var schemaVersion: String

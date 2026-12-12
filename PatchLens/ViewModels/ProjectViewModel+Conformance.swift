@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 
-// MARK: - Conformance Pass（flag-gated, Conformance Pass フェーズ4）
+// MARK: - Conformance Pass（flag-gated）
 extension ProjectViewModel {
     /// `conformancePass` フラグが ON か。UI のゲートに使う。
     var conformancePassEnabled: Bool { featureFlags.conformancePass }

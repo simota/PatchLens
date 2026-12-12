@@ -15,7 +15,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check repo-contracts-check schema-check hygiene-check portable-checks
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check repo-contracts-check schema-check hygiene-check references-check portable-checks verify verify-status verify-test
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -165,7 +165,20 @@ hygiene-check: ## 秘密情報・個人ローカルパス・見本自己完結�
 	python3 -B -m unittest discover -s scripts -p 'test_hygiene.py'
 	python3 -B scripts/check_hygiene.py
 
-portable-checks: cli-driver-test distribution-signing-test export-validation-test review-test architecture-check repo-contracts-check schema-check hygiene-check ## Xcode 不要のポータブル検証を一括実行
+portable-checks: cli-driver-test distribution-signing-test export-validation-test review-test architecture-check repo-contracts-check schema-check hygiene-check references-check verify-test ## Xcode 不要のポータブル検証を一括実行
+
+references-check: ## コメント・文書内の参照（docs/spec/NN・パス・Swiftファイル名・make ターゲット・要件ラベル）の実在を検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_references.py'
+	python3 -B scripts/check_references.py
+
+verify-test: ## make verify の検査選択・失敗抜粋の回帰テスト（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_verify.py'
+
+verify: ## 変更に関係する検査だけを実行し PASS/FAIL/NOT_RUN を版つきで報告（ARGS=--all で全検査、ログは build/verify/）
+	@python3 -B scripts/verify.py $(ARGS)
+
+verify-status: ## 直近の make verify の結果が現在の作業ツリーに対して有効かを表示
+	@python3 -B scripts/verify.py --status
 
 portable-swift-test: ## Xcode なしで、Foundation だけで動く Swift のモデル・出力・保存のテストを実行（SWIFT_BIN で toolchain 指定可）
 	scripts/portable-swift-test.sh

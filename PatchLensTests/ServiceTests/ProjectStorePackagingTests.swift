@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// ProjectStore が `.patchlens` を自己完結パッケージとして保存・読込できることのテスト（docs/spec/10）。
+/// ProjectStore が `.patchlens` を自己完結パッケージとして保存・読込できることのテスト。
 final class ProjectStorePackagingTests: XCTestCase {
 
     private func tempDir() throws -> URL {

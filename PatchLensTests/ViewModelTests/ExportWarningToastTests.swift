@@ -3,7 +3,7 @@ import XCTest
 
 /// `lastExportWarningMessage` — Export で人間向け副産物（human_summary.md / human_annotated.png）
 /// だけが失敗したときの非ブロッキング通知状態（ToolbarView.exportPackage が ExportResult.humanReadableError
-/// から立てる）。UX-4 の削除トーストと同じ「ViewModel の Published プロパティ → View が onChange で
+/// から立てる）。削除トーストと同じ「ViewModel の Published プロパティ → View が onChange で
 /// 拾って自動消滅トーストを出す」パターン（EditorView）なので、ここでは ViewModel 側の状態契約のみ検証する。
 final class ExportWarningToastTests: XCTestCase {
 

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 差分候補（`DiffGroup`）の手動統合・分割（docs/spec/08「UI 上の差分候補操作」/ FR-007）。
+/// 差分候補（`DiffGroup`）の手動統合・分割（docs/spec/08「UI 上の差分候補操作」）。
 ///
 /// DiffEngine は候補を提示するだけで、粒度の最終判断はユーザーが行う。ここは画素を読まない
 /// 純粋な集合操作に限定し、分割時の再検出（画素依存）は ViewModel が DiffEngine で行ってから

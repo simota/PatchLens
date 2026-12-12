@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 画像座標 <-> View 座標の変換を一箇所に集約する（docs/spec/10）。
+/// 画像座標 <-> View 座標の変換を一箇所に集約する。
 /// - Image Coordinate: 原点=画像左上、単位=実ピクセル
 /// - View Coordinate: 原点=View左上、単位=point、zoom/pan の影響を受ける
 /// Retina scale と画像実ピクセルを混同しないこと。

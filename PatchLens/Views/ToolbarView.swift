@@ -6,7 +6,7 @@ struct ToolbarView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     @State private var exportErrorMessage: String?
     @State private var imageImportErrorMessage: String?
-    /// R-3: 書き出し前プレビュー（instructions.md + 可読性診断）シートの表示状態。
+    /// 書き出し前プレビュー（instructions.md + 可読性診断）シートの表示状態。
     /// Export 実行中フラグ。出力フォルダ名が分単位のため、並行実行すると同一フォルダへ
     /// 書き込みが競合し得る。実行中はボタンを無効化して再入を防ぐ。
     @State private var isExporting = false
@@ -89,7 +89,7 @@ struct ToolbarView: View {
         .background(Color(nsColor: .controlBackgroundColor))
         .accessibilityIdentifier("editor-toolbar")
         .sheet(isPresented: $viewModel.isPreflightPresented) {
-            // R-3: 現在の viewModel.project を、貼る前に確認できる形でプレビューする。
+            // 現在の viewModel.project を、貼る前に確認できる形でプレビューする。
             ExportPreviewView(isPresented: $viewModel.isPreflightPresented)
                 .environmentObject(viewModel)
         }
@@ -313,7 +313,7 @@ struct ToolbarView: View {
         Int((viewModel.canvasState.zoom * 100).rounded())
     }
 
-    /// UX-1: ツール名にショートカットキーのヒントを付けた表示文字列（例: "Rectangle (R)"）。
+    /// ツール名にショートカットキーのヒントを付けた表示文字列（例: "Rectangle (R)"）。
     /// 現在の editorMode で使えないツールには理由を付記する。ツールチップ・アクセシビリティ
     /// ラベルの2箇所で共有する（表記ゆれ防止）。
     private func toolTooltip(_ tool: CanvasTool) -> String {
@@ -365,7 +365,7 @@ struct ToolbarView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .help(tooltip)
 
-        // UX-1: 単一キー・無修飾ショートカット。macOS の標準挙動では、フォーカスが
+        // 単一キー・無修飾ショートカット。macOS の標準挙動では、フォーカスが
         // NSTextField/NSTextView にあるとき、その入力は key equivalent の探索より先に
         // 第一応答者（フィールド自身）が消費するため、テキスト編集中に誤発火しない想定。
         // ただし SwiftUI の Button(.keyboardShortcut) は環境によって挙動差があり得るため、

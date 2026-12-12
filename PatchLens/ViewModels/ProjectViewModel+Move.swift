@@ -82,8 +82,8 @@ extension ProjectViewModel {
     /// 投影してしまい、ghost・矢印・Δ ラベルが無関係な位置に着地する。
     /// 旧形式などで delta が省略されている場合は、全パネルを通じて移動元が一つのときだけ
     /// そのパネルへ帰属させる。複数の移動元からは所有パネルを推測しない。
-    /// #TODO(agent): destination を役割/パネル単位で持てるようにするには docs/spec/07 と
-    /// schemas/annotation.schema.json の改訂が先（スキーマ判断）。
+    /// destination を役割/パネル単位で持たせるには、先に docs/spec/07 と
+    /// docs/schemas/annotation.schema.json の改訂が要る（スキーマ判断）。
     func moveDestinationApplies(to annotation: Annotation, for role: AnnotationRectRole) -> Bool {
         guard annotation.type == .move,
               let source = rect(of: annotation, for: role),

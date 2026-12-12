@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Relation（注釈間の関係）を線コネクタとしてキャンバスに可視化するレイヤー。
-/// インスペクタに一覧されるだけで画面上は不可視だった関係を、from→to の細い破線で描く（demand R-1）。
+/// インスペクタに一覧されるだけで画面上は不可視だった関係を、from→to の細い破線で描く。
 ///
 /// - アンカーは各注釈の矩形中心（AnnotationLayerView と同じ targetRect ?? afterRect ?? beforeRect の
 ///   フォールバックで決定し、CoordinateMapper で View 座標へ変換する）。

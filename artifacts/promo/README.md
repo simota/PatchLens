@@ -12,7 +12,6 @@
 | `storyboard.md` | コンセプト、根拠、シーン構成 |
 | `source/` | Remotion (React) プロジェクト、音声合成スクリプト、ビルド・検証スクリプト |
 | `assets/` | 制作に使った素材（下表） |
-| `previews/` | 各バージョンのコンタクトシート・キーフレーム・ffprobe / ラウドネス / 黒画面検出ログ、Codex レビュー |
 
 ### assets/
 

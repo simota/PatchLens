@@ -20,7 +20,7 @@ extension InspectorView {
         .accessibilityLabel("Change or Do Not Change")
         .accessibilityIdentifier("annotation-intent-picker")
 
-        // R-5: 変更禁止のときだけ、なぜ触らないかの構造化理由を選ばせる。
+        // 変更禁止のときだけ、なぜ触らないかの構造化理由を選ばせる。
         if current.doNotChange {
             Picker("Reason", selection: constraintReasonBinding(for: annotation)) {
                 ForEach(ConstraintReason.allCases, id: \.self) { reason in

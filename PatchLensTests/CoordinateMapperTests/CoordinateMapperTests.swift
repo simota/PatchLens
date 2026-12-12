@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// 画像座標 <-> View 座標変換の正確性（docs/spec/10 テスト対象）。
+/// 画像座標 <-> View 座標変換の正確性。
 final class CoordinateMapperTests: XCTestCase {
     func testImageToViewIdentity() {
         let mapper = CoordinateMapper(viewOrigin: .zero, zoom: 1.0, imageScale: 1.0)

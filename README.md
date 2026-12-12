@@ -48,21 +48,7 @@ make test
 
 ## よく使うコマンド
 
-| コマンド | 用途 |
-|---|---|
-| `make project` | `project.yml` から Xcode プロジェクトを生成 |
-| `make build` | Debug 構成でアプリをビルド |
-| `make test` | ユニットテストと UI テストを実行 |
-| `make run` | ビルドしたアプリを起動 |
-| `make samples` | 合成画像を使った `.patchlens` サンプルを再生成 |
-| `make cli` | ヘッドレス検証 CLI をビルド |
-| `make cli-test` | 実 CLI の終了コード・標準出力・標準エラーを5つの golden シナリオと不正入力で検証 |
-| `make cli-driver-test` | CLI 検証スクリプトの回帰テストを実行（Python 3、Xcode 不要） |
-| `make export-validation-test` | 書き出し束の検証 CLI の回帰テストを実行（Python 3、Xcode 不要） |
-| `make review-test` | オフラインレビューの生成・記録・指摘出力を検証（Python 3.9+、Node.js 18+、Xcode 不要） |
-| `make architecture-check` | レイヤーの依存方向（View → ViewModel → Service、CLI 共有ソース）を静的に検査（Python 3、Xcode 不要） |
-| `make portable-swift-test` | Xcode なしで、Foundation だけで動く Swift のモデル・出力・保存のテストを実行（Swift toolchain が必要、`SWIFT_BIN` で指定可。`make test` の代替ではない） |
-| `make release-check` | ローカル archive の構造・署名・Hardened Runtime を検証 |
+`make help` が全ターゲットと用途の一覧です（説明は `Makefile` が管理元）。日常的に使うのは `make build`、`make run`、`make test`（ユニット + UI テスト）と、変更に関係する検査だけを実行して結果を PASS / FAIL / NOT_RUN で報告する `make verify` です。Xcode のない環境では `make portable-checks`（Python / Node.js の検査）と `make portable-swift-test`（Foundation だけで動く Swift のテスト。`make test` の代替ではない）を実行できます。
 
 Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
 

@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// Markdown 出力の ID と文言の整合性（docs/spec/10 テスト対象）。
+/// Markdown 出力の ID と文言の整合性。
 final class MarkdownRendererTests: XCTestCase {
 
     // MARK: - Helpers
@@ -145,7 +145,7 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertFalse(md.contains("### A1 - Spacing"))
     }
 
-    // MARK: - M-1: Canvas size line
+    // MARK: - Canvas size line
 
     func testCanvasSizeLine_Present() throws {
         var project = ProjectDocument.empty()
@@ -183,7 +183,7 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertFalse(md.contains("scale"), "no scale text should appear when scale is nil")
     }
 
-    // MARK: - M-1: Target coords
+    // MARK: - Target coords
 
     func testTargetCoordsInChangesSection() throws {
         var project = ProjectDocument.empty()
@@ -241,7 +241,7 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("Move to: header (inside-end)"), "anchor destination line; got:\n\(md)")
     }
 
-    // MARK: - M-2: Deterministic priority order
+    // MARK: - Deterministic priority order
 
     func testDeterministicOrder_HighBeforeLow() throws {
         var project = ProjectDocument.empty()

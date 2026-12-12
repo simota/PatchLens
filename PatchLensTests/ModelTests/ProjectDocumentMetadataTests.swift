@@ -2,7 +2,7 @@ import XCTest
 @testable import PatchLens
 
 /// ProjectDocument の screenName / preparedBy フィールドの後方互換デコードおよび
-/// ラウンドトリップを検証するテスト（docs/spec/10）。
+/// ラウンドトリップを検証するテスト。
 final class ProjectDocumentMetadataTests: XCTestCase {
 
     // MARK: - Backward compatibility: old JSON without screenName / preparedBy

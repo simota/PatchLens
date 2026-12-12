@@ -1089,9 +1089,7 @@ extension SheetRenderer {
     /// `HumanReadableLayout.calloutMaxWidth` で wrap 行数を計測し、`calloutMaxLines`(=2) 超で 1 件カウント。
     ///
     /// imageSize は変換に影響しない（吹き出し幅は出力幅で決まる）が、シグネチャは spec/18 §計測ヘルパー
-    /// に合わせて受け取る（将来の拡張で使う場合がある）。
-    ///
-    /// #TODO(agent): 閾値 3 は spec/18 と一致するが tune in v2（運用データを見て上げ下げ）。
+    /// に合わせて受け取る。
     static func calloutOverflowCount(
         project: ProjectDocument,
         config: ExportConfig,

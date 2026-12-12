@@ -10,7 +10,7 @@ extension ProjectViewModel {
     func deleteAnnotation(id: Annotation.ID) {
         let deleted = project.annotations.first { $0.id == id }
         // ラベルは削除前（配列インデックス由来の "A3" 表記）に取得しておく必要がある。
-        // 削除後に annotationDisplayLabel を呼ぶと配列から消えた ID の解決に失敗する（UX-4）。
+        // 削除後に annotationDisplayLabel を呼ぶと配列から消えた ID の解決に失敗する。
         let deletedLabel = deleted.map { _ in project.annotationDisplayLabel(for: id) }
         project.annotations.removeAll { $0.id == id }
         // 削除された注釈を参照する従属データはすべてダングリングになるため取り除く。
@@ -21,7 +21,7 @@ extension ProjectViewModel {
         project.verdicts.removeAll { $0.annotationID == id }
         // Design Directive の excludes（注釈 ID の生文字列）も掃除する。残すと
         // instructions.md / annotations.json に存在しない ID が「Excludes: A3」として
-        // 出力され、ID 同期保証（CLAUDE.md）が壊れる。
+        // 出力され、出力間の ID 同期が壊れる。
         for index in project.directives.indices {
             project.directives[index].excludes.removeAll { $0 == id }
         }
@@ -638,7 +638,7 @@ extension ProjectViewModel {
         }
     }
 
-    /// R-5: 変更禁止の構造化理由を更新する。`doNotChange=true` のときのみ意味を持つ。
+    /// 変更禁止の構造化理由を更新する。`doNotChange=true` のときのみ意味を持つ。
     func updateConstraintReason(_ reason: ConstraintReason?, for id: Annotation.ID) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
         project.annotations[index].constraintReason = reason

@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// `.patchlens` パッケージ（project.json + images/）の保存・読み込み（docs/spec/10）。
+/// `.patchlens` パッケージ（project.json + images/）の保存・読み込み。
 ///
 /// パッケージは自己完結・可搬であることを保証する: 保存時に各画像をパッケージ内 `images/` へ
 /// コピーし、`project.json` には `images/<file>` という**パッケージ相対パス**で記録する。

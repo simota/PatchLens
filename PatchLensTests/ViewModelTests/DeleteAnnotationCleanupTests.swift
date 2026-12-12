@@ -91,7 +91,7 @@ final class DeleteAnnotationCleanupTests: XCTestCase {
                        "昇格注釈の削除で元 DiffGroup が候補に復活し、再 Accept できる")
     }
 
-    /// UX-4: 削除すると lastDeletedAnnotationLabel に表示ラベル（"A1" 形式）がセットされる。
+    /// 削除すると lastDeletedAnnotationLabel に表示ラベル（"A1" 形式）がセットされる。
     /// トースト表示側（EditorView）はこのラベルを onChange で拾う。
     @MainActor
     func testDeleteSetsLastDeletedAnnotationLabel() throws {

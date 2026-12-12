@@ -23,7 +23,7 @@ extension ProjectViewModel {
         }
         // 自分自身へは関係を張れない。
         if from == hit { return nil }
-        // R-4: 作成時の kind は nextRelationKind（ツールバーで選択 / last-used）。align のみ axis を持つ。
+        // 作成時の kind は nextRelationKind（ツールバーで選択 / last-used）。align のみ axis を持つ。
         let relation = Relation(
             id: nextRelationID(),
             from: from,
@@ -44,7 +44,7 @@ extension ProjectViewModel {
     func updateRelationKind(_ kind: RelationKind, for id: String) {
         guard let index = project.relations.firstIndex(where: { $0.id == id }) else { return }
         project.relations[index].kind = kind
-        // R-4: 直近に選んだ kind を次回作成の既定に引き継ぐ（sticky last-used）。
+        // 直近に選んだ kind を次回作成の既定に引き継ぐ（sticky last-used）。
         nextRelationKind = kind
         // align 以外では axis を持たない。align へ切り替えたら既定 .top を補う。
         if kind == .align {
@@ -61,7 +61,7 @@ extension ProjectViewModel {
         project.relations[index].axis = axis
     }
 
-    /// R-2: Relation の目標値（"24px" / "space.400"）を更新する。空文字は nil 化する。
+    /// Relation の目標値（"24px" / "space.400"）を更新する。空文字は nil 化する。
     func updateRelationValue(_ value: String?, for id: String) {
         guard let index = project.relations.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)

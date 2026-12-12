@@ -27,3 +27,6 @@ __pycache__/
 /ralph/
 /docs/design/marquee/
 /docs/design/runway/
+
+# artifacts/promo/source/check.sh の検査出力（再生成物）
+/artifacts/promo/previews/

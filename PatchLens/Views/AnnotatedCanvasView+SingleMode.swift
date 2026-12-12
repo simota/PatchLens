@@ -29,7 +29,7 @@ extension AnnotatedCanvasView {
             ZoomInsetLayerView(mapper: mapper)
             // ぼかしマスク: 注釈レイヤーの上、関係コネクタ・選択枠の下に重ねる。
             RedactionLayerView(mapper: mapper, inProgressRect: redactionInProgress)
-            // 関係コネクタ: 注釈バッジの上・選択枠とドラッグプレビューの下に重ねる（demand R-1）。
+            // 関係コネクタ: 注釈バッジの上・選択枠とドラッグプレビューの下に重ねる。
             RelationLayerView(mapper: mapper)
             // Correspondence: single モードでは imageRefFilter=nil で全エンドポイントを描く。
             CorrespondenceLayerView(mapper: mapper, imageRefFilter: nil)

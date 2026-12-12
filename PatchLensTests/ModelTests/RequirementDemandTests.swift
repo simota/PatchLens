@@ -2,8 +2,8 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 要件レビュー由来の R-2(Relation.value) / R-4(nextRelationKind sticky) /
-/// R-5(ConstraintReason) のユニットテスト。純粋なモデル / レンダラ / VM のコアを固定する。
+/// Relation.value / nextRelationKind sticky /
+/// ConstraintReason のユニットテスト。純粋なモデル / レンダラ / VM のコアを固定する。
 final class RequirementDemandTests: XCTestCase {
 
     // MARK: - Helpers
@@ -40,7 +40,7 @@ final class RequirementDemandTests: XCTestCase {
         CGPoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
     }
 
-    // MARK: - R-2: Relation.value — humanInstruction suffix
+    // MARK: - Relation.value — humanInstruction suffix
 
     func testHumanInstruction_AppendsTargetSuffixWhenValueSet() {
         let r = Relation(id: "R1", from: "A1", to: "A2", kind: .matchSize, value: "24px")
@@ -61,7 +61,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertEqual(r.humanInstruction, "Align A2 to A1 on the top edge (target: 0px)")
     }
 
-    // MARK: - R-2: Relation.value — JSON round-trip and legacy decode
+    // MARK: - Relation.value — JSON round-trip and legacy decode
 
     func testRelationValue_RoundTrips() throws {
         let r = Relation(id: "R1", from: "A1", to: "A2", kind: .matchSize, value: "space.400")
@@ -95,7 +95,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertNil(decoded.value, "missing 'value' key must decode as nil")
     }
 
-    // MARK: - R-2: AgentRelation.value emission via JSONRenderer
+    // MARK: - AgentRelation.value emission via JSONRenderer
 
     func testJSONRenderer_EmitsRelationValueWhenSet() throws {
         let a1 = makeAnnotation(id: "A1")
@@ -123,7 +123,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertNil(r1["value"], "AgentRelation must omit value when the relation has none")
     }
 
-    // MARK: - R-2: ProjectViewModel.updateRelationValue trimming
+    // MARK: - ProjectViewModel.updateRelationValue trimming
 
     @MainActor
     func testUpdateRelationValue_TrimsAndStoresNonEmpty() {
@@ -145,7 +145,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertNil(vm.project.relations[0].value, "empty value must clear to nil")
     }
 
-    // MARK: - R-4: nextRelationKind sticky default
+    // MARK: - nextRelationKind sticky default
 
     @MainActor
     func testNextRelationKind_DefaultsToAlign() {
@@ -191,7 +191,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertNil(r.axis)
     }
 
-    // MARK: - R-5: ConstraintReason — Codable
+    // MARK: - ConstraintReason — Codable
 
     func testAnnotation_LegacyDecodeWithoutConstraintReasonIsNil() throws {
         // constraintReason キーを持たない旧 JSON は nil として復元される。
@@ -213,7 +213,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertEqual(decoded, a)
     }
 
-    // MARK: - R-5: ConstraintReason.displayName hyphen mapping
+    // MARK: - ConstraintReason.displayName hyphen mapping
 
     func testConstraintReason_DisplayNameMapping() {
         let expected: [ConstraintReason: String] = [
@@ -230,7 +230,7 @@ final class RequirementDemandTests: XCTestCase {
         }
     }
 
-    // MARK: - R-5: JSONRenderer reason emission
+    // MARK: - JSONRenderer reason emission
 
     func testJSONRenderer_EmitsReasonOnlyWhenDoNotChangeTrue() throws {
         // doNotChange=true + reason set → reason 出力。
@@ -251,7 +251,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertNil(a1["reason"], "reason must be omitted when doNotChange is false")
     }
 
-    // MARK: - R-5: MarkdownRenderer "Do not change" reason suffix
+    // MARK: - MarkdownRenderer "Do not change" reason suffix
 
     func testMarkdownRenderer_AppendsReasonSuffix() throws {
         let locked = makeAnnotation(
@@ -271,7 +271,7 @@ final class RequirementDemandTests: XCTestCase {
         XCTAssertFalse(md.contains("(reason:"), "no reason → no suffix")
     }
 
-    // MARK: - R-5: VM updateConstraintReason / clear on doNotChange off
+    // MARK: - VM updateConstraintReason / clear on doNotChange off
 
     @MainActor
     func testUpdateConstraintReason_SetsReason() {

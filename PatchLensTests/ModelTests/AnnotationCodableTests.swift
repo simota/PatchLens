@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// Annotation の JSON encode/decode 往復（docs/spec/10 テスト対象）。
+/// Annotation の JSON encode/decode 往復。
 final class AnnotationCodableTests: XCTestCase {
     func testAnnotationRoundTrip() throws {
         let annotation = Annotation(

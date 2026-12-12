@@ -23,7 +23,7 @@ struct JSONRenderer {
         var codeHints: [CodeHint]?
         // J-1: additive fields
         var doNotChange: Bool
-        // R-5: 構造化された変更禁止理由（doNotChange のときのみ出力）。
+        // 構造化された変更禁止理由（doNotChange のときのみ出力）。
         var reason: String?
         // move: 移動先指定（いずれか一方があれば足りる）と変位（docs/spec/09）。
         var destinationRect: RectValue?
@@ -45,7 +45,7 @@ struct JSONRenderer {
         var relation: String
         var axis: String?
         var note: String?
-        // R-2: 任意の目標値（"24px" / "space.400"）。
+        // 任意の目標値（"24px" / "space.400"）。
         var value: String?
     }
 

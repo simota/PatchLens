@@ -4,7 +4,7 @@ import SwiftUI
 struct EditorView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// UX-4: 削除トーストの表示中ラベル。nil で非表示。
+    /// 削除トーストの表示中ラベル。nil で非表示。
     @State private var deletionToastLabel: String?
     /// 直前の自動消滅タイマー。連続削除時に古いタイマーを打ち切り、都度 3 秒を取り直す。
     @State private var deletionToastDismissTask: Task<Void, Never>?
@@ -42,7 +42,7 @@ struct EditorView: View {
             .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 440)
         }
         .navigationTitle(viewModel.project.title)
-        // UX-4: キャンバスの delete キーと Inspector のゴミ箱、どちらの削除経路でも
+        // キャンバスの delete キーと Inspector のゴミ箱、どちらの削除経路でも
         // viewModel.lastDeletedAnnotationLabel を経由してここに集約表示する
         // （両経路の共通祖先が EditorView しかないため）。
         .overlay(alignment: .bottom) {
@@ -137,7 +137,7 @@ struct EditorView: View {
     }
 }
 
-/// UX-4: 「Deleted A3 — ⌘Z to undo」の一時トースト。3 秒後に呼び出し側（EditorView）が
+/// 「Deleted A3 — ⌘Z to undo」の一時トースト。3 秒後に呼び出し側（EditorView）が
 /// 自動で消す。表示のみで副作用は持たない。
 private struct DeletionToastView: View {
     let label: String

@@ -323,7 +323,7 @@ final class SheetRendererTests: XCTestCase {
         XCTAssertNotNil(json?["annotations"], "annotations.json must contain 'annotations' key")
     }
 
-    // MARK: - M-2: annotated.png の指示順は instructions.md と一致する
+    // MARK: - annotated.png の指示順は instructions.md と一致する
 
     /// 指示カラムの並びが MarkdownRenderer と同じ決定的順序（priority 降順の changes →
     /// doNotChange constraints 末尾）になることを固定する。画像とテキストの読み順同期の回帰テスト。
@@ -352,7 +352,7 @@ final class SheetRendererTests: XCTestCase {
         // changes: high → medium → low（同 priority は配列順）、constraints は末尾。
         XCTAssertEqual(ordered.map(\.id), ["A3", "A4", "A2", "A5", "A1"])
 
-        // change 部分は MarkdownRenderer の M-2 ソートと完全一致（両出力の読み順同期の根拠）。
+        // change 部分は MarkdownRenderer の優先度ソートと完全一致（両出力の読み順同期の根拠）。
         let changes = confirmed.filter { !$0.doNotChange }
         XCTAssertEqual(
             ordered.prefix(changes.count).map(\.id),

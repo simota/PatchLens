@@ -23,13 +23,13 @@ final class CanvasToolDisplayNameTests: XCTestCase {
         XCTAssertEqual(CanvasTool.zoomInset.displayName, "Zoom Inset")
     }
 
-    /// UX-1: 各ツールの単一キー・ショートカットが一意であること（衝突すると意図しないツールが選ばれる）。
+    /// 各ツールの単一キー・ショートカットが一意であること（衝突すると意図しないツールが選ばれる）。
     func testKeyboardShortcutKeysAreUnique() {
         let keys = CanvasTool.allCases.compactMap { $0.keyboardShortcutKey }
         XCTAssertEqual(Set(keys).count, keys.count, "keyboardShortcutKey に重複がある: \(keys)")
     }
 
-    /// 全ツールにショートカットが割り当たっていること（UX-1 の対象13種すべて）。
+    /// 全ツールにショートカットが割り当たっていること（全13種）。
     func testEveryToolHasKeyboardShortcut() {
         for tool in CanvasTool.allCases {
             XCTAssertNotNil(tool.keyboardShortcutKey, "\(tool) にショートカットキーが未割り当て")

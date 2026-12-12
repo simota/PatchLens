@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Conformance Pass の Verify パネル（フェーズ5・flag-gated）。
+/// Conformance Pass の Verify パネル（flag-gated）。
 /// ReadabilityDiagnostics 風のリストで、注釈 ID ごとに verdict チップ + 上書きコントロール、
 /// および手動オフセット（drag fallback）を提供する。
 /// モデル（viewModel.project.verdicts）からレンダリングする single source of truth。
@@ -452,7 +452,7 @@ struct VerifyPanelView: View {
 
     /// manualOffset を Image Coordinate の CGPoint として ConformancePass に渡す。
     /// ドラッグ量（View pt 相当の簡易値）をそのまま px として供給するのは
-    /// 現行の "簡易ハンドル" 仕様どおり（CoordinateMapper を挟む精密変換は v2）。
+    /// 現行の "簡易ハンドル" 仕様どおり（CoordinateMapper による精密変換はしない）。
     private func runPassWithManualOffset(offset: CGPoint? = nil) {
         guard canRunPass else { return }
         isRunning = true

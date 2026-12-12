@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-// MARK: - Export Preview markdown cache（demand R-3）
+// MARK: - Export Preview markdown cache
 extension ProjectViewModel {
     /// Export Preview（`ExportPreviewView`）が表示する instructions.md（+ human_summary.md）テキスト。
     /// SwiftUI の body は選択変更などでも再評価されるが、`ExportRenderer.renderMarkdown` は内部で

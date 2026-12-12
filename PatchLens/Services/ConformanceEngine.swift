@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 領域単位の Conformance 判定エンジン（Conformance Pass フェーズ3）。
+/// 領域単位の Conformance 判定エンジン。
 ///
 /// 注釈ごとに baseline / verify を「その注釈の矩形」に切り出し（Image Coordinate）、
 /// アライメント推定オフセットで verify 側を補正した上で changedPixelRatio を計算し、

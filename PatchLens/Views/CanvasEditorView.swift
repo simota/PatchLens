@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 画像・差分・注釈・選択を ZStack で重ねるキャンバス（docs/spec/10）。
+/// 画像・差分・注釈・選択を ZStack で重ねるキャンバス。
 struct CanvasEditorView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     @State private var imageDropErrorMessage: String?

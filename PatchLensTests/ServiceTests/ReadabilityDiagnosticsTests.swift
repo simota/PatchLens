@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// R-3: 書き出し前の LLM Readability Diagnostics（純粋・モデルのみ）のリグレッションテスト。
+/// 書き出し前の LLM Readability Diagnostics（純粋・モデルのみ）のリグレッションテスト。
 /// 4 検査（empty-instruction / dangling-relation / orphan-annotation = warning,
 /// duplicate-relation = info）と並び順（warning→info, ID 昇順）を固定する。
 final class ReadabilityDiagnosticsTests: XCTestCase {

@@ -24,13 +24,7 @@ make test
 make cli-test
 ```
 
-`make cli-test` は独立した CLI ターゲットもビルドし、終了コード・stdout・stderr・JSON を
-コミット済み golden と照合します。`make cli-driver-test`、`make export-validation-test`、`make architecture-check`、`make distribution-signing-test` は
-Xcode がない環境でも実行できますが、macOS のビルド・XCTest を代替するものではありません。
-
-`make export-validation-test` はコミット済みの実エクスポートと合成の正常・異常フォルダを使い、
-`scripts/validate_export.py` の入力不変性、参照整合、パス境界、プロセス終了コードを検査します。
-既存エクスポートや golden を再生成・上書きしません。
+変更後は `make verify` で関係する検査を実行し、NOT_RUN と表示された検査（Xcode が必要なものなど）は Pull Request に未検証として記載してください。各ターゲットの用途は `make help` で確認できます。
 
 `PatchLens.xcodeproj` は `project.yml` から生成されるためコミットしません。Swift ファイルを追加・移動した場合は `make project` で再生成してください。
 
