@@ -87,6 +87,7 @@ struct ToolbarView: View {
         }
         .padding(12)
         .background(Color(nsColor: .controlBackgroundColor))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor-toolbar")
         .sheet(isPresented: $viewModel.isPreflightPresented) {
             // 現在の viewModel.project を、貼る前に確認できる形でプレビューする。

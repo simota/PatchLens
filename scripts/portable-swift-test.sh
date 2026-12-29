@@ -37,6 +37,16 @@ REFRESH="${PORTABLE_SWIFT_REFRESH:-0}"
 [ -f "$LIST" ] || REFRESH=1
 rm -rf "$WORK/Sources" "$WORK/Tests"; mkdir -p "$WORK/Sources/PatchLens" "$WORK/Tests/PatchLensTests"
 PLATFORM_IMPORTS='^import (AppKit|SwiftUI|ImageIO|UniformTypeIdentifiers|CoreImage|CoreText|Combine|Vision)'
+GEOMETRY_IMPORT='import Foundation'
+if [ "$(uname -s)" = Darwin ]; then
+  for type in CGFloat CGPoint CGRect CGSize CGVector; do
+    GEOMETRY_IMPORT="$GEOMETRY_IMPORT; import struct CoreGraphics.$type"
+  done
+  {
+    echo '@testable import PatchLens'
+    sed -nE 's/^public (final class|enum|struct) (CG[A-Za-z]+).*/typealias \2 = PatchLens.\2/p' "$ROOT/scripts/portable_swift/LinuxCGShim.swift"
+  } > "$WORK/Tests/PatchLensTests/ShimTypeSelection.swift"
+fi
 
 listed() { [ "$REFRESH" = 1 ] || grep -qxF "$1" "$LIST"; }
 unlisted=0
@@ -44,7 +54,7 @@ while IFS= read -r -d '' file; do
   grep -qE "$PLATFORM_IMPORTS" "$file" && continue
   rel="${file#"$ROOT"/}"
   if ! listed "$rel"; then unlisted=$((unlisted + 1)); continue; fi
-  sed -e 's/^import CoreGraphics$/import Foundation/' -e 's/^import os$/import Foundation/' "$file" \
+  sed -e "s/^import CoreGraphics\$/$GEOMETRY_IMPORT/" -e 's/^import os$/import Foundation/' "$file" \
     > "$WORK/Sources/PatchLens/$(basename "$file")"
 done < <(find "$ROOT/PatchLens" -name '*.swift' -print0 | sort -z)
 cp "$ROOT/scripts/portable_swift/LinuxCGShim.swift" "$WORK/Sources/PatchLens/"
@@ -53,7 +63,7 @@ while IFS= read -r -d '' file; do
   grep -qE "$PLATFORM_IMPORTS" "$file" && continue
   rel="${file#"$ROOT"/}"
   if ! listed "$rel"; then unlisted=$((unlisted + 1)); continue; fi
-  sed -e 's/^import CoreGraphics$/import Foundation/' "$file" > "$WORK/Tests/PatchLensTests/$(basename "$file")"
+  sed -e "s/^import CoreGraphics\$/$GEOMETRY_IMPORT/" "$file" > "$WORK/Tests/PatchLensTests/$(basename "$file")"
 done < <(find "$ROOT/PatchLensTests" -name '*.swift' -print0 | sort -z)
 if [ "$REFRESH" != 1 ]; then
   while IFS= read -r rel; do

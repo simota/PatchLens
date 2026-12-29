@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 final class PatchLensUITests: XCTestCase {
@@ -8,8 +9,10 @@ final class PatchLensUITests: XCTestCase {
     @MainActor
     func testAppLaunches() throws {
         let app = XCUIApplication()
+        app.launchArguments = mainScreenWindowArguments
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+        moveToMainScreen(window: app.windows.firstMatch)
         attachScreenshot(of: app.windows.firstMatch, named: "Launch — empty editor")
         app.terminate()
     }
@@ -162,10 +165,10 @@ final class PatchLensUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Include source images")
         toggle.click()
         XCTAssertTrue(waitForValue("1", on: toggle))
-        // After clicking the control, Space must operate that focused checkbox in both directions.
-        toggle.typeKey(" ", modifierFlags: [])
+        focusWithTab(toggle, in: app)
+        app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(waitForValue("0", on: toggle))
-        toggle.typeKey(" ", modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(waitForValue("1", on: toggle))
         attachScreenshot(of: window, named: "Output — source images enabled")
 
@@ -209,18 +212,36 @@ final class PatchLensUITests: XCTestCase {
 
     @MainActor
     private func sourceImagesToggle(in app: XCUIApplication) -> XCUIElement {
-        let toggle = app.checkBoxes["include-source-images-toggle"]
+        let toggle = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND elementType IN %@", "include-source-images-toggle",
+            [XCUIElement.ElementType.checkBox.rawValue, XCUIElement.ElementType.switch.rawValue]
+        )).firstMatch
         if !toggle.exists {
-            let output = app.descendants(matching: .any).matching(identifier: "output-options").firstMatch
+            let output = app.disclosureTriangles.matching(NSPredicate(format: "label BEGINSWITH %@", "Output")).firstMatch
             XCTAssertTrue(output.waitForExistence(timeout: 5))
             makeHittable(output, in: app)
             XCTAssertTrue(output.isHittable)
-            output.click()
+            let labelEdge = output.staticTexts.allElementsBoundByIndex.map(\.frame.minX).min() ?? output.frame.minX
+            let chevronOffset = labelEdge - 8 - output.frame.minX
+            output.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                .withOffset(CGVector(dx: chevronOffset, dy: 0))
+                .click()
         }
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         makeHittable(toggle, in: app)
         assertVisible(toggle, in: app.windows.firstMatch)
         return toggle
+    }
+
+    @MainActor
+    private func focusWithTab(_ element: XCUIElement, in app: XCUIApplication) {
+        func isFocused() -> Bool { element.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        XCTAssertTrue(NSApplication.shared.isFullKeyboardAccessEnabled,
+                      "Turn on System Settings > Keyboard > Keyboard navigation; Tab skips buttons and switches without it")
+        for _ in 0..<80 where !isFocused() {
+            app.typeKey(.tab, modifierFlags: .control)
+        }
+        XCTAssertTrue(isFocused(), "\(element.identifier) must be reachable with Control-Tab")
     }
 
     private func waitForSourceImagesSetting(artifactRoot: URL, enabled: Bool) -> Bool {
@@ -239,14 +260,41 @@ final class PatchLensUITests: XCTestCase {
     }
 
     @MainActor
+    private var mainScreenWindowArguments: [String] {
+        guard let screen = NSScreen.screens.first?.frame else { return [] }
+        return ["-NSWindow Frame main", "40 100 1200 800 0 0 \(Int(screen.width)) \(Int(screen.height)) "]
+    }
+
+    @MainActor
     private func launchApp(runID: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--patchlens-ui-test",
             "--patchlens-ui-test-run-id", runID
-        ]
+        ] + mainScreenWindowArguments
         app.launch()
+        if app.windows.firstMatch.waitForExistence(timeout: 10) {
+            moveToMainScreen(window: app.windows.firstMatch)
+        }
         return app
+    }
+
+    @MainActor
+    private func moveToMainScreen(window: XCUIElement) {
+        guard let screen = NSScreen.screens.first else { return }
+        let area = CGRect(x: screen.visibleFrame.minX, y: screen.frame.maxY - screen.visibleFrame.maxY,
+                          width: screen.visibleFrame.width, height: screen.visibleFrame.height)
+        let frame = window.frame
+        guard !area.contains(frame) else { return }
+        let grip = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.width * 0.75, dy: 12))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(
+            CGVector(dx: area.minX + 20 - frame.minX, dy: area.minY + 20 - frame.minY)))
+        let moved = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in area.contains(window.frame) }, object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed,
+                       "Dragging and screenshots need the whole window on the main screen")
     }
 
     @MainActor
@@ -290,7 +338,7 @@ final class PatchLensUITests: XCTestCase {
     @MainActor
     private func waitForValue(_ value: String, on element: XCUIElement) -> Bool {
         let expectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value == %@", value), object: element
+            predicate: NSPredicate { _, _ in element.value.map { "\($0)" } == value }, object: nil
         )
         return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
     }

@@ -10,6 +10,7 @@ struct CanvasEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             AnnotatedCanvasView(viewModel: viewModel)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("annotation-canvas")
                 .overlay {
                     if isDropTargeted {
