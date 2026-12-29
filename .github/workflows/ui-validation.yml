@@ -57,6 +57,15 @@ jobs:
           xcodegen --version | tee -a artifacts/toolchain.txt
           python3 --version | tee -a artifacts/toolchain.txt
 
+      - name: Enlarge the display to fit the UI test windows
+        run: |
+          mkdir -p build
+          swiftc scripts/set-ci-display.swift -o build/set-ci-display
+          build/set-ci-display --current
+          build/set-ci-display 1440 900
+          sleep 3
+          build/set-ci-display --current
+
       - name: Turn on keyboard navigation for the UI tests
         run: defaults write -g AppleKeyboardUIMode -int 2
 
