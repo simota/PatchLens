@@ -1,4 +1,4 @@
-name: Release draft
+name: Release
 
 on:
   push:
@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  draft:
-    name: Signed and notarized draft release
+  publish:
+    name: Signed and notarized release
     runs-on: macos-15
     timeout-minutes: 60
     environment: release
@@ -67,12 +67,12 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: make dist
 
-      - name: Create the draft release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" build/dist/* \
-            --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "PatchLens ${GITHUB_REF_NAME#v}"
 
       - name: Remove the signing material
