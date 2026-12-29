@@ -2,7 +2,7 @@
 
 ## サポート対象
 
-PatchLens は一般配布前の Local MVP です。現時点では、`main` ブランチの最新コードのみを調査対象とします。公開済みバイナリやサポート対象として指定したリリースはまだありません。
+PatchLens は初期リリース段階の Local MVP です。`main` ブランチの最新コードと、[Releases](https://github.com/simota/PatchLens/releases) の最新版を調査対象とします。修正は新しい版で提供し、過去の版には提供しません。
 
 ## 脆弱性の報告
 
