@@ -5,14 +5,14 @@ import SwiftUI
 ///
 /// 実装は責務分離のため Swift extension で機能別ファイルに分割している:
 /// - `+VariantPanels`     variants モードのパネル一覧
-/// - `+DesignDirection`   Design Direction（docs/spec/14）
+/// - `+DesignDirection`   Design Direction
 /// - `+DiffDetection`     Diff 検出スライダー + 候補リスト
 /// - `+Redactions`        ぼかしマスク
 /// - `+ZoomInsets`        Zoom Inset
-/// - `+Relations`         2 注釈間 Relation（docs/spec/07）
-/// - `+Correspondences`   画像跨ぎ Correspondence（docs/spec/17）
+/// - `+Relations`         2 注釈間 Relation
+/// - `+Correspondences`   画像跨ぎ Correspondence
 /// - `+Annotations`       注釈行 + Move + Numeric Delta
-/// - `+VariantRects`      variants 注釈の版別矩形と指示文（docs/spec/16）
+/// - `+VariantRects`      variants 注釈の版別矩形と指示文
 struct InspectorView: View {
     @EnvironmentObject var viewModel: ProjectViewModel
 
@@ -230,7 +230,7 @@ struct InspectorView: View {
                 }
             }
 
-            // MARK: Relations section（2注釈間の関係, docs/spec/07）
+            // MARK: Relations section（2注釈間の関係）
             if !viewModel.project.relations.isEmpty || viewModel.pendingRelationFromID != nil {
                 Section {
                     DisclosureGroup(isExpanded: $isRelationsExpanded) {
@@ -253,7 +253,7 @@ struct InspectorView: View {
                 }
             }
 
-            // MARK: Correspondences section（画像跨ぎ基準→対象, docs/spec/17）
+            // MARK: Correspondences section（画像跨ぎ基準→対象）
             if !otherCorrespondences.isEmpty || viewModel.pendingCorrespondenceReference != nil {
                 Section {
                     DisclosureGroup(isExpanded: $isCorrespondencesExpanded) {

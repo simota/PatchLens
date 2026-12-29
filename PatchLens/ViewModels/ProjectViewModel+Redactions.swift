@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Redactions（ぼかしマスク, docs/spec/07）
+// MARK: - Redactions（ぼかしマスク）
 extension ProjectViewModel {
     /// キャンバスのパネル（注釈の矩形の役割）が表すマスクの適用先。
     /// single（`.target`）は nil = 全画像（従来どおり）。before/after・variants はそのパネルの画像だけ。

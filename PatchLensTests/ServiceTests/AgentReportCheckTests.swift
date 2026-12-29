@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// エージェントの ID ごとの報告と契約の照合（docs/spec/23）。
+/// エージェントの ID ごとの報告と契約の照合。
 final class AgentReportCheckTests: XCTestCase {
 
     // MARK: - Fixtures

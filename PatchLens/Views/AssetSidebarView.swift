@@ -254,7 +254,7 @@ struct AssetSidebarView: View {
         }
     }
 
-    /// モードに応じた表示スロット。single=source、beforeAfter=before/after（docs/spec/06）。
+    /// モードに応じた表示スロット。single=source、beforeAfter=before/after。
     /// variants モードは variants セクションで別表示するためここは空を返す。
     private var slots: [ImageAsset.Role] {
         switch viewModel.editorMode {

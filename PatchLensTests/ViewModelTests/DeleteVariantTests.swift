@@ -4,7 +4,7 @@ import CoreGraphics
 
 /// `deleteVariant(key:)` が variant パネルとそれを参照する従属データ（variantRects /
 /// variantInstructions / ZoomInset.variantCropRects / Correspondence の端点）を
-/// ダングリングなく掃除し、activeVariantKey を補正することの回帰テスト（docs/spec/16,17）。
+/// ダングリングなく掃除し、activeVariantKey を補正することの回帰テスト。
 final class DeleteVariantTests: XCTestCase {
 
     @MainActor

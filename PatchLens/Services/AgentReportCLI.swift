@@ -1,6 +1,6 @@
 import Foundation
 
-// `patchlens report --project <path.patchlens> --report <reply.md|->  [--format text|json]`（docs/spec/23）。
+// `patchlens report --project <path.patchlens> --report <reply.md|->  [--format text|json]`。
 //
 // 引数解析・JSON 契約・テキスト出力・終了コードを持つ。照合そのものは AgentReportCheck（アプリと共有）。
 // CLI の main.swift は入出力だけを扱い、この型を呼ぶ。

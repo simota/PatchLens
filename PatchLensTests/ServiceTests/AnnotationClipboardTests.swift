@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 変更のコピー＆ペースト（docs/spec/07）。座標の写し方、ID・参照の付け替え、近似の扱い、不正な入力。
+/// 変更のコピー＆ペースト。座標の写し方、ID・参照の付け替え、近似の扱い、不正な入力。
 final class AnnotationClipboardTests: XCTestCase {
 
     // MARK: Fixtures

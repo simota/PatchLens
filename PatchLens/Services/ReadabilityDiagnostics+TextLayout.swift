@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Text-layout diagnostics（docs/spec/09 §LLM Readability Diagnostics: Small Text / Overlapping Callouts）
+// MARK: - Text-layout diagnostics（Small Text / Overlapping Callouts）
 //
 // どちらも config（outputWidth/outputScale）に依存するため 1-arg `run(on:)` には置けない。
 // Human Readable 診断（includeHumanReadable ゲート）とは独立の軸なので、フラグの値に関わらず
@@ -10,8 +10,8 @@ extension ReadabilityDiagnostics {
     // ReadabilityDiagnostics.swift には置かない（基本診断 `run(on:)` を scripts/portable-swift-test.sh で
     // 実行できるようにする）。
 
-    /// 既存 9 章診断 + config 依存のテキストレイアウト診断（Small Text / Overlapping Callouts, docs/spec/09）
-    /// + 人間向け 6 診断（docs/spec/18 §LLM Readability Diagnostics）を合成する公開オーバーロード。
+    /// 既存 9 章診断 + config 依存のテキストレイアウト診断（Small Text / Overlapping Callouts）
+    /// + 人間向け 6 診断を合成する公開オーバーロード。
     /// テキストレイアウト診断は human-readable 専用機能ではないため `includeHumanReadable` の値に
     /// 関わらず常に評価する。`config.includeHumanReadable=false` のときは人間向け 6 診断だけが
     /// 追加されない（= 1-arg `run(on:)` と完全同一ではなくなり得る。テキストレイアウト診断がどちらも

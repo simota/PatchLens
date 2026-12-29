@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// Correspondence（docs/spec/17）の Markdown / JSON 出力テスト。
+/// Correspondenceの Markdown / JSON 出力テスト。
 /// SheetRenderer の描画確認は SheetRendererCorrespondenceTests.swift に分離する。
 final class CorrespondenceRendererTests: XCTestCase {
 
@@ -109,7 +109,7 @@ final class CorrespondenceRendererTests: XCTestCase {
                       "C1 の priority が出力されること")
     }
 
-    // MARK: - 構造化レイアウト（B案）契約（docs/spec/17）
+    // MARK: - 構造化レイアウト（B案）契約
 
     func testMarkdownC1ContainsWhatLabelAndActionVerb() throws {
         let project = makeVariantsProject()

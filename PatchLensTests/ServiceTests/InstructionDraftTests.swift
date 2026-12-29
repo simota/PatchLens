@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// 構造化項目からの指示文の下書き（docs/spec/07「指示文の下書き」）。
+/// 構造化項目からの指示文の下書き。
 final class InstructionDraftTests: XCTestCase {
 
     private func annotation(

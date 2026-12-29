@@ -3,7 +3,7 @@ import CoreGraphics
 @testable import PatchLens
 
 /// `selectTool` が途中状態（relation / correspondence の 1 点目）をクリアすることの回帰テスト。
-/// 持ち越すと異種パネル・異種モードを跨いだ誤結合が生じる（docs/spec/17）。
+/// 持ち越すと異種パネル・異種モードを跨いだ誤結合が生じる。
 final class SelectToolPendingTests: XCTestCase {
 
     @MainActor

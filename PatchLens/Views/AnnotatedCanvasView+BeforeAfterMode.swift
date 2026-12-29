@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - beforeAfter モード（BEFORE 左 / AFTER 右の並列パネル, docs/spec/06）
+// MARK: - beforeAfter モード（BEFORE 左 / AFTER 右の並列パネル）
 extension AnnotatedCanvasView {
     @ViewBuilder
     func beforeAfterCanvas(proxy: GeometryProxy) -> some View {
@@ -40,7 +40,7 @@ extension AnnotatedCanvasView {
         let imageSize = imageSize(image: image, role: role)
         let mapper = makeMapper(containerSize: containerSize, imageSize: imageSize)
         let ref = viewModel.imageRef(forRole: role)
-        // マスクはこのパネルの画像だけに適用する（docs/spec/07）。作成中プレビューはドラッグ中のパネルにだけ出す。
+        // マスクはこのパネルの画像だけに適用する。作成中プレビューはドラッグ中のパネルにだけ出す。
         let maskPanel = viewModel.maskImageRef(for: rectRole)
         let redactionInProgress: CGRect? = {
             guard viewModel.canvasState.tool == .redaction, dragRectRole == rectRole,

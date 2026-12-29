@@ -84,7 +84,7 @@ struct Callout: Codable, Equatable {
     var arrowEnd: PointValue
 }
 
-/// 移動先をピクセルでなくレイアウト関係で指定する（docs/spec/07 案C）。
+/// 移動先をピクセルでなくレイアウト関係で指定する。
 /// `destinationRect` の代替または補足。LLM はコードで作業するため関係指定の方が頑健なことがある。
 struct DestinationAnchor: Codable, Equatable {
     /// 移動先の配置関係。schema の placement enum と raw 値を一致させる。
@@ -108,7 +108,7 @@ struct DestinationAnchor: Codable, Equatable {
     var placement: Placement
 }
 
-/// 移動の変位（画像ピクセル）。dx>0=右, dy>0=下（docs/spec/07）。
+/// 移動の変位（画像ピクセル）。dx>0=右, dy>0=下。
 /// `destinationRect` があれば中心差分から導出する、描画／Markdown 用の値。
 struct MoveDelta: Codable, Equatable {
     var dx: CGFloat
@@ -152,7 +152,7 @@ struct NumericDelta: Codable, Equatable {
     var unit: String
 }
 
-/// `type=behavior` の振る舞い／インタラクション意図を構造化して保持する（docs/spec/07）。
+/// `type=behavior` の振る舞い／インタラクション意図を構造化して保持する。
 /// 視覚変更ではなく「どのイベントで・どの条件のとき・何が起きるか」を LLM 可読に渡す。
 /// 純粋なアプリ全体ロジック設計はスコープ外（自由文 `note` に委ねる）。
 struct BehaviorSpec: Codable, Equatable {

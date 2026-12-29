@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// SheetRenderer の shape 分岐と Zoomed Details セクションのリグレッションテスト（docs/spec/05 / 09）。
+/// SheetRenderer の shape 分岐と Zoomed Details セクションのリグレッションテスト。
 final class SheetRendererZoomTests: XCTestCase {
 
     // MARK: - Fixture helpers (same approach as SheetRendererTests)

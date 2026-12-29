@@ -8,7 +8,7 @@ extension ProjectViewModel {
     var conformancePassEnabled: Bool { featureFlags.conformancePass }
 
     /// 現在のドキュメントで Conformance Pass を実行できるか。variants モードは未対応
-    /// （docs/spec/16。全パネルが role=.source のため baseline が任意のパネルに解決され、
+    /// （全パネルが role=.source のため baseline が任意のパネルに解決され、
     /// 誤った採点結果を書き込んでしまう）。UI 表示と実行の両方をこれでゲートする。
     var conformancePassAvailable: Bool { featureFlags.conformancePass && project.mode != .variants }
 
@@ -245,7 +245,7 @@ extension ProjectViewModel {
 
         // 1. 現ラウンドをスナップショット（解決/残差の集計付き）。
         let resolvedCount = project.verdicts.filter { $0.verdict == .satisfied }.count
-        // 保存値も出力と同じ numeric-aware 順（A2 → A10）にする（schema / spec 15）。
+        // 保存値も出力と同じ numeric-aware 順（A2 → A10）にする（schema）。
         let residualIDs = VerifyContract.sortedAnnotationIDs(project.verdicts
             .filter { $0.verdict == .violated || $0.verdict == .unclear }
             .map(\.annotationID))
@@ -288,7 +288,7 @@ extension ProjectViewModel {
             // 同じく破棄し、新しい画像対へ引き継がない。旧候補はラウンド全体の Undo で戻る。
             project.diffGroups = []
         case .variants:
-            // Conformance Pass は variants モード未対応(docs/spec/16)。画像昇格は行わない。
+            // Conformance Pass は variants モード未対応。画像昇格は行わない。
             break
         }
 

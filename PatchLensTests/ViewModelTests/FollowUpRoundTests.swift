@@ -212,7 +212,7 @@ final class FollowUpRoundTests: XCTestCase {
         ]
         let md = try MarkdownRenderer().render(project: project, imageSize: CGSize(width: 100, height: 100))
         XCTAssertTrue(md.contains("Carried over from the previous round: A1 (removed), A1."),
-                      "削除済み注釈の内部 ID を生存注釈の表示ラベルと区別する（spec/15 §ラウンド履歴の参照）")
+                      "削除済み注釈の内部 ID を生存注釈の表示ラベルと区別する")
     }
 
     private func followUpAnnotation(_ id: String) -> Annotation {

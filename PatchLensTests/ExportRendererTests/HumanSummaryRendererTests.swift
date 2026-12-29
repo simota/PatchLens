@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 人間向け `human_summary.md` レンダラの最小カバレッジ（docs/spec/18）。
+/// 人間向け `human_summary.md` レンダラの最小カバレッジ。
 /// 詳細な golden / 文体マッピングは専用テストでカバーする。
 final class HumanSummaryRendererTests: XCTestCase {
 
@@ -135,7 +135,7 @@ final class HumanSummaryRendererTests: XCTestCase {
 
     // MARK: - Notes
 
-    /// note は「補足」章にだけ 1 回書き、「変更詳細」へ変更として重複させない（spec/18 §章構成）。
+    /// note は「補足」章にだけ 1 回書き、「変更詳細」へ変更として重複させない。
     func testNoteIsListedOnceUnderSupplement() throws {
         var project = ProjectDocument.empty()
         project.annotations = [
@@ -227,7 +227,7 @@ final class HumanSummaryRendererTests: XCTestCase {
         XCTAssertTrue(md.contains("- 優先度: 高 1 / 中 1 / 低 1"))
     }
 
-    // MARK: - Single instruction field (docs/spec/18)
+    // MARK: - Single instruction field
 
     /// 単一 instruction を日本語で書けば人間向け本文・概要にそのまま使われる。
     func testJapaneseInstructionUsedDirectly() throws {
@@ -296,7 +296,7 @@ final class HumanSummaryRendererTests: XCTestCase {
 
     // MARK: - Variants
 
-    /// 版別に上書きした指示文は、instructions.md と同じく版ラベル付きで出す（docs/spec/16 出力時の優先順位）。
+    /// 版別に上書きした指示文は、instructions.md と同じく版ラベル付きで出す。
     func testVariantInstructionOverridesAreListedByLabel() throws {
         var project = ProjectDocument.empty(mode: .variants)
         project.images = [

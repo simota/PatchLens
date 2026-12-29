@@ -23,7 +23,7 @@ final class LiveDiagnosticsTests: XCTestCase {
     func testCleanProjectHasNoDiagnostics() {
         let vm = makeVM()
         // 指示文ありの確定注釈は empty-instruction を出さない。
-        // doNotChange 制約を 1 件含める（無いと spec 09 の no-constraint(info) が正当に発火するため、
+        // doNotChange 制約を 1 件含める（無いと no-constraint(info) が正当に発火するため、
         // 「整合的なプロジェクト」の模範形は変更禁止領域も表明している）。重ならない位置に置き
         // constraint-conflict を避ける。
         vm.project.annotations = [

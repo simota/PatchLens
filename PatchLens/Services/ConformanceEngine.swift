@@ -42,7 +42,7 @@ struct ConformanceEngine {
     /// 全注釈を採点する。`change` 注釈と `doNotChange` 注釈の両方を対象にする。
     /// rect を持たない注釈はスキップする（採点できない）。
     /// `type=note`（`doNotChange=false`）は非アクションの文脈共有で、エージェントの実装対象では
-    /// ない（docs/spec/07）。single で change として採点すると、正しく手を付けなかった領域が
+    /// ない。single で change として採点すると、正しく手を付けなかった領域が
     /// violated になり、隣接変更で領域が変われば satisfied → 次ラウンドで doNotChange へ昇格して
     /// しまうため、採点対象から外す。
     /// `mode` は baseline を解決したプロジェクトのモード。単独利用では注釈のモードに従う。
@@ -135,7 +135,7 @@ struct ConformanceEngine {
     /// この非対称により、どちら向きの偽 `.violated` も出さない（never-false-violated）。
     typealias ChangeRatios = (raw: Double, filtered: Double)
 
-    /// スケール差の上限キャップ（§1.5）。`1/maxScaleRatio < s < maxScaleRatio` の外は
+    /// スケール差の上限キャップ。`1/maxScaleRatio < s < maxScaleRatio` の外は
     /// 補間が信頼できないため採点を放棄して `.unclear` に倒す。標準 Retina（s=2.0）は内側。
     static let maxScaleRatio: Double = 2.5
 
@@ -146,7 +146,7 @@ struct ConformanceEngine {
         // ガードレール 1: アライメント信頼度不足は無条件に unclear。FIRST のまま。
         guard confidence >= AlignmentEstimator.minimumConfidence else { return .unclear }
 
-        // ガードレール 1.5: スケール差キャップ（§1.5）。`1/maxScaleRatio < s < maxScaleRatio`
+        // ガードレール: スケール差キャップ。`1/maxScaleRatio < s < maxScaleRatio`
         // の外（s=0.4 や s=3.0 など極端な差）は補間が信頼できないため unclear。
         // キャップ内なら scale-aware resampling が等寸ペアを作り changedPixelRatio で採点する
         // （resample 失敗・重なり喪失は changedPixelRatio が nil を返し下のガードレール 1b で unclear）。
@@ -221,12 +221,12 @@ struct ConformanceEngine {
             )
         }
 
-        // s≠1.0: scale-aware path（§1.5）。
+        // s≠1.0: scale-aware path。
         // ----- 座標規約（AlignmentEstimator 由来）-----
         // alignment.scale = verify 密度 / baseline 密度（verify は scale× 密）。
         // alignment.offset は baseline 実ピクセル単位の平行移動で、規約
         //   baseline(x,y) ↔ verify((x − offset)·scale)  ＝  verify 原点 = scale·(baseline 原点 − offset)
-        // に一般化される（§15 step1 の同倍率規約 baseline(p)↔verify(p−offset) を scale で拡張）。
+        // に一般化される（同倍率規約 baseline(p)↔verify(p−offset) を scale で拡張）。
         // よって baseline 領域 w を verify 側へ写すと領域は scale·w（verify ピクセル）になる。
         return try await scaledChangedPixelRatio(
             baseRect: baseRect, requestedArea: requestedArea,
@@ -274,7 +274,7 @@ struct ConformanceEngine {
         return try await diffRatio(baseCrop: baseCrop, verifyCrop: verifyCrop)
     }
 
-    /// scale-aware 採点（§1.5, judge CRITICAL-1 修正版）。
+    /// scale-aware 採点。
     ///
     /// **単一の共有 sub-pixel registration** を使う。verify 窓と baseline 窓を独立に丸めると
     /// （旧実装）両者の幅比が scale からずれ、resample の per-output cellwidth が scale と一致しなくなり、
@@ -432,7 +432,7 @@ struct ConformanceEngine {
         return (baseCrop, verifyCrop)
     }
 
-    // MARK: - Resampling (§1.5 scale-aware, shared sub-pixel registration)
+    // MARK: - Resampling (scale-aware, shared sub-pixel registration)
 
     /// verify CGImage を `outputWidth × outputHeight` の baseline 寸法へ resample する。
     /// **単一の共有アフィン**を CTM に設定し、出力セル j のサンプル verify 座標が厳密に

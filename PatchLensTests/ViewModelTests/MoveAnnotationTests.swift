@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// moveAnnotation のビュー座標デルタ → 画像座標変換テスト（docs/spec/07 / 10）。
+/// moveAnnotation のビュー座標デルタ → 画像座標変換テスト。
 final class MoveAnnotationTests: XCTestCase {
 
     // MARK: - identity mapper
@@ -78,8 +78,7 @@ final class MoveAnnotationTests: XCTestCase {
     // MARK: - beforeRect / afterRect はパネル単位で独立に移動する
 
     /// beforeAfter の rect 移動は掴んだパネル（rectRole）の rect だけが動き、もう片方は不変。
-    /// パネルごとに画像サイズ＝座標系が異なるため、片パネルの delta を両 rect に適用しない
-    /// （docs/spec/06 のパネル座標系独立）。
+    /// パネルごとに画像サイズ＝座標系が異なるため、片パネルの delta を両 rect に適用しない。
     @MainActor
     func testMoveAnnotation_BeforeAfterRects_MovesOnlyGrabbedPanelRect() {
         let vm = ProjectViewModel()
@@ -133,7 +132,7 @@ final class MoveAnnotationTests: XCTestCase {
         XCTAssertEqual(moved?.afterRect?.y ?? -1, afterRect.y + 5, accuracy: 0.001)
     }
 
-    // MARK: - Move tool: addMoveAnnotation (docs/spec/07)
+    // MARK: - Move tool: addMoveAnnotation
 
     /// move ツールのドラッグで source/destination/delta が画像座標で設定される。
     @MainActor

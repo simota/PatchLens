@@ -75,7 +75,7 @@ targets:
     dependencies:
       - target: PatchLens
 
-  # ヘッドレス `patchlens verify` CLI（docs/spec/15「ヘッドレス verify コントラクト」）。
+  # ヘッドレス `patchlens verify` CLI。
   # 採点コア（Models / Persistence の ProjectStore / Services の Alignment・Conformance・Diff
   # エンジンと、CLI・GUI 共有オーケストレーション ConformancePassRunner・VerifyContract・
   # HeadlessVerifyRunner）は PatchLens アプリターゲットと同じソースファイルを共有コンパイルする
@@ -95,7 +95,7 @@ targets:
       - path: PatchLens/Services/ConformancePassRunner.swift
       - path: PatchLens/Services/VerifyContract.swift
       - path: PatchLens/Services/HeadlessVerifyRunner.swift
-      # `patchlens report` / `patchlens instructions`（docs/spec/23）。照合と契約の本文生成はアプリと共有する。
+      # `patchlens report` / `patchlens instructions`。照合と契約の本文生成はアプリと共有する。
       - path: PatchLens/Services/AgentReportCheck.swift
       - path: PatchLens/Services/AgentReportCLI.swift
       - path: PatchLens/Services/ContractPrintCLI.swift

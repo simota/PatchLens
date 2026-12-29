@@ -1,6 +1,6 @@
 import Foundation
 
-/// 未保存作業の自動退避と復元（docs/spec/21_crash_recovery.md）。
+/// 未保存作業の自動退避と復元。
 ///
 /// 状態遷移:
 /// - 未保存変更あり（`hasUnsavedChanges`）→ 編集が落ち着くたびに退避を更新する。

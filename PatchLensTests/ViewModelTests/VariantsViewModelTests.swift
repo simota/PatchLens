@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// variants モード（docs/spec/16）の ViewModel ロジックのユニットテスト。
+/// variants モードの ViewModel ロジックのユニットテスト。
 /// - variantRect 追加・更新・削除
 /// - 複数パネルへの同一注釈リンク（ID 連携）
 /// - パネル別 CoordinateMapper による座標系の独立性

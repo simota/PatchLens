@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Vision
 
-/// 画像の一部に表示されている文字列を、端末内（Vision）で読み取る（docs/spec/07 `visibleText`）。
+/// 画像の一部に表示されている文字列を、端末内（Vision）で読み取る（`visibleText`）。
 ///
 /// 画像はネットワークへ送らない。呼び出し側はマスク（Redaction）を適用した画像を渡し、
 /// 結果は `VisibleText.lines(from:excluding:)` でマスクに重なる行を捨ててから保存する。

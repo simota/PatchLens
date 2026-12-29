@@ -1,6 +1,6 @@
 import Foundation
 
-/// グローバル（プロジェクト全体）に効くデザイン方向性の指示（docs/spec/14）。
+/// グローバル（プロジェクト全体）に効くデザイン方向性の指示。
 /// ローカル注釈（rect スコープ）とは別レイヤーで、「丸っとモダン化」のような
 /// 大域的な意図を、参照スタイル＋トークン差分＋スコープ＋受入基準に構造化する。
 /// AI が再デザインするのではなく、コーディングエージェントが実装できるブリーフへコンパイルする。
@@ -30,7 +30,7 @@ enum DirectiveType: String, Codable, CaseIterable {
     }
 }
 
-/// 参照デザインスタイルのプリセット（docs/spec/14 カタログ）。
+/// 参照デザインスタイルのプリセット。
 /// 各 case は組み込みレジストリ（displayName / character / tokenSignature / a11yCaution）を持ち、
 /// エクスポート時にキャラクターとトークン署名を出力できる。
 enum DesignStylePreset: String, Codable, CaseIterable {

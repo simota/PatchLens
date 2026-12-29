@@ -141,7 +141,7 @@ struct ToolbarView: View {
             if viewModel.conformancePassAvailable {
                 Button("Verify") { viewModel.isVerifyPanelPresented = true }
             }
-            // エージェントの「ID ごとの報告」を契約と照合する（docs/spec/23）。variants でも使える。
+            // エージェントの「ID ごとの報告」を契約と照合する。variants でも使える。
             Button("Check Agent Report\u{2026}") { viewModel.isAgentReportPresented = true }
                 .disabled(!viewModel.canCheckAgentReport)
                 .help(viewModel.canCheckAgentReport
@@ -516,7 +516,7 @@ struct ToolbarView: View {
                 ExportLocationStore().record(directory)
                 // Finder は自動では開かず、手渡しシートの Show in Finder から開く（シートが背面に隠れないように）。
                 viewModel.exportHandoff = ExportHandoff(project: exportedProject, result: result)
-                // 人間向け副産物だけの失敗は LLM 向け Export を巻き添えにしない（spec/18）ので、
+                // 人間向け副産物だけの失敗は LLM 向け Export を巻き添えにしないので、
                 // ブロッキングの exportErrorMessage アラートではなく、EditorView の一時トースト
                 // （lastExportWarningMessage）で非ブロッキング通知する。
                 if let humanReadableError = result.humanReadableError {

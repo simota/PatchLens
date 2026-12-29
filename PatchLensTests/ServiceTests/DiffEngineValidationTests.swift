@@ -41,7 +41,7 @@ final class DiffEngineValidationTests: XCTestCase {
         XCTAssertEqual(try DiffEngine().rawChangedPixelRatio(before: before, after: after, options: options), 1)
     }
 
-    /// 透過画素は白背景に合成してから比べる（docs/spec/08 Step 1 / Step 3）。
+    /// 透過画素は白背景に合成してから比べる。
     /// 透過 PNG と白背景のスクショは見た目が同じなので、変更候補にも変更画素にもならない。
     func testTransparentPixelsCompareAsCompositedOntoWhite() async throws {
         let transparent = try makeTransparentImage()

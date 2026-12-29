@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// §1.5 scale-aware resampling の回帰 + 不変条件テスト。
+/// scale-aware resampling の回帰 + 不変条件テスト。
 ///
 /// 製品上の #1 不変条件: **エンジンは決して偽陽性の `.violated` を出さない** — これは
 /// scale-aware resampling パス（Retina scale=2.0 を採点可能にする変更）でも破られてはならない。

@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import PatchLens
 
-/// 未保存作業の自動退避（docs/spec/21）の保存領域。ユーザーのファイルには書き込まず、
+/// 未保存作業の自動退避の保存領域。ユーザーのファイルには書き込まず、
 /// 退避領域だけで project.json と画像を自己完結させることを確認する。
 final class RecoveryStoreTests: XCTestCase {
     private let fileManager = FileManager.default

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// 画面上の文字（`visibleText`）の編集と、画像からの読み取り（docs/spec/07）。
+/// 画面上の文字（`visibleText`）の編集と、画像からの読み取り。
 extension ProjectViewModel {
     /// Inspector の複数行入力（1 行 = 1 要素）から更新する。空なら削除。
     func updateVisibleText(editorText text: String, for id: Annotation.ID) {

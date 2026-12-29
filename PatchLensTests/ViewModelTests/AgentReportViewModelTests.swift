@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// Check Agent Report の ViewModel 側（docs/spec/23）: 有効化、下書きの保持範囲、書き出し後の番号の食い違いの警告。
+/// Check Agent Report の ViewModel 側: 有効化、下書きの保持範囲、書き出し後の番号の食い違いの警告。
 final class AgentReportViewModelTests: XCTestCase {
 
     private func change(_ id: String, doNotChange: Bool = false, status: AnnotationStatus = .confirmed) -> Annotation {

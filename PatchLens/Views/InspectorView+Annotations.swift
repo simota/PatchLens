@@ -64,8 +64,8 @@ extension InspectorView {
         }
 
         // 構造化項目（Do Not Change・文言・数値デルタ・移動先・振る舞い）から指示文を下書きする。
-        // 指示文が空のときだけ、文を先に見せ、押したときだけ書き込む（手入力と同じ規則。
-        // docs/spec/07「指示文の下書き」）。入力済みの文は上書きを勧めない。
+        // 指示文が空のときだけ、文を先に見せ、押したときだけ書き込む（手入力と同じ規則）。
+        // 入力済みの文は上書きを勧めない。
         if annotation.shape != .text,
            instruction.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            let draft = viewModel.instructionDraft(for: annotation.id) {
@@ -127,7 +127,7 @@ extension InspectorView {
                 }
             }
 
-            // before / after は copy・replace で必須相当、layout・style で推奨（docs/spec/07 の type 表）。
+            // before / after は copy・replace で必須相当、layout・style で推奨。
             // 他の type でも値が残っていれば出力されるため、見えない値を書き出さないよう表示して編集・消去できるようにする。
             if ([.copy, .replace, .layout, .style] as [AnnotationType]).contains(current.type) || current.before != nil || current.after != nil {
                 copyTextRows(for: annotation, isRequired: current.type == .copy || current.type == .replace)
@@ -179,7 +179,7 @@ extension InspectorView {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// move 注釈の移動先サマリー（読み取り専用）と解除ボタン（docs/spec/07）。
+    /// move 注釈の移動先サマリー（読み取り専用）と解除ボタン。
     @ViewBuilder
     private func moveDestinationRows(for annotation: Annotation) -> some View {
         let current = currentAnnotation(for: annotation.id) ?? annotation
@@ -232,7 +232,7 @@ extension InspectorView {
     }
 
     /// 領域内に表示されている文字（1 行 = 1 要素）。エージェントがソースコードを検索して対象を見つける手がかり。
-    /// 「Read from Image」は端末内で読み取り、マスクした部分の文字は使わない（docs/spec/07）。
+    /// 「Read from Image」は端末内で読み取り、マスクした部分の文字は使わない。
     @ViewBuilder
     private func visibleTextRows(for annotation: Annotation) -> some View {
         let isReading = viewModel.readingVisibleTextIDs.contains(annotation.id)
@@ -273,7 +273,7 @@ extension InspectorView {
     }
 
     /// コード上の手がかり（1 行 = 1 件、`file:` / `component:` / `selector:` / `route:` を前置）。
-    /// 種類を省いた行は推定し、欄を離れると `種類: 値` の形で表示し直す（docs/spec/07）。
+    /// 種類を省いた行は推定し、欄を離れると `種類: 値` の形で表示し直す。
     @ViewBuilder
     private func codeHintRows(for annotation: Annotation) -> some View {
         IMEStableTextField("Code hints (one per line)", text: Binding {

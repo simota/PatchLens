@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// SheetRenderer の Correspondence 描画テスト（docs/spec/17）。
+/// SheetRenderer の Correspondence 描画テスト。
 /// variants モードで 2 パネルを持つプロジェクトで non-nil CGImage が返ることを検証する。
 final class SheetRendererCorrespondenceTests: XCTestCase {
 

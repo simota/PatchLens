@@ -6,8 +6,8 @@ extension ProjectViewModel {
     /// single モード（target）では `afterCropRect`、beforeAfter の before パネルでは
     /// `beforeCropRect`、after パネルでは `afterCropRect` に格納する（座標系はパネルごとに独立
     /// しているため、before パネルの座標を after の切り出し矩形にしてはならない）。
-    /// variants パネル（`.variant(key)`）では `variantCropRects` に格納する（docs/spec/16。
-    /// before/afterCropRect に入れると SheetRenderer+ZoomedDetails が別パネルの座標で切り出す）。
+    /// variants パネル（`.variant(key)`）では `variantCropRects` に格納する
+    /// （before/afterCropRect に入れると SheetRenderer+ZoomedDetails が別パネルの座標で切り出す）。
     @discardableResult
     func addZoomInset(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> ZoomInset {
         let viewRect = CGRect(

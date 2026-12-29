@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// spec/18 の補足が、全体方針・画像間の対応を落とさずレビュー担当者へ渡すことを確認する。
+/// human_summary.md の補足が、全体方針・画像間の対応を落とさずレビュー担当者へ渡すことを確認する。
 final class HumanSummarySupplementTests: XCTestCase {
     private let fixedDate = Date(timeIntervalSince1970: 1_750_000_000)
     private let referenceRect = RectValue(x: 10, y: 20, width: 120, height: 40)

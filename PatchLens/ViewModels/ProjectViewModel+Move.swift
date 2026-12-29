@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Move annotations (docs/spec/07)
+// MARK: - Move annotations
 extension ProjectViewModel {
     /// move ツールのドラッグ（移動元→移動先）から move 注釈を新規作成する。
     /// 移動元は始点中心の既定矩形（画像座標 48×32）、移動先は同寸で終点中心。`moveDelta` を導出する。
@@ -75,14 +75,13 @@ extension ProjectViewModel {
 
     /// この役割のパネルに move の移動先 ghost（+ コネクタ矢印・`A→` バッジ）を描いてよいか。
     ///
-    /// `destinationRect`/`moveDelta` は注釈に 1 組しか持てず（docs/spec/07 では single モード
-    /// 専用）、設定・再計算したパネルの画像座標系に載っている。パネルごとの座標系は独立
-    /// （docs/spec/06）なので、「source 中心 + delta ≒ destination 中心」が成り立つ役割
+    /// `destinationRect`/`moveDelta` は注釈に 1 組しか持てず（single モード専用）、設定・再計算したパネルの画像座標系に載っている。パネルごとの座標系は独立なので、
+    /// 「source 中心 + delta ≒ destination 中心」が成り立つ役割
     /// だけが同一座標系にある。それ以外のパネルへ描くと解像度の異なる空間へ矩形を
     /// 投影してしまい、ghost・矢印・Δ ラベルが無関係な位置に着地する。
     /// 旧形式などで delta が省略されている場合は、全パネルを通じて移動元が一つのときだけ
     /// そのパネルへ帰属させる。複数の移動元からは所有パネルを推測しない。
-    /// destination を役割/パネル単位で持たせるには、先に docs/spec/07 と
+    /// destination を役割/パネル単位で持たせるには、先に
     /// docs/schemas/annotation.schema.json の改訂が要る（スキーマ判断）。
     func moveDestinationApplies(to annotation: Annotation, for role: AnnotationRectRole) -> Bool {
         guard annotation.type == .move,

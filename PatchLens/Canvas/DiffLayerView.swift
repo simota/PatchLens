@@ -2,7 +2,7 @@ import SwiftUI
 
 /// DiffEngine が抽出した差分候補をハイライト表示するレイヤー。
 /// `single` モードは `afterRect ?? beforeRect`、`beforeAfter` モードは before/after
-/// パネルでそれぞれ `beforeRect` / `afterRect` を描画する（docs/spec/06）。
+/// パネルでそれぞれ `beforeRect` / `afterRect` を描画する。
 struct DiffLayerView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     let mapper: CoordinateMapper
@@ -62,7 +62,7 @@ struct DiffLayerView: View {
         case .target: return group.afterRect ?? group.beforeRect
         case .before: return group.beforeRect
         case .after: return group.afterRect
-        case .variant: return nil  // variants パネルでは DiffGroup は使わない（docs/spec/16）。
+        case .variant: return nil  // variants パネルでは DiffGroup は使わない。
         }
     }
 }

@@ -1,14 +1,14 @@
 import Foundation
 import CoreGraphics
 
-/// 人間向けレビュー用 `human_summary.md` を生成する Markdown レンダラ（docs/spec/18）。
+/// 人間向けレビュー用 `human_summary.md` を生成する Markdown レンダラ。
 ///
 /// 既存 `MarkdownRenderer`（LLM 向け `instructions.md`）と並列クラス：
 /// 同じ `ProjectDocument` を入力に取り、出力テンプレートだけが違う。`if humanReadable` 分岐を
-/// 既存クラスに混ぜず、文体マッピング（spec/18 §文体ガイド）をこちらに集約することで
+/// 既存クラスに混ぜず、文体マッピングをこちらに集約することで
 /// テスト容易性と文体の純度を保つ。
 ///
-/// 章構成（spec/18 §章構成）:
+/// 章構成:
 /// 1. タイトル + 更新日時 / モード / 画面
 /// 2. 概要（goal）
 /// 3. サマリー（件数 / type 別内訳 / 優先度 / 保護領域 / Correspondence）
@@ -160,14 +160,14 @@ struct HumanSummaryRenderer {
         lines.append("## 変更詳細")
         lines.append("")
 
-        // note は変更依頼ではなく「補足」章に書く（spec/18 §章構成）。ここにも含めると同じメモが 2 回出る。
+        // note は変更依頼ではなく「補足」章に書く。ここにも含めると同じメモが 2 回出る。
         let changeAnnotations = project.annotations.filter {
             $0.status == .confirmed && !$0.doNotChange && $0.type != .note
         }
         let sorted = MarkdownRenderer.sortedChangeAnnotations(changeAnnotations)
 
         guard !sorted.isEmpty else {
-            // confirmed 0 件は spec/18 §エラー処理：1 行で空表記、Diagnostics は `empty-human-summary`。
+            // confirmed 0 件は 1 行で空表記、Diagnostics は `empty-human-summary`。
             lines.append("変更項目はありません。")
             lines.append("")
             return
@@ -185,7 +185,7 @@ struct HumanSummaryRenderer {
     }
 
     /// 「### 変更 N — <type 日本語> (Aid)」見出しと本文・現状/目標・優先度・座標 <details> を 1 注釈ぶん書き出す。
-    /// 見出しは type ラベルのみに簡潔化し、本文（instruction）は直後の箇条書き先頭に置く（重複排除、spec/18 P3）。
+    /// 見出しは type ラベルのみに簡潔化し、本文（instruction）は直後の箇条書き先頭に置く（重複排除）。
     /// `label`: 注釈の表示ラベル（`A1..An`）。見出しの参照記号に使う。
     /// `variantLabels`: variant キー → ユーザー設定ラベル（座標行の版表記に使う）。
     /// `variantOverrides`: 版別に上書きした指示文（instructions.md と同じ規則で選んだもの）。
@@ -206,13 +206,13 @@ struct HumanSummaryRenderer {
             lines.append("- _(指示文が未入力)_")
         }
 
-        // variants: 版別に上書きした指示文（docs/spec/16 出力時の優先順位 `variantInstructions[key]` > `instruction`）。
+        // variants: 版別に上書きした指示文（優先順位 `variantInstructions[key]` > `instruction`）。
         // instructions.md と同じく、variants モードで版別 rect がある注釈だけに出す。
         for variantOverride in variantOverrides {
             lines.append("- \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
         }
 
-        // move は 1 行圧縮 + Δ 併記（spec/18 §move 注釈の自然文化）。
+        // move は 1 行圧縮 + Δ 併記。
         if annotation.type == .move {
             if let moveLine = moveSentence(annotation: annotation) {
                 lines.append("- \(moveLine)")
@@ -253,7 +253,7 @@ struct HumanSummaryRenderer {
         // 優先度
         lines.append("- 優先度：\(localizer.priorityJa(annotation.priority))")
 
-        // 座標は <details> 折りたたみに退避（spec/18 §文体ガイド「座標表現」）。
+        // 座標は <details> 折りたたみに退避。
         let coordLines = coordinateLines(annotation: annotation, variantLabels: variantLabels)
         if !coordLines.isEmpty {
             lines.append("")
@@ -268,7 +268,7 @@ struct HumanSummaryRenderer {
         lines.append("")
     }
 
-    /// move 注釈の 1 行サマリー（spec/18 §move 注釈の自然文化）。
+    /// move 注釈の 1 行サマリー。
     /// `destinationRect` がある場合は Δ を併記。`destinationAnchor` があればアンカー文も書く
     ///（rect と併用されていても落とさない。instructions.md / annotations.json は両方を出す）。
     private func moveSentence(annotation: Annotation) -> String? {
@@ -319,13 +319,13 @@ struct HumanSummaryRenderer {
         return result
     }
 
-    /// `x=660, y=520, 幅 360, 高さ 48 (Image Coordinate)` 形式（spec/18 §文体ガイド 例）。
+    /// `x=660, y=520, 幅 360, 高さ 48 (Image Coordinate)` 形式。
     /// 座標は切り捨てではなく四捨五入でピクセル整数化する（MarkdownRenderer と同じ規約）。
     private func rectJa(_ r: RectValue) -> String {
         "x=\(Int(r.x.rounded())), y=\(Int(r.y.rounded())), 幅 \(Int(r.width.rounded())), 高さ \(Int(r.height.rounded())) (Image Coordinate)"
     }
 
-    /// Double を整数なら整数で、それ以外は小数で表記する（spec/09 ヒューマンリーダブル変換）。
+    /// Double を整数なら整数で、それ以外は小数で表記する。
     private func formatDouble(_ value: Double) -> String {
         Int(exactly: value).map { String($0) } ?? String(value)
     }
@@ -370,7 +370,7 @@ struct HumanSummaryRenderer {
             if let hints = codeHintsJa(c.codeHints) {
                 lines.append("  - コード上の手がかり：\(hints)")
             }
-            // 版別に上書きした不変指示（docs/spec/16 の優先順位は constraint にも効く）。
+            // 版別に上書きした不変指示（版別指示の優先順位は constraint にも効く）。
             for variantOverride in MarkdownRenderer.variantInstructionOverrides(for: c, in: project) {
                 lines.append("  - \(MarkdownRenderer.listItemText(variantOverride.label))：\(oneLine(variantOverride.instruction))")
             }

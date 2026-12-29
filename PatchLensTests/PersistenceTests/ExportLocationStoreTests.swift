@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// 直近の Export 先の記憶（ExportLocationStore, docs/spec/09 §出力先の記憶）。
+/// 直近の Export 先の記憶（ExportLocationStore）。
 final class ExportLocationStoreTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!

@@ -155,7 +155,7 @@ struct ReadabilityHUDView: View {
 }
 
 /// 診断の重大度の表示表現。HUD と Visual Preflight が同じ記号と色を使い、
-/// 色だけでなく記号の形でも重大度を区別できるようにする（docs/spec/14）。
+/// 色だけでなく記号の形でも重大度を区別できるようにする。
 extension ReadabilityDiagnostics.Severity {
     var symbolName: String {
         switch self {

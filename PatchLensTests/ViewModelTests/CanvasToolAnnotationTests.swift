@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// arrow / text ツールと ZoomInset 操作のリグレッションテスト（docs/spec/07 / 10）。
+/// arrow / text ツールと ZoomInset 操作のリグレッションテスト。
 final class CanvasToolAnnotationTests: XCTestCase {
 
     // MARK: - Shape backward-compat: JSON without "shape" key decodes as .rect
@@ -603,7 +603,7 @@ final class CanvasToolAnnotationTests: XCTestCase {
         XCTAssertNil(vm.selectedAnnotationID, "マスク選択時は注釈選択をクリアする")
     }
 
-    /// 他のパネルに向けたマスクは、そのパネル以外のロールでは無視する（docs/spec/07 画像ごとのマスク）。
+    /// 他のパネルに向けたマスクは、そのパネル以外のロールでは無視する。
     @MainActor
     func testAdoptSelectToolIfObjectTapped_OtherPanelMask_IgnoresRedaction() {
         let vm = ProjectViewModel()

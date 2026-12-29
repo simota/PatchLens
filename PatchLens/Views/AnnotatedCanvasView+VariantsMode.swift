@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - variants モード（N パネル横並び, docs/spec/16）
+// MARK: - variants モード（N パネル横並び）
 extension AnnotatedCanvasView {
     /// variants モード: variantAssets 順に N パネル横並び表示。
     /// 各パネルは自分の画像サイズ基準で独立した CoordinateMapper を持つ（座標系絶対分離）。
@@ -95,7 +95,7 @@ extension AnnotatedCanvasView {
             AnnotationLayerView(mapper: mapper, rectRole: rectRole)
             // ZoomInset マーカー: この variant の cropRect のみ描く（座標系はパネルごとに独立）。
             ZoomInsetLayerView(mapper: mapper, rectRole: rectRole)
-            // ぼかしマスク: この版の画像に向けたマスク（と全画像向けのマスク）を描く（docs/spec/07）。
+            // ぼかしマスク: この版の画像に向けたマスク（と全画像向けのマスク）を描く。
             RedactionLayerView(mapper: mapper, inProgressRect: redactionInProgress, panel: variantRef)
             // Relation コネクタ: このパネルに variantRect を持つ注釈同士の関係を描く。
             RelationLayerView(mapper: mapper, rectRole: rectRole)
@@ -138,7 +138,7 @@ extension AnnotatedCanvasView {
     ///   選択なし / single 注釈選択中は新規 variants 注釈を作成する。
     /// - `.select` ツール: ヒットした variantRect を選択。
     private func variantPanelGesture(variantKey: String, mapper: CoordinateMapper, hasImage: Bool) -> some Gesture {
-        // マスクはこの版の画像だけに適用する（docs/spec/07）。
+        // マスクはこの版の画像だけに適用する。
         let maskPanel = viewModel.maskImageRef(for: .variant(key: variantKey))
         return DragGesture(minimumDistance: 0)
             .onChanged { value in

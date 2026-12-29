@@ -98,7 +98,7 @@ final class JSONRendererTests: XCTestCase {
         XCTAssertNotNil(a1["rect"], "rect must be present (existing field)")
     }
 
-    // MARK: - Move annotation fields (docs/spec/09)
+    // MARK: - Move annotation fields
 
     func testMoveAnnotationEmitsDestinationFields() throws {
         let move = Annotation(

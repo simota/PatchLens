@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Variant Panels セクション（docs/spec/16）
+// MARK: - Variant Panels セクション
 extension InspectorView {
     @ViewBuilder
     var variantPanelsSectionBody: some View {

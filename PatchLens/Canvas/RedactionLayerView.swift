@@ -2,8 +2,8 @@ import SwiftUI
 
 /// ぼかしマスク領域（Redaction）をキャンバス上にプレビュー描画するレイヤー。
 /// エクスポート時のガウシアンブラーは ExportRenderer が担うため、ここは視覚的な
-/// 「マスクがかかっている」インジケーターを提供するに留める（docs/spec/07）。
-/// 色のみで意味を伝えず、必ず M プレフィックスの ID バッジを併記する（docs/spec/05）。
+/// 「マスクがかかっている」インジケーターを提供するに留める。
+/// 色のみで意味を伝えず、必ず M プレフィックスの ID バッジを併記する。
 struct RedactionLayerView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     let mapper: CoordinateMapper

@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// バッジ衝突回避ヘルパー（docs/spec/05・spec/18 P4）の単体テスト。
+/// バッジ衝突回避ヘルパーの単体テスト。
 final class BadgeLayoutTests: XCTestCase {
 
     func testOutsideBadgeRectPrefersTopLeftOutsideTarget() {

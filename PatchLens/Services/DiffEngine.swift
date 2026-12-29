@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 差分検出パラメータ（docs/spec/08 の推奨初期値）。
+/// 差分検出パラメータの既定値。
 struct DiffOptions {
     var colorThreshold: Double = 24
     var alphaThreshold: Double = 0.05
@@ -127,7 +127,7 @@ struct DiffEngine {
             ) else {
                 throw PatchLensError.diffFailed
             }
-            // アルファを白背景に合成してから比較する（docs/spec/08 Step 1 / Step 3）。
+            // アルファを白背景に合成してから比較する。
             // 0 初期化のまま描くと透過画素が (0,0,0,0) になり、透過 PNG と白背景のスクショの
             // ように見た目が同じ組でも全面が変更扱いになる（未変更の doNotChange が偽 `.violated`）。
             let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)

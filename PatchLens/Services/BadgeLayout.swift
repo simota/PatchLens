@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 出力画像のバッジ衝突回避ヘルパー（docs/spec/05・spec/18、P4/C1）。
+/// 出力画像のバッジ衝突回避ヘルパー（P4/C1）。
 ///
 /// 同一/近接 `targetRect` の注釈で ID バッジが重なり片方が隠れる問題を解決する。
 /// 1 回の描画パス内で `placed` 矩形を共有し、`desired` が既存矩形と交差する間だけ

@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - Design Direction (docs/spec/14)
+// MARK: - Design Direction
 extension ProjectViewModel {
-    /// グローバルデザイン指示を設定する。プロジェクトに最大1つ（docs/spec/14）。
+    /// グローバルデザイン指示を設定する。プロジェクトに最大1つ。
     /// 既に存在する場合は何もせず既存 ID を返す。
     @discardableResult
     func addDirective() -> String {

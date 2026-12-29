@@ -241,7 +241,7 @@ final class ConformanceGuardrailTests: XCTestCase {
                           "unscorable (out-of-bounds) region must never be false-violated")
     }
 
-    // MARK: - 2b. Scale guardrail: in-cap scale is now gradable (§1.5), never false .violated
+    // MARK: - 2b. Scale guardrail: in-cap scale is now gradable, never false .violated
 
     func testInvalidRegistrationValues_AreUnclearWithoutIntegerConversionTraps() async throws {
         let image = makeImage(width: 32, height: 32) { _, _ in self.blue }
@@ -311,7 +311,7 @@ final class ConformanceGuardrailTests: XCTestCase {
         }
     }
 
-    /// §1.5 scale-aware resampling 後の契約。推定器が高 confidence で cap 内 scale（1.05）を返すと、
+    /// scale-aware resampling 後の契約。推定器が高 confidence で cap 内 scale（1.05）を返すと、
     /// エンジンは verify クロップを baseline 寸法へ resample して採点する。同一内容 fixture では
     /// doNotChange 領域は `.satisfied`（旧契約の無条件 `.unclear` ではない）。
     /// 不変条件は維持: 決して偽陽性 `.violated` を出さない。
@@ -328,7 +328,7 @@ final class ConformanceGuardrailTests: XCTestCase {
             alignment: aligned(confidence: 0.95, scale: 1.05)
         )
         XCTAssertEqual(scaled.first?.verdict, .satisfied,
-                       "in-cap scale (1.05) over identical content is now gradable as .satisfied (§1.5)")
+                       "in-cap scale (1.05) over identical content is now gradable as .satisfied")
         XCTAssertNotEqual(scaled.first?.verdict, .violated,
                           "scale-aware resampling must never yield a false .violated")
 

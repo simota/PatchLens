@@ -1,7 +1,7 @@
 import Foundation
 
 /// エージェントの「ID ごとの報告」を、書き出した契約（instructions.md の `## When you are done`）と
-/// 照合する（docs/spec/23）。
+/// 照合する。
 ///
 /// instructions.md はエージェントに「A1, A2: 何を変えたか、または変えなかった理由」「A3: 触れていないことの確認」を
 /// ID ごとに報告するよう求める。この型はその返答の本文を読み、
@@ -157,7 +157,7 @@ extension AgentReportCheck {
 
     /// 契約（書き出しが報告を求める項目）を現在のプロジェクトから組み立て、報告文と照合する。
     /// 表示ラベルは現在の並び順から導出する。書き出し後に並べ替えた場合、エージェントが受け取った番号と
-    /// 食い違うため、書き出した時点の並びのまま照合すること（docs/spec/23）。
+    /// 食い違うため、書き出した時点の並びのまま照合すること。
     static func check(report: String, project: ProjectDocument) throws -> AgentReportCheck {
         let bytes = report.utf8.count
         guard bytes <= maximumReportBytes else { throw CheckError.reportTooLarge(bytes: bytes) }

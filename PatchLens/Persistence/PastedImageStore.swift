@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import os
 
-/// クリップボードから貼り付けた画像データを、取り込み元のファイルとして書き出す領域（docs/spec/22）。
+/// クリップボードから貼り付けた画像データを、取り込み元のファイルとして書き出す領域。
 ///
 /// PatchLens の画像取り込みはファイル（`ImageAsset.path`）を起点にしている。貼り付けた画像には
 /// 元ファイルが無いため、アプリ自身のコンテナ（App Sandbox 下の Application Support）へ PNG として

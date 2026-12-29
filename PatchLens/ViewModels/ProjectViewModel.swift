@@ -5,7 +5,7 @@ import CoreGraphics
 enum EditorMode {
     case single
     case beforeAfter
-    /// variants モード: variantAssets を N パネル横並びで表示する（docs/spec/16）。
+    /// variants モード: variantAssets を N パネル横並びで表示する。
     case variants
 }
 
@@ -22,7 +22,7 @@ enum CanvasTool: CaseIterable {
     case relation
     case pan
     case redaction
-    /// 画像をまたぐ「基準→対象」の対応を2段階で作成するツール（docs/spec/17）。
+    /// 画像をまたぐ「基準→対象」の対応を2段階で作成するツール。
     case correspondence
 
     /// 表示名とショートカットキーを1つの switch にまとめる。2つの switch に分かれていると、
@@ -79,7 +79,7 @@ enum CanvasTool: CaseIterable {
     /// の `rectRole != .target` ガード、+VariantsMode.swift の variantPanelGesture に該当ケースが
     /// 無いこと）ため、beforeAfter/variants では選べても何も作成できず操作が死んでしまう。
     /// redaction（マスク）は全モードで使える。before/after・variants では描いたパネルの画像だけに
-    /// 適用する（`Redaction.imageRef`, docs/spec/07）。
+    /// 適用する（`Redaction.imageRef`）。
     /// ここを唯一の判定源にし、ツールバーの活性制御とモード切替時のフォールバック
     /// （ProjectViewModel+Canvas.swift の `setEditorMode`）の両方から参照する。
     func isAvailable(in mode: EditorMode) -> Bool {
@@ -160,7 +160,7 @@ final class ProjectViewModel: ObservableObject {
     /// onChange で拾って一時トーストを表示し、表示側の責務でタイマー経過後に nil へ戻す。
     @Published var lastDeletedAnnotationLabel: String?
     /// 直近の Export で人間向け副産物（human_summary.md / human_annotated.png）だけが失敗した
-    /// ときの警告メッセージ。spec/18 の方針どおり LLM 向け Export 自体は成功しているため、
+    /// ときの警告メッセージ。LLM 向け Export 自体は成功しているため、
     /// ブロッキング alert ではなく EditorView の一時トーストで通知する（ToolbarView.exportPackage）。
     @Published var lastExportWarningMessage: String?
     /// 直近の Draft Missing Instructions の結果（書いた件数と、確認が残る件数）。EditorView の一時トーストで出す。
@@ -227,7 +227,7 @@ final class ProjectViewModel: ObservableObject {
     /// View ローカルの @State だと同じ失敗が呼び出し元によって別々の alert 状態に分かれてしまう
     /// ため、isDetectingDiffs と同様に VM 側で一本化する。
     @Published var diffErrorMessage: String?
-    /// 差分候補の統合対象として選択中の ID（docs/spec/08 Merge）。永続化・Undo 対象外の一時状態。
+    /// 差分候補の統合対象として選択中の ID。永続化・Undo 対象外の一時状態。
     /// 再検出・分割・ドキュメント切替で候補 ID が振り直されるため、使用時に現存する候補だけへ絞り込む。
     @Published var selectedDiffGroupIDs: Set<DiffGroup.ID> = []
     /// 直近の統合・分割の結果説明（例: 分割できなかった理由）。Results 欄に表示する一時状態。
@@ -261,7 +261,7 @@ final class ProjectViewModel: ObservableObject {
     /// asset.id（variants モード）。各 extension（Images/Diff/Variants/Conformance）から参照する。
     var imageCache: [String: CGImage]
     let imageImportService: ImageImportService
-    /// クリップボードから貼り付けた画像の書き出し先（docs/spec/22、+Paste.swift）。
+    /// クリップボードから貼り付けた画像の書き出し先（+Paste.swift）。
     let pastedImageStore: PastedImageStore
     let projectStore: ProjectStore
     /// 機能フラグ。Conformance Pass は `conformancePass` が ON のときのみ動作する。
@@ -278,7 +278,7 @@ final class ProjectViewModel: ObservableObject {
     /// variants モードでユーザーが操作中のパネルの variantKey。注釈作成時の対象パネルを示す。
     @Published var activeVariantKey: String?
 
-    /// 未保存作業の自動退避先（docs/spec/21）。nil なら退避しない（テスト・UI テストの既定）。
+    /// 未保存作業の自動退避先。nil なら退避しない（テスト・UI テストの既定）。
     let recoveryStore: RecoveryStore?
     /// 前回のセッションが残し、まだ復元か破棄かを決めていない退避データ。
     /// 決定までは自動退避を止め、前回の作業を今回の編集で上書きしない（+Recovery.swift）。
@@ -462,7 +462,7 @@ final class ProjectViewModel: ObservableObject {
     //
     // 注釈 ID は単調増加カウンタ（`project.annotationSeq`）で採番し、削除済み番号を再利用しない。
     // これにより外部ドキュメント（Issue / PR）が `A3` を参照しても別注釈に振り直されず、ID が
-    // プロジェクト寿命を通じて安定する（docs/spec/07・ID 安定性）。カウンタは decode 時に
+    // プロジェクト寿命を通じて安定する。カウンタは decode 時に
     // `max(永続値, 既存最大番号)` へ自己修復される。Int.max は最後の有効番号として保持し、
     // その後の作成 API は nil を返す。その他の ID（Z / R / D / C / M）は再利用可能。
 

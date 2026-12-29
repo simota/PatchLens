@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// Correspondence 作成・編集・削除の ViewModel ロジックのユニットテスト（docs/spec/17）。
+/// Correspondence 作成・編集・削除の ViewModel ロジックのユニットテスト。
 /// - 2段階作成（reference → target）の正常フロー
 /// - 自己参照（同一 ImageRef かつほぼ同一 rect）の拒否
 /// - ImageRef 判定（mode 別）

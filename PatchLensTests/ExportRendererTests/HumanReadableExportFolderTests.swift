@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// Human-readable mode の Export 全体回帰テスト（docs/spec/18）。
+/// Human-readable mode の Export 全体回帰テスト。
 /// LLM 向け既存出力は byte-identical を保ち、includeHumanReadable=true のときだけ追加生成される。
 final class HumanReadableExportFolderTests: XCTestCase {
 

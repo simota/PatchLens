@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// SheetRenderer / ExportRenderer.renderImage (default path) のテスト（docs/spec/05 / 09）。
+/// SheetRenderer / ExportRenderer.renderImage (default path) のテスト。
 final class SheetRendererTests: XCTestCase {
 
     // MARK: - Helpers (shared with MVPAcceptanceTests style)
@@ -109,7 +109,7 @@ final class SheetRendererTests: XCTestCase {
     // MARK: - SheetRenderer.render: text-shape annotations carry an ID badge
 
     /// shape=.text の注釈（instruction あり / 空の両方）が描画パスを通り、出力を生成すること。
-    /// 空 instruction でも ID バッジのみで描かれ、チップ描画を skip しても落ちない（docs/spec/05）。
+    /// 空 instruction でも ID バッジのみで描かれ、チップ描画を skip しても落ちない。
     func testSheetRenderer_TextShapeAnnotations_ProduceOutput() throws {
         let url = try makeFixturePNG(width: 800, height: 600)
         var project = sampleProject(imagePath: url.path)
@@ -381,7 +381,7 @@ final class SheetRendererTests: XCTestCase {
     // MARK: - Variants instruction overrides
 
     /// annotated.png の Change Instructions カードも版別の指示文を載せ、その分だけカードを伸ばす
-    /// （docs/spec/16 Change List。載せないと instructions.md が上書きした共通文だけが画像に残る）。
+    /// （載せないと instructions.md が上書きした共通文だけが画像に残る）。
     func testVariantInstructionOverridesExtendInstructionsCard() {
         var change = Annotation(id: "A1", type: .layout, mode: .variants,
                                 targetRect: nil, beforeRect: nil, afterRect: nil, callout: nil,

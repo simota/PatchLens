@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// `ambiguous-target` 診断の文面・重大度・対象（docs/spec/09）。ReadabilityDiagnostics は CoreText を使うため
+/// `ambiguous-target` 診断の文面・重大度・対象。ReadabilityDiagnostics は CoreText を使うため
 /// Linux の portable テストでは実行されない（まとまりの判定は CodeHintTests で Linux でも確認する）。
 final class CodeHintDiagnosticsTests: XCTestCase {
 

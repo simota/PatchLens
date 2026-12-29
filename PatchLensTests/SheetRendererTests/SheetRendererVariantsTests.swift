@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// SheetRenderer の variants モード分岐テスト（docs/spec/16）。
+/// SheetRenderer の variants モード分岐テスト。
 final class SheetRendererVariantsTests: XCTestCase {
 
     // MARK: - Fixture helpers

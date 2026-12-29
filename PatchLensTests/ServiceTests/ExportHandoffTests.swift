@@ -29,7 +29,7 @@ final class ExportHandoffTests: XCTestCase {
         return ExportHandoff(project: project, result: result, readText: { _ in nil })
     }
 
-    /// シートの Copy Image が annotated.png を指すこと（docs/spec/22）。
+    /// シートの Copy Image が annotated.png を指すこと。
     func testKeepsAnnotatedImagePathForCopyImage() {
         let h = handoff([annotation("A1")])
         XCTAssertEqual(h.annotatedImagePath.path, "/tmp/Exports/Sign-in polish_2026-10-28_1804/annotated.png")

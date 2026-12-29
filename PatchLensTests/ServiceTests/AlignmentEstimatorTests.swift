@@ -111,7 +111,7 @@ final class AlignmentEstimatorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(result.confidence, AlignmentEstimator.minimumConfidence)
     }
 
-    /// 透過画素は白背景に合成してから相関を取る（docs/spec/08）。黒に合成すると半透明の像は
+    /// 透過画素は白背景に合成してから相関を取る。黒に合成すると半透明の像は
     /// 全面が黒に潰れ、白背景の baseline との正しい位置合わせが低 confidence で捨てられる。
     func testRecoversOffsetWhenVerifyIsTranslucentOverWhite() throws {
         let w = 320, h = 240

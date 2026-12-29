@@ -1,8 +1,7 @@
 # `patchlens verify` golden fixtures
 
 These files pin the headless `patchlens verify` stdout contract
-(`docs/spec/15_conformance_pass.md` §「ヘッドレス verify コントラクト」,
-`docs/schemas/verify_result.schema.json`) end-to-end. Each `<scenario>.json` is the exact
+(`docs/schemas/verify_result.schema.json`) end-to-end. Each `<scenario>.json` is the exact
 contract JSON produced by the real grading pipeline (`ConformancePassRunner` /
 `AlignmentEstimator` / `ConformanceEngine` — the same code the `patchlens` binary and the GUI
 Verify panel both call) for a deterministic, purpose-built input.

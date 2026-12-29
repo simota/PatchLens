@@ -6,8 +6,7 @@ import ImageIO
 ///
 /// 採点コアそのもの（`AlignmentEstimator` / `ConformanceEngine`）は `ConformancePassRunner` を介して
 /// GUI と共有する。ここにあるのは「CLI 入力（パス 2 つ）→ `ProjectDocument`/`CGImage` の解決」という
-/// CLI 固有の薄いオーケストレーションのみで、`main.swift` はこれを呼ぶだけの薄いシェルにする
-/// （docs/spec/15「ヘッドレス verify コントラクト」）。
+/// CLI 固有の薄いオーケストレーションのみで、`main.swift` はこれを呼ぶだけの薄いシェルにする。
 enum HeadlessVerifyError: Error, Equatable {
     case invalidArguments(String)
     case projectLoadFailed(String)
@@ -79,8 +78,7 @@ enum HeadlessVerifyCLI {
 
     // MARK: - Image loading
 
-    /// 明示パスから CGImage を読む。GUI の security-scoped bookmark は使わない
-    /// （docs/spec/15「パスは明示的に渡す。GUI の security-scoped bookmark は使わない」）。
+    /// 明示パスから CGImage を読む。GUI の security-scoped bookmark は使わない。
     static func loadCGImage(at path: String) throws -> CGImage {
         let url = URL(fileURLWithPath: path)
         guard FileManager.default.fileExists(atPath: url.path),
@@ -92,7 +90,7 @@ enum HeadlessVerifyCLI {
     }
 
     /// baseline 画像（Conformance Pass の基準像）を `project.images` から解決する。
-    /// `single`→source、`beforeAfter`→after。`variants` は Conformance Pass 未対応（docs/spec/16）。
+    /// `single`→source、`beforeAfter`→after。`variants` は Conformance Pass 未対応。
     static func loadBaselineImage(project: ProjectDocument) throws -> CGImage {
         guard let role = ConformancePassRunner.baselineRole(for: project.mode) else {
             throw HeadlessVerifyError.unsupportedMode(
@@ -109,8 +107,7 @@ enum HeadlessVerifyCLI {
 
     /// 引数解決済みオプションから最終ペイロードを組み立てる。project 読み込み・画像読み込みの
     /// 失敗はすべて `HeadlessVerifyError`（呼び出し側で exit 3 = invalid contract に写像する）。
-    /// `featureFlag.conformancePass` の状態に関わらず、常に Conformance Pass を実行する
-    /// （docs/spec/15「verify サブコマンドは常に Conformance Pass を実行する」）。
+    /// `featureFlag.conformancePass` の状態に関わらず、常に Conformance Pass を実行する。
     static func run(options: HeadlessVerifyOptions) async throws -> VerifyContract.ResultPayload {
         let projectURL = URL(fileURLWithPath: options.projectPath)
         let project: ProjectDocument
@@ -126,7 +123,7 @@ enum HeadlessVerifyCLI {
         let (alignment, verdicts) = try await ConformancePassRunner.run(
             project: project, baseline: baseline, verify: verify
         )
-        // stdout はエクスポート成果物と同じ表示ラベル（A1..An）で注釈を指す（docs/spec/07）。
+        // stdout はエクスポート成果物と同じ表示ラベル（A1..An）で注釈を指す。
         // 内部 ID を素通しすると、削除で繰り上がった後に instructions.md の A2 と verify の A3 が
         // 同じ注釈を指し、エージェントが別領域の結果として読む。採点対象は生存注釈だけなので必ず引ける。
         let labels = project.annotationDisplayLabels

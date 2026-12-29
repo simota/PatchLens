@@ -1,6 +1,6 @@
 import Foundation
 
-/// 画像をまたぐ「基準→対象」の食い違い種別（docs/spec/17）。
+/// 画像をまたぐ「基準→対象」の食い違い種別。
 enum ParityKind: String, Codable, CaseIterable {
     case missing      // 対象に無い（基準にはある）→ 追加せよ
     case mismatch     // 対象が基準と違う → 一致させよ
@@ -29,7 +29,7 @@ enum ParityKind: String, Codable, CaseIterable {
     }
 }
 
-/// モード横断の画像参照（docs/spec/17）。
+/// モード横断の画像参照。
 /// single = role(source) / beforeAfter = role(before|after) / variants = variant(variantKey)。
 struct ImageRef: Codable, Equatable {
     enum Kind: String, Codable {
@@ -45,7 +45,7 @@ struct ImageRef: Codable, Equatable {
 
     /// ユーザー向け表示ラベル。variant はラベルマップでキー→ラベルへ解決し（未登録はキーにフォールバック）、
     /// role は値を Capitalized で返す。パネル見出し・"Applies to:" と一貫して、ユーザー設定の
-    /// variant ラベルを使う（docs/spec/17）。
+    /// variant ラベルを使う。
     func label(variantLabels: [String: String]) -> String {
         switch kind {
         case .variant: return variantLabels[value] ?? value
@@ -60,7 +60,7 @@ struct CorrespondenceEndpoint: Codable, Equatable {
     var rect: RectValue
 }
 
-/// 画像をまたぐ「基準(reference)→対象(target)」の対応と食い違い（docs/spec/17）。
+/// 画像をまたぐ「基準(reference)→対象(target)」の対応と食い違い。
 /// 画像には焼き込まず annotations.json / instructions.md に展開する（single source of truth）。
 /// Relation（同一画像内・注釈間）の画像跨ぎ・差異版で、別レイヤー `ProjectDocument.correspondences` に持つ。
 struct Correspondence: Codable, Identifiable, Equatable {

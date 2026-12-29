@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// F4 Constraint Audit Trail: conformance.md の "Violated Constraints" セクション（docs/spec/15）。
+/// F4 Constraint Audit Trail: conformance.md の "Violated Constraints" セクション。
 ///
 /// - `doNotChange=true` かつ verdict=violated の組み合わせだけが載ること。
 /// - 0 件のときはセクションごと省略されること（空セクションを出さない）。
@@ -248,7 +248,7 @@ final class MarkdownRendererViolatedConstraintsTests: XCTestCase {
     func testViolatedConstraints_BeforeAfterModeRemoveType_FallsBackToBeforeRect() {
         // A "do not remove this" constraint that WAS removed: after removal there is no after-side
         // location, so afterRect and targetRect are both nil and the row must fall back to beforeRect
-        // (docs/spec/15 §採点対象 — same fallback ConformanceEngine.region(for:) uses).
+        // (same fallback ConformanceEngine.region(for:) uses).
         let annotation = Annotation(
             id: "A1", type: .remove, mode: .beforeAfter,
             targetRect: nil, beforeRect: RectValue(x: 5, y: 6, width: 40, height: 30), afterRect: nil,

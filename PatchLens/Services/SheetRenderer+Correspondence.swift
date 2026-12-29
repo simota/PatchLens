@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Correspondence（画像をまたぐ基準→対象、docs/spec/17）
+// MARK: - Correspondence（画像をまたぐ基準→対象）
 extension SheetRenderer {
     /// 基準色（amber）と対象色（violet）を correspondence 描画で使う。
     private static let correspondenceReferenceHex: UInt32 = 0xD97706   // amber-600: 基準（実線）

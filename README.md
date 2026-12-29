@@ -9,7 +9,7 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 ## 主な機能
 
 - 単一画像、before/after、複数 variant のプロジェクト（variant ごとの領域も Inspector で px 単位に指定可能）
-- クリップボードのスクリーンショットや、コピーした画像ファイルの貼り付け（Edit > Paste Image, ⇧⌘V / File > New Project from Clipboard、[仕様](docs/spec/22_clipboard_images.md)）
+- クリップボードのスクリーンショットや、コピーした画像ファイルの貼り付け（Edit > Paste Image, ⇧⌘V / File > New Project from Clipboard）
 - 領域、矢印、テキスト、制約（Do Not Change）を含む構造化注釈
 - 変更ごとの「画面上の文字」（Visible text）。エージェントがコード検索で対象の要素を見つける手がかりとして `instructions.md` / `annotations.json` へ出力。手入力のほか、端末内で画像から読み取れる（Read from Image / Edit > Read Visible Text ⌃⌘T、マスクした部分は読まない）
 - 変更ごと・画面全体の「コード上の手がかり」（Code hints: `file:` / `component:` / `selector:` / `route:`）。依頼者が知っている所在を名指しし、同じ見た目の別コンポーネントをエージェントが直す危険を減らす。`instructions.md` / `annotations.json` / オフラインレビューへ出力
@@ -21,8 +21,8 @@ PatchLens は、UI のスクリーンショットに修正指示と「変更し�
 - 複数選択した変更の一括編集（状態・意図・優先度・種類）、複製（⌘D）、並び替え（出力の読み順 `A1..An` を決める）
 - 注釈付き PNG、Markdown 指示、JSON データの書き出し（File > Export… ⇧⌘E。前回の出力先を記憶し、File > Export Again ⌥⌘E でパネルなしに同じ場所へ再出力。書き出し後のシートから依頼文と `annotated.png` をそれぞれクリップボードへコピー可能）
 - ファイルを開けないチャット欄向けの依頼文（手渡しシートの **Copy Chat Prompt**、CLI の `patchlens instructions --format prompt`）。`instructions.md` の本文を埋め込み、画像は Copy Image で添付する
-- `.patchlens` パッケージによるローカル保存と、未保存作業の自動退避・異常終了後の復元（[仕様](docs/spec/21_crash_recovery.md)）
-- エージェントの返答の照合（Actions › Check Agent Report…）。`instructions.md` が求める「ID ごとの報告」を貼ると、報告の抜け・変えなかった変更・保護範囲を変えたという記述・存在しない ID・Conformance Pass の判定との食い違いを一覧し、エージェントへ返す確認文をコピーできる（全モード対応、[仕様](docs/spec/23_agent_report_check.md)）
+- `.patchlens` パッケージによるローカル保存と、未保存作業の自動退避・異常終了後の復元
+- エージェントの返答の照合（Actions › Check Agent Report…）。`instructions.md` が求める「ID ごとの報告」を貼ると、報告の抜け・変えなかった変更・保護範囲を変えたという記述・存在しない ID・Conformance Pass の判定との食い違いを一覧し、エージェントへ返す確認文をコピーできる（全モード対応）
 - GUI と同じ検証ロジックを利用するヘッドレス CLI: スクリーンショットを採点する `patchlens verify`、返答を照合する `patchlens report`、`.patchlens` から契約の本文を出す `patchlens instructions`
 - Mac 以外でも書き出しフォルダの欠損・参照不一致を確認できる `validate_export.py`（一括検査・任意のPNG完全性検査・構造化指示の不足検査・未記載ファイルの検査に対応）
 - 書き出しから単独HTMLを生成するオフラインレビュー（検索・絞り込み・対象確認、レビューJSONでの再開、複数レビューの競合を確認して統合、指摘Markdownの返却）
@@ -50,7 +50,7 @@ make test
 
 `make help` が全ターゲットと用途の一覧です（説明は `Makefile` が管理元）。日常的に使うのは `make build`、`make run`、`make test`（ユニット + UI テスト）と、変更に関係する検査だけを実行して結果を PASS / FAIL / NOT_RUN で報告する `make verify` です。Xcode のない環境では `make portable-checks`（Python / Node.js の検査）と `make portable-swift-test`（Foundation だけで動く Swift のテスト。`make test` の代替ではない）を実行できます。
 
-Release ビルドや一般配布準備に関するコマンドは [docs/release.md](docs/release.md) を参照してください。
+Release ビルドの検証は `make release-check`、Developer ID 署名済みアプリの書き出しは `make export` です。notarization の送信は自動化していません。
 
 ## CLI
 
@@ -81,8 +81,6 @@ build/Build/Products/Debug/patchlens instructions --project /path/to/project.pat
 # ファイルを開けないチャット欄へ貼る依頼文（instructions.md を埋め込む）
 build/Build/Products/Debug/patchlens instructions --project /path/to/project.patchlens --format prompt | pbcopy
 ```
-
-照合の規則と制限は [エージェント報告の照合仕様](docs/spec/23_agent_report_check.md) を参照してください。
 
 `make cli-test` は CLI 本体をビルドし、合成プロジェクトでプロセスとしての契約を検証します。
 コミット済みの golden JSON は更新しません。意図的に期待値を再生成する場合は `make verify-fixtures` を使います。
@@ -151,7 +149,6 @@ JSONをファイルへ保存する場合は、検査対象のフォルダの外�
 `--check-images` はPNGの構造・CRC・圧縮データ・走査行を上限付きで検査します。画像の見た目、
 修正指示の正しさ、個人情報のマスク完了を保証しません。APNGはこの追加検査では未対応として報告します。
 実装後のスクリーンショットを採点するときは、上の `patchlens verify` を使用します。
-検証対象・互換性・制限は [書き出し束の検証仕様](docs/spec/19_export_bundle_validation.md) を参照してください。
 
 人間向けの出力を有効にすると、`human_summary.md` から全体のデザイン方針と画像間の対応も確認できます。
 複数 variant の変更禁止項目には、対象版と版ごとの座標を表示します。
@@ -197,12 +194,10 @@ Before/Afterは画像ごとの実寸を使います。元画像を同梱しな�
 
 元画像がない場合や版キーと画像の対応が確定しない場合も、全体図と座標・指示を確認できます。
 その場合は誤った画像へ矩形を重ねず、理由を表示します。
-仕様・保存形式・上限・ブラウザでの受入確認は [オフラインレビュー仕様](docs/spec/20_offline_review.md) を参照してください。
 
 ## サンプルとドキュメント
 
 - [samples/README.md](samples/README.md): 合成画像だけを使った確認用プロジェクト
-- [docs/README.md](docs/README.md): プロダクト仕様・公開契約の索引
 - [docs/schemas](docs/schemas): 注釈、プロジェクト、書き出し設定の JSON Schema
 
 ## プライバシーとセキュリティ

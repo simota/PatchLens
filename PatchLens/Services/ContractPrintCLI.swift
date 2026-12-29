@@ -1,12 +1,12 @@
 import Foundation
 import CoreGraphics
 
-// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]`（docs/spec/23）。
+// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]`。
 //
 // `.patchlens` から、Export と同じ MarkdownRenderer / JSONRenderer で instructions.md / annotations.json の本文を
 // 標準出力へ書く。画像の焼き込み（annotated.png）やマスクの適用は行わない。アプリを開かずに、
 // リポジトリに置いたプロジェクトから契約を読む・CI で契約の差分を見るための読み取り専用コマンド。
-// `--format prompt` は instructions.md を埋め込んだチャット用の依頼文（AgentChatPrompt、docs/spec/09）を出す。
+// `--format prompt` は instructions.md を埋め込んだチャット用の依頼文（AgentChatPrompt）を出す。
 
 struct ContractPrintOptions: Equatable {
     enum Format: String, Equatable {

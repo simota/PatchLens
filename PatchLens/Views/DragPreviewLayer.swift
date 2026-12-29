@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// ドラッグ中の軌跡をビュー座標で重ねる一時プレビュー。確定前に終点・形状を示す（docs/spec/05）。
+/// ドラッグ中の軌跡をビュー座標で重ねる一時プレビュー。確定前に終点・形状を示す。
 /// 形は確定描画と揃え、半透明＋破線で「未確定」を示す。ヒットテストは透過。
 struct DragPreviewLayer: View {
     let tool: CanvasTool

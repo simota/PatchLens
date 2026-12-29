@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// relation ツール（2注釈間の関係, docs/spec/07）の Codable / humanInstruction /
+/// relation ツール（2注釈間の関係）の Codable / humanInstruction /
 /// 状態機械 / レンダラ・フィルタのリグレッションテスト。
 final class RelationTests: XCTestCase {
 

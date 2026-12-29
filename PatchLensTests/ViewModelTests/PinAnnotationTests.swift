@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// addPinAnnotation / updateDoNotChange の振る舞いテスト（docs/spec/07 / 10）。
+/// addPinAnnotation / updateDoNotChange の振る舞いテスト。
 final class PinAnnotationTests: XCTestCase {
 
     // MARK: - addPinAnnotation: sequential IDs

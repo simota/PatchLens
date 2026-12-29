@@ -46,7 +46,7 @@ struct ExportHandoffView: View {
                     .accessibilityIdentifier("handoff-request")
             }
 
-            // 報告の照合は全モードで使える。Verify は対応モードだけ案内する（docs/spec/23, 15）。
+            // 報告の照合は全モードで使える。Verify は対応モードだけ案内する。
             Label(showsVerifyHint
                   ? "Next: when the agent replies, use Actions › Check Agent Report, then Verify a screenshot."
                   : "Next: when the agent replies, use Actions › Check Agent Report.",
@@ -69,7 +69,7 @@ struct ExportHandoffView: View {
                     NSWorkspace.shared.activateFileViewerSelecting([handoff.folderURL])
                 }
                 // チャット欄や画像を受け付けるエージェントへ、annotated.png をそのまま貼れるようにする。
-                // ファイルを読めないチャット欄向け: instructions.md の本文を埋め込んだ依頼文（docs/spec/09）。
+                // ファイルを読めないチャット欄向け: instructions.md の本文を埋め込んだ依頼文。
                 Button(didCopyChatPrompt ? "Prompt Copied" : "Copy Chat Prompt", action: copyChatPrompt)
                     .help("Copy a prompt that contains instructions.md, for chats that cannot open the export folder. Attach the image with Copy Image.")
                     .accessibilityIdentifier("handoff-copy-chat-prompt-button")

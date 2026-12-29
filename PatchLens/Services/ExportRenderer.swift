@@ -18,15 +18,15 @@ struct ExportResult: Equatable {
     /// （既存の 3 ファイル出力は不変に保つ）。
     var conformanceMarkdownPath: URL?
     /// ExportConfig.includeSourceImages が true のとき source-images/ にコピーされたパス群。
-    /// フラグ OFF または対象画像なしのときは nil（docs/spec/09 §Export Package）。
+    /// フラグ OFF または対象画像なしのときは nil。
     var sourceImageCopies: [URL]?
-    /// 人間向け Markdown `human_summary.md`（docs/spec/18）。
+    /// 人間向け Markdown `human_summary.md`。
     /// includeHumanReadable=false、または書き出し失敗時は nil。
     var humanSummaryPath: URL?
-    /// 人間向け PNG `human_annotated.png`（docs/spec/18）。
+    /// 人間向け PNG `human_annotated.png`。
     /// includeHumanReadable=false、または書き出し失敗時は nil。
     var humanAnnotatedImagePath: URL?
-    /// 人間向け書き出しで発生したエラー（spec/18 §エラー処理: best-effort で LLM 向け Export を巻き添えにしない）。
+    /// 人間向け書き出しで発生したエラー（best-effort で LLM 向け Export を巻き添えにしない）。
     /// LLM 向けが成功し人間向けだけ失敗した場合に格納される。
     var humanReadableError: Error?
 
@@ -48,7 +48,7 @@ struct ExportResult: Equatable {
 }
 
 /// プロジェクトデータから LLM が解析しやすい最終出力を生成する。
-/// SwiftUI ビューをそのまま画像化せず、ピクセル精度を制御できる専用 renderer とする（docs/spec/09）。
+/// SwiftUI ビューをそのまま画像化せず、ピクセル精度を制御できる専用 renderer とする。
 struct ExportRenderer {
     private let markdownRenderer = MarkdownRenderer()
     private let jsonRenderer = JSONRenderer()
@@ -89,7 +89,7 @@ struct ExportRenderer {
         return image
     }
 
-    /// 人間向け PNG（`human_annotated.png`、docs/spec/18）を合成する。
+    /// 人間向け PNG（`human_annotated.png`）を合成する。
     /// `renderImage` と同じ前処理パスを共有し、`SheetRenderer.renderHumanReadable` でラベル文字 / 配色
     /// / 吹き出し配置を切り替える。LLM 向け既存パスは無改変。
     func renderHumanReadableImage(project: ProjectDocument, config: ExportConfig) async throws -> CGImage {
@@ -107,18 +107,18 @@ struct ExportRenderer {
 
     /// SheetRenderer.AnnotatedScreenshot を組み立てる共通前処理。
     /// renderImage（LLM 向け）と renderHumanReadableImage（人間向け）で共有する。
-    /// docs/spec/05/06/16/18 のレイアウト分岐（single / beforeAfter / variants）を集約する。
+    /// レイアウト分岐（single / beforeAfter / variants）を集約する。
     /// `source` が `.preloaded` のときは exportPackage が既にデコード済みの画像を渡しており、
     /// ここでは再デコードしない（同一ソースを 1 回のエクスポートで何度もディスクから読まないため）。
     private func prepareScreenshot(project: ProjectDocument, config: ExportConfig, source: SourceImageInput = .decodeFromProject) throws -> SheetRenderer.AnnotatedScreenshot {
-        // 既定パスは docs/spec/05 の修正依頼シートを合成する。
+        // 既定パスは修正依頼シートを合成する。
         // ソース画像にマスク（Redaction）を焼き込んでから SheetRenderer に渡す。ソースファイルは不変。
         let rawSourceImage: CGImage?
         switch source {
         case .decodeFromProject: rawSourceImage = try loadSourceImage(from: project)
         case .preloaded(let image): rawSourceImage = image
         }
-        // 読み込んだ画像（source、無ければ先頭の画像）に向けたマスクだけを焼き込む（docs/spec/07）。
+        // 読み込んだ画像（source、無ければ先頭の画像）に向けたマスクだけを焼き込む。
         let sourceImage = try rawSourceImage.map {
             try redactionApplier.redacted($0, redactions: project.redactionsApplying(to: Self.sourceAsset(of: project)))
         }
@@ -131,12 +131,12 @@ struct ExportRenderer {
             imageSize = CGSize(width: config.outputWidth, height: config.outputWidth)
         }
 
-        // beforeAfter モードでは before/after 画像も読み込み、3 ゾーンレイアウト（spec 06）を描く。
+        // beforeAfter モードでは before/after 画像も読み込み、3 ゾーンレイアウトを描く。
         // 画像が揃わない場合は SheetRenderer 側で single レイアウトにフォールバックする。
         // マスクは画像ごとに選ぶ: パネルで描いたマスクはその画像だけ、画像指定の無いマスクは全画像へ。
         if project.mode == .variants {
-            // variants モード: 各 variant パネル画像を読み込み、マスク適用して SheetRenderer に渡す
-            // （docs/spec/16）。これを渡さないと variantsCapable=false となり single へフォールバックし、
+            // variants モード: 各 variant パネル画像を読み込み、マスク適用して SheetRenderer に渡す。
+            // これを渡さないと variantsCapable=false となり single へフォールバックし、
             // パネルも correspondence のパネル描画も出力に反映されない。
             let variantImages = try loadVariantImages(from: project)
             if let first = variantImages.first?.image {
@@ -262,7 +262,7 @@ struct ExportRenderer {
         }
 
         // Source image copies: ExportConfig.includeSourceImages が true のとき
-        // source-images/ サブディレクトリへ各 ImageAsset をコピーする（docs/spec/09 §Export Package）。
+        // source-images/ サブディレクトリへ各 ImageAsset をコピーする。
         // ファイル名は role に対応: source → source.png / before → before.png / after → after.png。
         // variants モードは全画像が role=source のため、variant キーで区別した
         // variant-<key>.png を使う（role 名だけだと全コピーが source.png に潰し合う）。
@@ -326,9 +326,9 @@ struct ExportRenderer {
             if !copies.isEmpty { sourceImageCopies = copies }
         }
 
-        // 人間向け Export（docs/spec/18）: includeHumanReadable=true のときだけ並出力する。
+        // 人間向け Export: includeHumanReadable=true のときだけ並出力する。
         // 失敗は best-effort で握る — LLM 向け出力を巻き添えにしないために `humanReadableError` に格納し、
-        // ExportResult 全体は LLM 向け成功として返す（spec/18 §エラー処理）。
+        // ExportResult 全体は LLM 向け成功として返す。
         var humanSummaryPath: URL?
         var humanAnnotatedImagePath: URL?
         var humanReadableError: Error?
@@ -501,7 +501,7 @@ struct ExportRenderer {
     }
 
     /// 入口 README.md の本文。エージェントが最初に読む前提で、読む順序と各ファイルの役割を英語で記す。
-    /// 人間向けファイルがあるときだけ末尾に「For design reviewers」節を追加する（docs/spec/18）。
+    /// 人間向けファイルがあるときだけ末尾に「For design reviewers」節を追加する。
     /// 両方とも未出力のときは節ごと省略し、既存の byte-identical を維持する。
     private func readmeText(project: ProjectDocument,
                             hasConformance: Bool,
@@ -509,7 +509,7 @@ struct ExportRenderer {
                             hasHumanSummary: Bool = false,
                             hasHumanAnnotatedImage: Bool = false) -> String {
         // 見出し行に埋め込むため改行を空白へ畳む。改行が残ると後続行が「Read in this order」などの
-        // 偽セクションや箇条書きとして解釈される（docs/spec/09 自由文の正規化）。
+        // 偽セクションや箇条書きとして解釈される。
         let title = project.title.components(separatedBy: .newlines).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let heading = title.isEmpty ? "PatchLens Export" : "\(title) — PatchLens Export"
@@ -560,7 +560,7 @@ struct ExportRenderer {
         lines.append("## Mode")
         lines.append(modeLine)
         lines.append("")
-        // 人間向け節は spec/18 §README.md からの導線。両ファイルとも出力されなかったときは
+        // 人間向け節は README.md から人間向けファイルへの導線。両ファイルとも出力されなかったときは
         // 節ごと省略して既存 README の byte-identical を維持する。
         if hasHumanSummary || hasHumanAnnotatedImage {
             lines.append("## For design reviewers (optional)")
@@ -633,7 +633,7 @@ struct ExportRenderer {
         return image
     }
 
-    /// variants モードの各パネル画像を images 配列順で読み込み、Redaction を適用して返す（docs/spec/16）。
+    /// variants モードの各パネル画像を images 配列順で読み込み、Redaction を適用して返す。
     /// ファイルが存在しない / 読めない asset はスキップする（best-effort）。
     private func loadVariantImages(from project: ProjectDocument) throws -> [(asset: ImageAsset, image: CGImage)] {
         try project.images.compactMap { asset in

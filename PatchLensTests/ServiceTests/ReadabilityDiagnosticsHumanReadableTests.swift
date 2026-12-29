@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 人間向け診断の最小カバレッジ（docs/spec/18 §LLM Readability Diagnostics）。
+/// 人間向け診断の最小カバレッジ。
 /// 既存 9 章 Diagnostics は不変であることも合わせて検証する。
 final class ReadabilityDiagnosticsHumanReadableTests: XCTestCase {
 

@@ -27,7 +27,7 @@ struct PatchLensFileCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .option])
 
-            // クリップボードのスクリーンショット・コピーした画像ファイルから始める（docs/spec/22）。
+            // クリップボードのスクリーンショット・コピーした画像ファイルから始める。
             Button("New Project from Clipboard") {
                 ClipboardImageCommands.newProjectFromClipboard(viewModel)
             }
@@ -45,7 +45,7 @@ struct PatchLensFileCommands: Commands {
                 Self.openSampleContract(viewModel)
             }
 
-            // 起動時の復元確認で、現在の作業の破棄を取り消した場合に後から復元するための入口（docs/spec/21）。
+            // 起動時の復元確認で、現在の作業の破棄を取り消した場合に後から復元するための入口。
             if viewModel.pendingRecovery != nil {
                 Button("Restore Unsaved Work\u{2026}") {
                     RecoveryPrompt.offerIfNeeded(viewModel)
@@ -65,7 +65,7 @@ struct PatchLensFileCommands: Commands {
             Divider()
 
             // ツールバーの Export と同じ処理（ToolbarView）を呼ぶ。⌘E は標準 Find の Use Selection for Find と
-            // 重なるため避ける（docs/spec/09 §出力先の記憶）。
+            // 重なるため避ける。
             Button("Export\u{2026}") {
                 viewModel.exportPanelRequest &+= 1
             }

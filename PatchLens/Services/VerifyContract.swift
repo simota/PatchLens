@@ -1,8 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// `patchlens verify` の stdout コントラクト（`docs/schemas/verify_result.schema.json`, docs/spec/15
-/// 「ヘッドレス verify コントラクト」に対応）。
+/// `patchlens verify` の stdout コントラクト（`docs/schemas/verify_result.schema.json`）。
 ///
 /// GUI 内部表現（`AlignmentResult` / `ConformanceVerdict`）から独立した安定シリアライズ形式にする
 /// ことで、内部型のリファクタが CLI の外部契約（他プロセス／エージェントが解釈する JSON）を
@@ -37,7 +36,7 @@ enum VerifyContract {
         var summary: SummaryPayload?
     }
 
-    /// 終了コード（優先順位: `violated` > `unclear` > pass）。docs/spec/15「終了コードと優先順位」。
+    /// 終了コード（優先順位: `violated` > `unclear` > pass）。
     /// `invalidContract`（3）は引数解釈・project/画像読み込みの失敗側で確定させるため、
     /// `verdicts` が確定してから見るこの enum には現れない呼び出し経路もある。
     enum ExitCode: Int32 {

@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// JSONRenderer の variants モード出力テスト（docs/spec/16）。
+/// JSONRenderer の variants モード出力テスト。
 final class JSONRendererVariantsTests: XCTestCase {
 
     // MARK: - Helpers

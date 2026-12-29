@@ -58,11 +58,11 @@ enum AnnotationShape: String, Codable {
     case arrow
     case text
     /// 自由曲線。`pathPoints`（Image Coordinate）に点列を持つ。LLM 消費は `targetRect`(bbox) 経由で、
-    /// 点列はキャンバス／書き出しの人間可読レンダリング専用（docs/spec/07 の shape=見せ方 原則）。
+    /// 点列はキャンバス／書き出しの人間可読レンダリング専用（shape=見せ方）。
     case freehand
 }
 
-/// `doNotChange=true` の constraint 注釈に付与する「なぜ変えないか」の構造化理由（docs/spec/07）。
+/// `doNotChange=true` の constraint 注釈に付与する「なぜ変えないか」の構造化理由。
 /// 自由記述に頼らずエージェントが理由を機械的に解釈できるようにする。`doNotChange` が真のときのみ意味を持つ。
 enum ConstraintReason: String, Codable, CaseIterable {
     case brandLock
@@ -85,7 +85,7 @@ enum ConstraintReason: String, Codable, CaseIterable {
     }
 }
 
-/// variants モード（docs/spec/16）の版ごとの矩形。1 つの注釈が複数 variant の rect を持つことで
+/// variants モードの版ごとの矩形。1 つの注釈が複数 variant の rect を持つことで
 /// 「同じ変更が Web 版にも App 版にもある」を単一 ID で表現する（ID 連携）。
 /// `rect` の座標系はその variant 画像の Image Coordinate（プラットフォーム間でピクセルは揃わない）。
 struct VariantRect: Codable, Equatable {
@@ -101,7 +101,7 @@ struct VariantInstruction: Codable, Equatable {
     var instruction: String
 }
 
-/// 注釈は画像に焼き込まず構造化データとして保持する（docs/spec/07）。
+/// 注釈は画像に焼き込まず構造化データとして保持する。
 /// 画像・Markdown・JSON はすべてこのデータからレンダリングする。
 struct Annotation: Codable, Identifiable, Equatable {
     var id: String
@@ -110,11 +110,11 @@ struct Annotation: Codable, Identifiable, Equatable {
     var targetRect: RectValue?
     var beforeRect: RectValue?
     var afterRect: RectValue?
-    /// variants モード（docs/spec/16）の版ごと矩形。mode=variants のとき 1 件以上を持つ。
+    /// variants モードの版ごと矩形。mode=variants のとき 1 件以上を持つ。
     var variantRects: [VariantRect]?
     /// variants モードの版ごと指示文オーバーライド（任意）。
     var variantInstructions: [VariantInstruction]?
-    /// type=move（single モード）の移動先。`targetRect` を移動元、これを移動先とする（docs/spec/07）。
+    /// type=move（single モード）の移動先。`targetRect` を移動元、これを移動先とする。
     var destinationRect: RectValue?
     /// 移動先をレイアウト関係で表す場合の指定（`destinationRect` の代替/補足）。
     var destinationAnchor: DestinationAnchor?
@@ -127,7 +127,7 @@ struct Annotation: Codable, Identifiable, Equatable {
     var priority: AnnotationPriority
     var classification: String?
     var doNotChange: Bool
-    /// `doNotChange=true` のときに「なぜ変えないか」を構造化して保持する（docs/spec/07）。任意。
+    /// `doNotChange=true` のときに「なぜ変えないか」を構造化して保持する。任意。
     var constraintReason: ConstraintReason?
     /// 数値プロパティの変更前後を構造化して保持する（例: padding 8px→16px）。任意。
     var numericDelta: NumericDelta?

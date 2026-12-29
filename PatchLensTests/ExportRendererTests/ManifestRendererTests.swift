@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// F2 — manifest.json（機械可読の消費契約）の回帰テスト（docs/spec/09）。
+/// F2 — manifest.json（機械可読の消費契約）の回帰テスト。
 final class ManifestRendererTests: XCTestCase {
 
     private func decode(_ data: Data) throws -> [String: Any] {

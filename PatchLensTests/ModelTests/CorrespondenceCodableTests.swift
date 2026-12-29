@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// Correspondence（画像跨ぎ対応・差異指示、docs/spec/17）の Codable 往復と後方互換のテスト。
+/// Correspondence（画像跨ぎ対応・差異指示）の Codable 往復と後方互換のテスト。
 final class CorrespondenceCodableTests: XCTestCase {
 
     private func endpoint(_ kind: ImageRef.Kind, _ value: String, _ rect: RectValue) -> CorrespondenceEndpoint {

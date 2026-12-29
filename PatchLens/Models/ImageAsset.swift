@@ -1,6 +1,6 @@
 import Foundation
 
-/// variants モード（docs/spec/16）の 1 パネルが属するプラットフォーム軸の識別子。
+/// variants モードの 1 パネルが属するプラットフォーム軸の識別子。
 /// `key` は注釈の `variantRects[].variantKey` から参照される安定キー、`label` は出力表示名。
 struct VariantRef: Codable, Equatable {
     var key: String

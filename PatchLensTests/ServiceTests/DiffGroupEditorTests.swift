@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 差分候補の統合・分割の純粋ロジック（docs/spec/08 Merge / Split）。
+/// 差分候補の統合・分割の純粋ロジック。
 final class DiffGroupEditorTests: XCTestCase {
 
     private func group(_ id: String, _ rect: RectValue, pixels: Int = 100,

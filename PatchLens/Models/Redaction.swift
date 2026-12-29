@@ -1,6 +1,6 @@
 import Foundation
 
-/// 出力画像に適用する個人情報マスク領域（docs/spec/07）。注釈とは別レイヤーで、
+/// 出力画像に適用する個人情報マスク領域。注釈とは別レイヤーで、
 /// instructions.md / annotations.json には出力されない（LLM への修正指示ではない）。
 /// rect は Image Coordinate（原点=画像左上、単位=実ピクセル）。
 /// エクスポートレンダラーがラスタライズ時にのみ適用する。ソース画像は書き換えない。
@@ -14,7 +14,7 @@ struct Redaction: Codable, Identifiable, Equatable {
     var style: RedactionStyle
     /// ガウシアンブラー半径（画像ピクセル単位）。既定値 12。
     var radius: Double
-    /// マスクを適用する画像（docs/spec/07）。before/after・variants では、マスクを描いたパネルの
+    /// マスクを適用する画像。before/after・variants では、マスクを描いたパネルの
     /// 画像だけを指す（`role=before|after` / `variant=<key>`）。nil はプロジェクトの全画像へ適用する
     /// （single モードの既定、および画像指定を持たない旧プロジェクトの互換）。
     /// nil のときは project.json へキーを書かないため、single の保存内容は従来と同一。

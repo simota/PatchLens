@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// `patchlens instructions`: .patchlens から Export と同じ instructions.md / annotations.json の本文を出す（docs/spec/23）。
+/// `patchlens instructions`: .patchlens から Export と同じ instructions.md / annotations.json の本文を出す。
 final class ContractPrintCLITests: XCTestCase {
 
     private func project(images: [ImageAsset]) -> ProjectDocument {

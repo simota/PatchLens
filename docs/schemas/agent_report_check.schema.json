@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://patchlens.local/schemas/agent_report_check.schema.json",
   "title": "PatchLens agent report check",
-  "description": "Output of `patchlens report --format json` (docs/spec/23). Lists which contract items the agent's reply reported, missed or contradicted. It is not a conformance verdict and does not say whether the work is correct.",
+  "description": "Output of `patchlens report --format json`. Lists which contract items the agent's reply reported, missed or contradicted. It is not a conformance verdict and does not say whether the work is correct.",
   "type": "object",
   "additionalProperties": false,
   "required": ["contractVersion", "kind", "summary", "items", "strayReferences", "followUp"],

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 @testable import PatchLens
 
 /// 開いて目視確認できる `.patchlens` サンプルパッケージを、アプリの実 Codable / ProjectStore を
-/// 通して生成するジェネレータ（docs/spec/07, 10, 16, 17, 18）。
+/// 通して生成するジェネレータ。
 ///
 /// 通常の `make test` では走らせない。環境変数 `PATCHLENS_SAMPLE_OUT` が設定されているときのみ
 /// 実行し、その値を出力ディレクトリとして 3 パッケージを書き出す。手書き JSON ではなく実モデルを

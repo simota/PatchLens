@@ -103,7 +103,7 @@ extension ProjectViewModel {
     }
 
     /// 変更禁止領域（constraint）をドラッグで配置する。`type=.constraint`/`doNotChange=true` を
-    /// 自動付与し、既定の指示文を入れて即座に有効な制約にする（docs/spec/07・製品本質「何を変えないか」）。
+    /// 自動付与し、既定の指示文を入れて即座に有効な制約にする。
     @discardableResult
     func addConstraintAnnotation(from start: CGPoint, to end: CGPoint, mapper: CoordinateMapper, rectRole: AnnotationRectRole = .target) -> Annotation? {
         guard let id = nextAnnotationID() else { return nil }
@@ -222,11 +222,11 @@ extension ProjectViewModel {
 
     /// ビュー座標のドラッグ軌跡（点列）から自由曲線注釈を作る。点列は画像座標へ変換し
     /// Douglas–Peucker で間引いて保持、`targetRect` には bbox を入れて機械可読シグナルにする
-    /// （docs/spec/07: shape=見せ方 / LLM 消費は bbox 経由）。freehand は single モード専用。
+    /// （shape=見せ方 / LLM 消費は bbox 経由）。freehand は single モード専用。
     /// タップ・微小ドラッグ（実質 0×0）と非 single モードでは作成しない。
     @discardableResult
     func addFreehandAnnotation(viewPoints: [CGPoint], mapper: CoordinateMapper) -> Annotation? {
-        // freehand は single モード専用（docs/spec/07）。他モードでは beforeRect/afterRect/variantRects
+        // freehand は single モード専用。他モードでは beforeRect/afterRect/variantRects
         // 役割で描画されるため targetRect だけの注釈は不可視になる。生成自体を抑止する。
         guard project.mode == .single else { return nil }
 
@@ -617,7 +617,7 @@ extension ProjectViewModel {
         project.annotations[index].priority = priority
     }
 
-    /// 変更禁止フラグを更新する。`doNotChange=true` のとき type を constraint に揃える（docs/spec/07）。
+    /// 変更禁止フラグを更新する。`doNotChange=true` のとき type を constraint に揃える。
     func updateDoNotChange(_ doNotChange: Bool, for id: Annotation.ID) {
         guard let index = project.annotations.firstIndex(where: { $0.id == id }) else { return }
         project.annotations[index].doNotChange = doNotChange

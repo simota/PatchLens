@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Check Agent Report（docs/spec/23）。エージェントの「ID ごとの報告」を貼り、契約のどの項目に報告があり、
+/// Check Agent Report。エージェントの「ID ごとの報告」を貼り、契約のどの項目に報告があり、
 /// どれが抜け、どこが契約・Conformance Pass の判定と食い違うかを一覧する。報告の真偽や実装の合否は判定しない。
 /// 注意点があれば、エージェントへ返す確認文をコピーできる。
 struct AgentReportView: View {

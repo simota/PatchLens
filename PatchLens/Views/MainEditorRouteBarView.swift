@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Open → Mark → Describe → Inspect → Export → Verify の主線だけを示す軽量なルート表示。
-/// Verify は書き出した後の検収（docs/spec/15）。Conformance Pass が使えないモードでは出さない。
+/// Verify は書き出した後の検収。Conformance Pass が使えないモードでは出さない。
 struct MainEditorRouteBarView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
 
@@ -103,7 +103,7 @@ struct MainEditorRouteBarView: View {
         })
     }
 
-    /// verdict があれば件数を、書き出し前なら次に来ることだけを添える。合否や点数にはしない（spec/15）。
+    /// verdict があれば件数を、書き出し前なら次に来ることだけを添える。合否や点数にはしない。
     @ViewBuilder
     private func verifyDetail(_ step: RouteStep) -> some View {
         if step.isComplete {

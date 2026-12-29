@@ -14,7 +14,7 @@ extension AnnotationRectRole {
 }
 
 /// 注釈（対象矩形 + ID バッジ）を描画するレイヤー。
-/// 色は意味の補助に過ぎず、視認性のため必ず ID テキストを併記する（docs/spec/05）。
+/// 色は意味の補助に過ぎず、視認性のため必ず ID テキストを併記する。
 struct AnnotationLayerView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     let mapper: CoordinateMapper
@@ -82,7 +82,7 @@ struct AnnotationLayerView: View {
     }
 
     /// move 注釈: 移動元（実線）+ 移動先 ghost（破線・同寸）+ 中心を結ぶ方向矢印 + Δ ラベル。
-    /// 色は補助で、矢印の向きとラベルで意味を成立させる（docs/spec/05）。
+    /// 色は補助で、矢印の向きとラベルで意味を成立させる。
     @ViewBuilder
     private func moveAnnotation(_ annotation: Annotation) -> some View {
         if let source = rect(for: annotation), let dest = annotation.destinationRect {
@@ -239,7 +239,7 @@ struct AnnotationLayerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .offset(x: origin.x + 4, y: origin.y + 4)
             }
-            // 他形状と同じく必ず ID バッジを併記し、画像とテキスト指示を ID で同期させる（docs/spec/05）。
+            // 他形状と同じく必ず ID バッジを併記し、画像とテキスト指示を ID で同期させる。
             positionedBadge(for: annotation, outside: CGRect(origin: origin, size: .zero))
         }
     }

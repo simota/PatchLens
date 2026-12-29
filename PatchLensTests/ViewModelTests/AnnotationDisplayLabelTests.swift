@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 注釈の表示ラベル（docs/spec/07）。内部 ID（`annotation.id` = annotationSeq 由来の安定キー）とは別に、
+/// 注釈の表示ラベル。内部 ID（`annotation.id` = annotationSeq 由来の安定キー）とは別に、
 /// ユーザー表示とエクスポートには `annotations` 配列順から導出する 1 始まりの連番 `A1..An` を使う。
 /// 削除で繰り上がり欠番が出ない・常に A1 始まり、というユーザー体験を保証する回帰テスト。
 final class AnnotationDisplayLabelTests: XCTestCase {

@@ -4,8 +4,8 @@ import SwiftUI
 ///
 /// 実装は責務分離のため Swift extension で機能別ファイルに分割している:
 /// - `+SingleMode`        single モードの合成キャンバス
-/// - `+BeforeAfterMode`   BEFORE / AFTER 並列パネル（docs/spec/06）
-/// - `+VariantsMode`      N パネル横並び + variant 専用ジェスチャ（docs/spec/16）
+/// - `+BeforeAfterMode`   BEFORE / AFTER 並列パネル
+/// - `+VariantsMode`      N パネル横並び + variant 専用ジェスチャ
 /// - `+Geometry`          画像サイズ解決 / CoordinateMapper 生成
 /// - `+Gestures`          single + beforeAfter 共有ジェスチャ + delete command
 ///

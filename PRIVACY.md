@@ -8,11 +8,11 @@ PatchLens は、ユーザーが明示的に選択したスクリーンショッ�
 
 ### 未保存作業の自動退避
 
-保存前の編集がある間、PatchLens はアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Recovery/`）に、プロジェクトの複製と取り込んだ画像のコピーを自動で書き込みます。異常終了後の復元にのみ使い、保存成功、変更の破棄、変更のない状態での終了で削除されます。マスクは書き出し時に適用されるため、退避される画像は元画像のままです。外部へは送信しません。詳細は [docs/spec/21_crash_recovery.md](docs/spec/21_crash_recovery.md) を参照してください。
+保存前の編集がある間、PatchLens はアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Recovery/`）に、プロジェクトの複製と取り込んだ画像のコピーを自動で書き込みます。異常終了後の復元にのみ使い、保存成功、変更の破棄、変更のない状態での終了で削除されます。マスクは書き出し時に適用されるため、退避される画像は元画像のままです。外部へは送信しません。
 
 ### クリップボードから貼り付けた画像
 
-Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。Copy Chat Prompt は書き出した `instructions.md` の本文（指示・座標・画面上の文字・コード上の手がかりを含む）を依頼文としてクリップボードへ置くだけで、外部へは送信しません。貼り付け先のチャットへ送る内容は利用者が確認してください。詳細は [docs/spec/22_clipboard_images.md](docs/spec/22_clipboard_images.md) を参照してください。
+Edit > Paste Image（⇧⌘V）または File > New Project from Clipboard で画像データを貼り付けると、PatchLens はそれをアプリ自身のコンテナ内（`~/Library/Containers/<アプリID>/Data/Library/Application Support/PatchLens/Pasted Images/`）に PNG として書き出してから取り込みます。クリップボードは利用者がこれらの操作を選んだときだけ読み、常時監視はしません。書き出した画像は、更新から 24 時間以上経つと次回起動時に削除されます（保存したプロジェクトにはパッケージ内のコピーが残ります）。書き出し後のシートの Copy Image は `annotated.png` をクリップボードへ置くだけで、外部へは送信しません。Copy Chat Prompt は書き出した `instructions.md` の本文（指示・座標・画面上の文字・コード上の手がかりを含む）を依頼文としてクリップボードへ置くだけで、外部へは送信しません。貼り付け先のチャットへ送る内容は利用者が確認してください。
 
 ### 画面上の文字の読み取りと、変更のコピー
 

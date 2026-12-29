@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// エージェント用に簡略化した annotations.json を生成する（docs/spec/09）。
+/// エージェント用に簡略化した annotations.json を生成する。
 /// アプリ内部のプロジェクトデータとは別構造でよい。
 struct JSONRenderer {
     struct AgentAnnotation: Encodable {
@@ -25,19 +25,19 @@ struct JSONRenderer {
         var doNotChange: Bool
         // 構造化された変更禁止理由（doNotChange のときのみ出力）。
         var reason: String?
-        // move: 移動先指定（いずれか一方があれば足りる）と変位（docs/spec/09）。
+        // move: 移動先指定（いずれか一方があれば足りる）と変位。
         var destinationRect: RectValue?
         var destinationAnchor: DestinationAnchor?
         var moveDelta: MoveDelta?
         // 数値プロパティの変更前後（type を問わず使用可）。
         var numericDelta: NumericDelta?
         var behaviorSpec: BehaviorSpec?
-        // variants モード: 版ごと矩形と版ごと指示文オーバーライド（docs/spec/16）。
+        // variants モード: 版ごと矩形と版ごと指示文オーバーライド。
         var variantRects: [VariantRect]?
         var variantInstructions: [VariantInstruction]?
     }
 
-    /// 2注釈間の関係（docs/spec/07）。JSON キー `relation` は kind.rawValue。
+    /// 2注釈間の関係。JSON キー `relation` は kind.rawValue。
     struct AgentRelation: Encodable {
         var id: String
         var from: String
@@ -49,7 +49,7 @@ struct JSONRenderer {
         var value: String?
     }
 
-    /// 画像をまたぐ「基準→対象」の対応・差異指示（docs/spec/17）。
+    /// 画像をまたぐ「基準→対象」の対応・差異指示。
     struct AgentCorrespondenceEndpoint: Encodable {
         var imageRef: AgentImageRef
         var rect: RectValue
@@ -69,7 +69,7 @@ struct JSONRenderer {
         var priority: String
     }
 
-    /// グローバルデザイン指示（docs/spec/14）。参照スタイルの character / tokenSignature を
+    /// グローバルデザイン指示。参照スタイルの character / tokenSignature を
     /// 解決して出力に焼き込むことで、エージェントはプリセット定義を知らなくても方向性を解釈できる。
     struct AgentReferenceStyle: Encodable {
         var preset: String?
@@ -128,7 +128,7 @@ struct JSONRenderer {
         var annotations: [AgentAnnotation]
         var excludedAnnotations: [AgentExcludedAnnotation]
         var relations: [AgentRelation]
-        // 画像をまたぐ対応・差異指示（docs/spec/17）。
+        // 画像をまたぐ対応・差異指示。
         var correspondences: [AgentCorrespondence]
     }
 
@@ -241,7 +241,7 @@ struct JSONRenderer {
                         value: r.value
                     )
                 },
-            // 画像をまたぐ対応・差異指示（docs/spec/17）。instruction が空のものも含む（診断器が別途警告する）。
+            // 画像をまたぐ対応・差異指示。instruction が空のものも含む（診断器が別途警告する）。
             correspondences: project.correspondences.map { c in
                 AgentCorrespondence(
                     id: c.id,

@@ -29,6 +29,7 @@ ROOT_FILES = (
 # git 管理外の生成先。存在しなくても参照してよい。
 GENERATED_PREFIXES = ("build/", "fixtures/", "artifacts/screenshots", "artifacts/toolchain.txt")
 
+SPEC_DIR = "docs/spec"
 SPEC_REF = re.compile(r"(?<![\w/])(?:docs/)?spec/((?:\d{2})(?:/\d{2})*)(?:_[A-Za-z0-9_]+\.md)?")
 PATH_REF = re.compile(
     r"(?<![A-Za-z0-9_./-])((?:" + "|".join(TOP_DIRS) + r")/[A-Za-z0-9_./+@-]*[A-Za-z0-9_/])"
@@ -95,7 +96,7 @@ def check(root, files=None):
     tracked = set(files)
     dirs = {Path(f).parents[i].as_posix() for f in files for i in range(len(Path(f).parents) - 1)}
     basenames = {Path(f).name for f in files}
-    specs = {m.group(1) for f in files if (m := re.match(r"docs/spec/(\d{2})_", f))}
+    specs = {m.group(1) for f in files if (m := re.match(SPEC_DIR + r"/(\d{2})_", f))}
     targets = make_targets(root)
     labels = defined_labels(root, files)
     problems = []
@@ -112,10 +113,10 @@ def check(root, files=None):
                 for number in m.group(1).split("/"):
                     if number not in specs:
                         report(rel, lineno, "spec", f"spec/{number}",
-                               f"docs/spec/{number}_*.md does not exist (existing: {', '.join(sorted(specs))})")
+                               f"{SPEC_DIR}/{number}_*.md does not exist (existing: {', '.join(sorted(specs))})")
             for m in PATH_REF.finditer(line):
                 target = m.group(1).rstrip(".")
-                if re.match(r"docs/spec/(\d{2}(/\d{2})*|NN)$", target) or XCODE_TEST_ID.match(target):
+                if re.match(SPEC_DIR + r"/(\d{2}(/\d{2})*|NN)$", target) or XCODE_TEST_ID.match(target):
                     continue
                 # 「site/sample」のような散文の斜線を除き、拡張子・末尾の / ・2 階層以上のものだけを参照とみなす
                 if not (re.search(r"\.[A-Za-z0-9]+$", target) or target.endswith("/") or target.count("/") >= 2):

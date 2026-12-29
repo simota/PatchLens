@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/simota/PatchLens/main/docs/schemas/verify_result.schema.json",
   "title": "PatchLens Verify Result",
-  "description": "Machine-readable result emitted to stdout by the headless `patchlens verify` command. A visual conformance acceptance test for agent-applied UI edits (a gradable signal, not a formal proof). Every verdict is rendered from the project's confirmed annotations and ConformanceEngine grading; the guardrail defined in spec/15 routes residual uncertainty to `unclear` rather than `violated`.",
+  "description": "Machine-readable result emitted to stdout by the headless `patchlens verify` command. A visual conformance acceptance test for agent-applied UI edits (a gradable signal, not a formal proof). Every verdict is rendered from the project's confirmed annotations and ConformanceEngine grading; the engine guardrail routes residual uncertainty to `unclear` rather than `violated`.",
   "type": "object",
   "required": [
     "contractVersion",

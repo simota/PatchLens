@@ -1,8 +1,8 @@
 import Foundation
 
-// `patchlens verify --project <path.patchlens> --screenshot <after.png>` (docs/spec/15).
-// `patchlens report --project <path.patchlens> --report <reply.md|-> [--format text|json]` (docs/spec/23).
-// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]` (docs/spec/23, 09).
+// `patchlens verify --project <path.patchlens> --screenshot <after.png>`.
+// `patchlens report --project <path.patchlens> --report <reply.md|-> [--format text|json]`.
+// `patchlens instructions --project <path.patchlens> [--format markdown|json|prompt]`.
 //
 // This file is a thin argument-parsing / stdout-stderr-exitcode shell only. All logic lives in shared
 // sources under PatchLens/Services (ConformancePassRunner, VerifyContract, HeadlessVerifyRunner,

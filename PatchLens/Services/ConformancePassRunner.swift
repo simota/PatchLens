@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// Conformance Pass のアライメント推定 + 領域採点を束ねる共有オーケストレーション（docs/spec/15）。
+/// Conformance Pass のアライメント推定 + 領域採点を束ねる共有オーケストレーション。
 ///
 /// GUI（`ProjectViewModel+Conformance.runConformancePass`）とヘッドレス `patchlens verify` CLI
 /// （`HeadlessVerifyCLI`）は、どちらも必ずここを経由して `AlignmentEstimator` / `ConformanceEngine`
@@ -11,7 +11,7 @@ import CoreGraphics
 enum ConformancePassRunner {
 
     /// mode ごとの baseline ロール。`single`→`.source`、`beforeAfter`→`.after`。
-    /// `variants` は Conformance Pass 未対応（docs/spec/16: 全パネルが role=.source のため
+    /// `variants` は Conformance Pass 未対応（全パネルが role=.source のため
     /// baseline が任意のパネルに解決され誤った採点になる）ため nil を返す。
     static func baselineRole(for mode: ProjectMode) -> ImageAsset.Role? {
         switch mode {
@@ -70,8 +70,8 @@ enum ConformancePassRunner {
             && snapshot.round == current.round
     }
 
-    /// 確定済み注釈（`status == .confirmed`）だけを対象に `ConformanceEngine` で採点する
-    /// （docs/spec/15「採点対象」）。GUI / CLI 共通の採点コア。
+    /// 確定済み注釈（`status == .confirmed`）だけを対象に `ConformanceEngine` で採点する。
+    /// GUI / CLI 共通の採点コア。
     static func grade(
         project: ProjectDocument,
         baseline: CGImage,
@@ -85,7 +85,7 @@ enum ConformancePassRunner {
         )
     }
 
-    /// beforeAfter の beforeRect フォールバックを baseline（after）へ当ててよいか（docs/spec/15「採点対象」）。
+    /// beforeAfter の beforeRect フォールバックを baseline（after）へ当ててよいか。
     /// before と after の画素寸法が異なると、同じ数値の矩形が after では別の要素を指す。
     /// 寸法の不一致を確認できたときだけ不可とし、比べる before 画像が無い場合は従来どおり当てる。
     static func beforeRectsShareBaselineFrame(project: ProjectDocument) -> Bool {

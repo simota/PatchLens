@@ -57,7 +57,7 @@ struct PatchLensEditCommands: Commands {
         // 選択中の変更（複数可）の複製と並び替え。並び順は A1..An と出力の読み順を決める。
         CommandGroup(after: .pasteboard) {
             // テキスト欄の標準 Paste（⌘V）と Paste and Match Style（⌥⇧⌘V）を奪わない ⇧⌘V で、
-            // クリップボードの画像を現在のプロジェクトへ取り込む（docs/spec/22）。
+            // クリップボードの画像を現在のプロジェクトへ取り込む。
             Button("Paste Image") {
                 ClipboardImageCommands.pasteIntoCurrentProject(viewModel)
             }
@@ -65,7 +65,7 @@ struct PatchLensEditCommands: Commands {
 
             Divider()
             // 選択中の変更を、別のプロジェクト（同じ画面の別の撮影・解像度違い）へ持ち込む。
-            // テキスト欄の ⌘C / ⌘V を奪わない ⌥⌘C / ⌥⌘V にする（docs/spec/07）。
+            // テキスト欄の ⌘C / ⌘V を奪わない ⌥⌘C / ⌥⌘V にする。
             Button("Copy Changes") {
                 ChangeClipboardCommands.copySelection(viewModel)
             }
@@ -100,7 +100,7 @@ struct PatchLensEditCommands: Commands {
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(!viewModel.canMoveSelectedAnnotations(.down))
 
-            // 選択中の変更の領域から、表示されている文字を端末内で読み取る（docs/spec/07 visibleText）。
+            // 選択中の変更の領域から、表示されている文字を端末内で読み取る（visibleText）。
             Button("Read Visible Text") {
                 endTextEditing()
                 viewModel.readVisibleTextForSelection()
@@ -109,7 +109,7 @@ struct PatchLensEditCommands: Commands {
             .disabled(!viewModel.canReadVisibleTextForSelection)
 
             // 空の指示文を、Do Not Change・文言・数値デルタ・移動先・振る舞いから下書きする
-            // （選択中、無ければ全件。状態は変えない。docs/spec/07「指示文の下書き」）。
+            // （選択中、無ければ全件。状態は変えない）。
             Button("Draft Missing Instructions") {
                 endTextEditing()
                 viewModel.draftMissingInstructions()
@@ -175,7 +175,7 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
         // ⌘N/Open と同様、⌘Q 1 回で未保存の注釈作業が復元不能に失われるのを防ぐ。
         let viewModel = ProjectViewModel.shared
         guard viewModel.hasUnsavedChanges else {
-            // 正常終了で未保存変更がない。次回起動で古い自動退避の復元を提案しない（docs/spec/21）。
+            // 正常終了で未保存変更がない。次回起動で古い自動退避の復元を提案しない。
             viewModel.finalizeRecoveryForTermination()
             return .terminateNow
         }
@@ -199,7 +199,7 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
             RecoveryPrompt.offerIfNeeded(ProjectViewModel.shared)
         }
         // 前回までに貼り付けた画像の実体は、保存済みならパッケージ、未保存なら自動退避にコピーがある。
-        // 古いものだけを削除する（docs/spec/22）。
+        // 古いものだけを削除する。
         let pastedImageStore = ProjectViewModel.shared.pastedImageStore
         DispatchQueue.global(qos: .utility).async {
             pastedImageStore.prune()
@@ -285,7 +285,7 @@ final class AppLaunchDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// 前回のセッションが異常終了して残した未保存作業の復元確認（docs/spec/21）。
+/// 前回のセッションが異常終了して残した未保存作業の復元確認。
 /// 起動直後と File > Restore Unsaved Work… の両方から使う。
 @MainActor
 enum RecoveryPrompt {

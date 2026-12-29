@@ -77,7 +77,7 @@ extension AnnotatedCanvasView {
     /// `rectRole`: このパネルが描画している矩形の役割（single=.target / beforeAfter=.before/.after）。
     /// ヒットテスト・移動・作成はすべてこの役割の rect に対して行う（パネルごとの座標系独立）。
     func canvasGesture(mapper: CoordinateMapper, hasImage: Bool, imageRef: ImageRef, rectRole: AnnotationRectRole = .target) -> some Gesture {
-        // マスクはこのパネルの画像に向けたもの（と全画像向け）だけを掴み・当て・作成する（docs/spec/07）。
+        // マスクはこのパネルの画像に向けたもの（と全画像向け）だけを掴み・当て・作成する。
         let maskPanel = viewModel.maskImageRef(for: rectRole)
         return DragGesture(minimumDistance: 0)
             .onChanged { value in

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Edit > Paste Image（⇧⌘V）と File > New Project from Clipboard の実行（docs/spec/22）。
+/// Edit > Paste Image（⇧⌘V）と File > New Project from Clipboard の実行。
 ///
 /// クリップボードのスクリーンショットや、Finder でコピーした画像ファイルを、保存せずにそのまま取り込む。
 /// 取り込み先の決め方はキャンバスへのドロップと同じ（`importImagesFollowingModeRules`）。

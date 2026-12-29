@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// exportPackage の source-images/ コピーが Redaction（ブラーマスク）を焼き込むことの回帰テスト。
 /// 原本の素通しコピー（copyItem）に戻ると、annotated.png ではマスクされている PII が
-/// 同じパッケージ内の source-images/ から漏れる（docs/spec/09 §Redaction）。
+/// 同じパッケージ内の source-images/ から漏れる。
 final class SourceImageRedactionTests: XCTestCase {
 
     private func tempDir() throws -> URL {

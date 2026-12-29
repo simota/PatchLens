@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Human-readable diagnostics (docs/spec/18 §LLM Readability Diagnostics の追加表)
+// MARK: - Human-readable diagnostics
 //
 // 既存 9 章 Diagnostics 表は不変。`includeHumanReadable=true` のときだけ追加実行される診断を
 // 別ファイルで定義することで、LLM 向け既存挙動と完全に分離する。
@@ -42,7 +42,7 @@ extension ReadabilityDiagnostics {
         }
 
         // human-png-too-narrow (warning): 吹き出し本文が 2 行に収まらない注釈が 3 件以上。
-        // 計測は SheetRenderer.calloutOverflowCount に集約。spec/18 §エラー処理「3 件以上」。
+        // 計測は SheetRenderer.calloutOverflowCount に集約。
         let imageSize = humanReadableImageSize(project: project)
         let overflow = SheetRenderer.calloutOverflowCount(
             project: project, config: config, imageSize: imageSize
@@ -58,7 +58,7 @@ extension ReadabilityDiagnostics {
 
         // correspondence-parity-label-only-english (info): Correspondence があるが日本語併記運用が無い。
         // 現実装では parity ラベル日本語併記は描画側固定（PNG）/ Markdown 側固定なので、
-        // Correspondence が 1 件以上あるときに「日本語併記設定を有効化する」案内を info で出す（spec/18）。
+        // Correspondence が 1 件以上あるときに「日本語併記設定を有効化する」案内を info で出す。
         if !project.correspondences.isEmpty {
             diagnostics.append(Diagnostic(
                 severity: .info,

@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - 注釈の表示ラベル（docs/spec/07）
+// MARK: - 注釈の表示ラベル
 //
 // 内部 ID（`annotation.id` = `annotationSeq` 由来の安定キー）は、削除・undo しても番号を
 // 再利用しない不変の参照キーであり、zoomInset / relation / verdict などの相互参照に使う（F6）。

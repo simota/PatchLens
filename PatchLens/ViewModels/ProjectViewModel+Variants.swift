@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - variants モード（docs/spec/16）
+// MARK: - variants モード
 extension ProjectViewModel {
     /// variants モードのパネル（images 配列順、variant 付き）。
     var variantAssets: [ImageAsset] {

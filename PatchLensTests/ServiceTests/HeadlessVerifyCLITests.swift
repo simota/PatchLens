@@ -231,7 +231,7 @@ final class HeadlessVerifyCLITests: XCTestCase {
         XCTAssertEqual(VerifyContract.exitCode(for: result.verdicts), .pass)
     }
 
-    // MARK: - beforeAfter mode end-to-end (baseline=after, docs/spec/15)
+    // MARK: - beforeAfter mode end-to-end (baseline=after)
 
     /// beforeAfter は期待 after からの差分を未達成と判定する。
     func testRun_BeforeAfterMode_DifferenceFromExpectedAfter_IsViolated() async throws {
@@ -415,7 +415,7 @@ final class HeadlessVerifyCLITests: XCTestCase {
         XCTAssertNoThrow(try JSONEncoder().encode(result))
     }
 
-    // MARK: - verdict keys use export display labels (docs/spec/07)
+    // MARK: - verdict keys use export display labels
 
     /// 先頭の注釈を削除した後のプロジェクトでは内部 ID（A2）と表示ラベル（A1）がずれる。
     /// stdout は instructions.md と同じ表示ラベルで注釈を指さなければならない。
@@ -458,8 +458,7 @@ final class HeadlessVerifyCLITests: XCTestCase {
             guard case .projectLoadFailed = error else {
                 return XCTFail("expected .projectLoadFailed, got \(error)")
             }
-            // 契約: HeadlessVerifyError はすべて main.swift 側で exit 3（invalid contract）に写像される
-            // （docs/spec/15「不正な引数・project 読み取り不能・schema/version 不一致」）。
+            // 契約: HeadlessVerifyError はすべて main.swift 側で exit 3（invalid contract）に写像される。
         }
     }
 

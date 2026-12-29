@@ -3,7 +3,7 @@ import CoreGraphics
 @testable import PatchLens
 
 /// variants 注釈が instruction 入力で `.confirmed` へ昇格し、エクスポート（confirmed のみ描画）に
-/// 反映されることのテスト。版別 instruction だけを入れた場合も確定する（docs/spec/16）。
+/// 反映されることのテスト。版別 instruction だけを入れた場合も確定する。
 final class VariantConfirmTests: XCTestCase {
 
     @MainActor

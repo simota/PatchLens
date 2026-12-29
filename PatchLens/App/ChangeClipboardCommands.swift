@@ -5,7 +5,7 @@ extension NSPasteboard.PasteboardType {
     static let patchLensChanges = NSPasteboard.PasteboardType(AnnotationClipboard.pasteboardType)
 }
 
-/// Edit > Copy Changes（⌥⌘C）/ Paste Changes（⌥⌘V）。docs/spec/07「変更のコピーと貼り付け」。
+/// Edit > Copy Changes（⌥⌘C）/ Paste Changes（⌥⌘V）。
 ///
 /// テキスト欄の標準 Copy / Paste（⌘C / ⌘V）を奪わないよう、別のショートカットにする。
 /// 他のアプリへは読める説明文も一緒に書くため、Issue やチャットへそのまま貼れる。

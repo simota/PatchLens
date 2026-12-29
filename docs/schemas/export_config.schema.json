@@ -48,7 +48,7 @@
     "includeHumanReadable": {
       "type": "boolean",
       "default": true,
-      "description": "Emit human-readable companion files (human_summary.md / human_annotated.png) alongside the existing LLM-facing outputs (docs/spec/18). Missing key defaults to true — the human-readable variant is included unless explicitly opted out."
+      "description": "Emit human-readable companion files (human_summary.md / human_annotated.png) alongside the existing LLM-facing outputs. Missing key defaults to true — the human-readable variant is included unless explicitly opted out."
     }
   }
 }

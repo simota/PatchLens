@@ -78,7 +78,7 @@ struct ChangeListView: View {
                 }
             }
 
-            // MARK: - Correspondences（画像跨ぎ基準→対象, docs/spec/17）
+            // MARK: - Correspondences（画像跨ぎ基準→対象）
             if !viewModel.project.correspondences.isEmpty {
                 Section("Correspondences") {
                     ForEach(viewModel.project.correspondences) { correspondence in
@@ -236,7 +236,7 @@ struct ChangeListView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(isSelected ? 4 : 2)
                 .help(summary(for: annotation))
-            // variants モード: 対象プラットフォームを "Applies to:" で示す（docs/spec/16）。
+            // variants モード: 対象プラットフォームを "Applies to:" で示す。
             if viewModel.editorMode == .variants,
                let rects = annotation.variantRects, !rects.isEmpty {
                 Text("Applies to: \(appliesTo(rects: rects))")

@@ -532,7 +532,7 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
                       "only confirmed annotations count toward the too-many threshold")
     }
 
-    // MARK: - no-constraint (info — spec 09 の扱いは「任意で確認」)
+    // MARK: - no-constraint (info)
 
     /// confirmed 注釈が 1 件以上あるのに doNotChange 制約が 0 件 → no-constraint 1件。
     func testNoConstraint_FiresWhenNoDoNotChangeAnnotationExists() {
@@ -695,7 +695,7 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
         XCTAssertEqual(result.map(\.annotationID), ["A1", "A3", "R2"])
     }
 
-    // MARK: - too-many-variants (warning, docs/spec/16)
+    // MARK: - too-many-variants (warning)
 
     private func makeVariantsProject(panelCount: Int, annotations: [Annotation] = []) -> ProjectDocument {
         var project = ProjectDocument.empty()
@@ -727,7 +727,7 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
         XCTAssertNil(diags.first?.annotationID)
     }
 
-    // MARK: - empty-variant (info, docs/spec/16)
+    // MARK: - empty-variant (info)
 
     /// variant に rect を持つ注釈が 1 件も無い場合に empty-variant が info で発火する。
     func testEmptyVariant_FiresWhenNoAnnotationHasRectForVariant() {
@@ -768,7 +768,7 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
                       "all variants covered — must not fire empty-variant")
     }
 
-    // MARK: - dangling-variant-ref (error, docs/spec/16)
+    // MARK: - dangling-variant-ref (error)
 
     /// 注釈の variantKey が未定義の variant を指す場合に dangling-variant-ref が error で発火する。
     func testDanglingVariantRef_FiresForUndefinedVariantKey() {
@@ -810,7 +810,7 @@ final class ReadabilityDiagnosticsTests: XCTestCase {
                       "all variantKeys defined — must not fire dangling-variant-ref")
     }
 
-    // MARK: - variant-instruction-without-rect (error, docs/spec/16)
+    // MARK: - variant-instruction-without-rect (error)
 
     /// variantInstructions に rect のない版のエントリがある場合に variant-instruction-without-rect が error で発火する。
     func testVariantInstructionWithoutRect_FiresWhenInstructionKeyHasNoRect() {

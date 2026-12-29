@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// 注釈 ID バッジ／対象矩形の配色トークン（Muse 由来・docs/spec/05）。
+/// 注釈 ID バッジ／対象矩形の配色トークン（Muse 由来）。
 /// キャンバスと書き出しで同じ意味色を共有し、色のみで意味を表さず必ず ID テキストを併用する。
 enum BadgeStyle {
     /// sRGB 16進数から CGColor を生成する。

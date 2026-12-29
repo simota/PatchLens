@@ -46,7 +46,7 @@ extension ProjectViewModel {
         commitUndoCheckpoint()
     }
 
-    /// 人間向け並出力フラグ（`human_summary.md` / `human_annotated.png`、docs/spec/18）。
+    /// 人間向け並出力フラグ（`human_summary.md` / `human_annotated.png`）。
     func updateIncludeHumanReadable(_ value: Bool) {
         project.exportConfig.includeHumanReadable = value
     }

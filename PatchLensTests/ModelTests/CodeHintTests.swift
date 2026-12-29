@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// コード上の手がかり（`codeHints`）の正規化・入力の解釈・保存・出力・検索（docs/spec/07, 09）。
+/// コード上の手がかり（`codeHints`）の正規化・入力の解釈・保存・出力・検索。
 final class CodeHintTests: XCTestCase {
 
     private func annotation(id: String = "A1", doNotChange: Bool = false, codeHints: [CodeHint]?) -> Annotation {

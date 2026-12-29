@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Text-layout measurement (docs/spec/09 §LLM Readability Diagnostics: Small Text / Overlapping Callouts)
+// MARK: - Text-layout measurement (Small Text / Overlapping Callouts)
 //
 // どちらも `render()` の描画式をそのまま再利用しつつ、CGContext 生成も画像デコードも行わない
 // 計測専用ヘルパー。既存の `calloutOverflowCount`（SheetRenderer+HumanReadable.swift）と同じ方針。

@@ -5,7 +5,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// クリップボードからの画像取り込み（docs/spec/22）。
+/// クリップボードからの画像取り込み。
 /// 書き出し領域・クリップボードの読み取り・モード別の取り込み規則・差し替え確認の判定・Export 画像のコピー。
 @MainActor
 final class ClipboardImageImportTests: XCTestCase {

@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// 未保存の作業を、クラッシュ・強制終了・電源断から守る自動退避領域（docs/spec/21_crash_recovery.md）。
+/// 未保存の作業を、クラッシュ・強制終了・電源断から守る自動退避領域。
 ///
 /// ユーザーのファイル（開いている `.patchlens` や取り込み元画像）には一切書き込まない。
 /// アプリ自身のコンテナ（App Sandbox 下の Application Support）に、`.patchlens` と同じ構造の

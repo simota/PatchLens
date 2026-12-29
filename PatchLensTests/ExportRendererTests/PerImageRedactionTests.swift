@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// 画像ごとのマスク（`Redaction.imageRef`, docs/spec/07・09）の回帰テスト。
+/// 画像ごとのマスク（`Redaction.imageRef`）の回帰テスト。
 /// before/after・variants では、パネルで描いたマスクをその画像だけに焼き込み、
 /// 画像指定の無い（旧・single の）マスクは従来どおり全画像へ適用する。
 final class PerImageRedactionTests: XCTestCase {

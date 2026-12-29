@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// 差分候補の統合・分割を、実画像の検出結果から ViewModel 経由で行う（docs/spec/08）。
+/// 差分候補の統合・分割を、実画像の検出結果から ViewModel 経由で行う。
 @MainActor
 final class DiffMergeSplitTests: XCTestCase {
 

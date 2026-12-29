@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - 画像の取り込み規則とクリップボードからの貼り付け（docs/spec/22）
+// MARK: - 画像の取り込み規則とクリップボードからの貼り付け
 extension ProjectViewModel {
     /// キャンバスへのドロップ・Open Image・貼り付けで共通の、現在のモードに応じた取り込み規則。
     ///

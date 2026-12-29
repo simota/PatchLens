@@ -1,6 +1,6 @@
 import Foundation
 
-/// 2つの注釈間の関係述語。constraint(do-not-change)の対概念 = "do-relate"（docs/spec/07）。
+/// 2つの注釈間の関係述語。constraint(do-not-change)の対概念 = "do-relate"。
 enum RelationKind: String, Codable, CaseIterable {
     case align          // エッジ/中心を揃える（axis を伴う）
     case equalSpacing   // 間隔を等しくする

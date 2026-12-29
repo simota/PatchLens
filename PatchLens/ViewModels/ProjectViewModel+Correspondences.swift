@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Correspondences（画像跨ぎ基準→対象, docs/spec/17）
+// MARK: - Correspondences（画像跨ぎ基準→対象）
 extension ProjectViewModel {
     /// アクティブパネル／モードから ImageRef を判定する。
     /// variants モードでは `variantKey` を `kind=.variant` の値に、

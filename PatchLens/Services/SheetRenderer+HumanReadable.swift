@@ -2,10 +2,10 @@ import Foundation
 import CoreGraphics
 import AppKit
 
-// MARK: - Human-readable variant (docs/spec/18)
+// MARK: - Human-readable variant
 //
 // `human_annotated.png` の専用ルーチン。SwiftUI ビューのスナップショットではなく、ExportRenderer の
-// 専用ルーチンとして実装する（spec/18 §実装メモ）。Layout Engine の数値（margin / gutter 等）と
+// 専用ルーチンとして実装する。Layout Engine の数値（margin / gutter 等）と
 // `CoordinateMapper` は既存と共通利用し、人間用テンプレ固有の差分（ラベル日本語化・吹き出し配置・配色）
 // だけをここに集約する。
 
@@ -23,17 +23,17 @@ extension SheetRenderer {
         let gutter: CGFloat
         let summaryColWidth: CGFloat
 
-        /// 左カラム（スクリーンショット）の幅。spec/18 ASCII レイアウト 0.6 配分（右カラムは概要のみで狭め）。
+        /// 左カラム（スクリーンショット）の幅。0.6 配分（右カラムは概要のみで狭め）。
         var screenshotColWidth: CGFloat {
             let bodyWidth = width - margin * 2
             return bodyWidth - gutter - summaryColWidth
         }
 
-        /// 吹き出し本文の最大幅（spec/18 §注釈描画の差分: 最大 2 行折り返し）。
+        /// 吹き出し本文の最大幅（最大 2 行折り返し）。
         var calloutMaxWidth: CGFloat { 220 * s }
-        /// 吹き出し本文フォント（spec/18 §配色: 印刷可読性優先で 13pt 級）。
+        /// 吹き出し本文フォント（印刷可読性優先で 13pt 級）。
         var calloutFont: NSFont { .systemFont(ofSize: 13 * s, weight: .semibold) }
-        /// 吹き出し許容行数（spec/18: 最大 2 行、超過は省略 + Diagnostics 警告）。
+        /// 吹き出し許容行数（最大 2 行、超過は省略 + Diagnostics 警告）。
         var calloutMaxLines: Int { 2 }
     }
 
@@ -47,7 +47,7 @@ extension SheetRenderer {
         let headerHeight: CGFloat = 72 * s
         let footerHeight: CGFloat = 32 * s
         let gutter: CGFloat = 24 * s
-        // 右カラム（概要）は人間用テンプレでは控えめ幅。spec/18 ASCII レイアウトに合わせ 280pt 級。
+        // 右カラム（概要）は人間用テンプレでは控えめ幅の 280pt 級。
         let summaryColWidth: CGFloat = max(240 * s, min(320 * s, (width - margin * 2) * 0.28))
         return HumanReadableLayout(
             width: width, s: s,
@@ -61,7 +61,7 @@ extension SheetRenderer {
 
     // MARK: - Render entry
 
-    /// 人間向け PNG（`human_annotated.png`、docs/spec/18）の合成エントリ。
+    /// 人間向け PNG（`human_annotated.png`）の合成エントリ。
     /// `SheetRenderer.render` と同じ前処理を ExportRenderer 側で共有し、
     /// 文体・配色・吹き出し配置のみここで切り替える。
     func renderHumanReadable(
@@ -282,14 +282,14 @@ extension SheetRenderer {
             drawHumanReadableSmallBadge(context, id: label,
                                         anchor: CGPoint(x: rectInCard.minX, y: rectInCard.minY),
                                         annotation: annotation, s: s, tracker: tracker)
-            // 吹き出し本文（spec/18 §注釈描画の差分: 画像内の注釈付近に直接配置）。
+            // 吹き出し本文（画像内の注釈付近に直接配置）。
             let headline = Self.humanReadableCalloutText(for: annotation, localizer: localizer)
             drawHumanReadableCallout(context, text: headline,
                                      anchor: CGPoint(x: rectInCard.maxX, y: rectInCard.minY),
                                      card: card, s: s)
         }
 
-        // Constraint 矩形（dashed / 紫）はラベル「変更しない」を併記（spec/18 §Constraint）。
+        // Constraint 矩形（dashed / 紫）はラベル「変更しない」を併記。
         for annotation in project.annotations where annotation.status == .confirmed && annotation.doNotChange {
             guard let rect = annotation.targetRect else { continue }
             let rectInCard = CGRect(
@@ -392,7 +392,7 @@ extension SheetRenderer {
             let panelX = card.minX + CGFloat(idx) * (panelWidth + gutter)
             let panelCard = CGRect(x: panelX, y: card.minY, width: panelWidth, height: card.height)
             let accentHex = accentHexes[idx % accentHexes.count]
-            // パネルラベルは variant.label を尊重（spec/18: 元の variant.label を尊重しつつ、
+            // パネルラベルは variant.label を尊重（元の variant.label を尊重しつつ、
             // 空または英語のままなら警告を出す）。空のときは key + 「版」を当てる。
             let rawLabel = pair.asset.variant?.label ?? ""
             let trimmed = rawLabel.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -563,7 +563,7 @@ extension SheetRenderer {
         context.restoreGState()
     }
 
-    /// 変更注釈の矩形（既存より塗り薄め + 細枠）。色のみで意味を伝えず吹き出し本文を主役にする（spec/18 §配色）。
+    /// 変更注釈の矩形（既存より塗り薄め + 細枠）。色のみで意味を伝えず吹き出し本文を主役にする。
     fileprivate func drawHumanReadableAnnotationRect(
         _ context: CGContext,
         rect: CGRect,
@@ -580,7 +580,7 @@ extension SheetRenderer {
         context.restoreGState()
     }
 
-    /// constraint 矩形（hatched 風破線 + 紫）。spec/18 §Constraint: ラベルは「変更しない」。
+    /// constraint 矩形（hatched 風破線 + 紫）。ラベルは「変更しない」。
     fileprivate func drawHumanReadableConstraintRect(_ context: CGContext, rect: CGRect, s: CGFloat) {
         let purple = BadgeStyle.color(0x7C3AED)
         context.saveGState()
@@ -593,7 +593,7 @@ extension SheetRenderer {
         context.restoreGState()
     }
 
-    /// 既存 drawBadge の 0.7× 縮小版（spec/18 §ID バッジ: 小さめ・控えめ）。サイズを抑えて本文を主役にし、ID の背景は不透明にして可読性を保つ。
+    /// 既存 drawBadge の 0.7× 縮小版（小さめ・控えめ）。サイズを抑えて本文を主役にし、ID の背景は不透明にして可読性を保つ。
     /// `bounds` はバッジを収めるパネル/カード矩形。beforeAfter の AFTER パネルや variants の
     /// 2 枚目以降ではパネル左端を基準にはみ出し判定しないと、隣のパネルにバッジが描かれてしまう。
     fileprivate func drawHumanReadableSmallBadge(
@@ -652,7 +652,7 @@ extension SheetRenderer {
                  font: font, hex: BadgeStyle.textHex(on: BadgeStyle.fillColor(for: annotation)))
     }
 
-    /// 注釈本文の吹き出し（spec/18 §注釈描画の差分: 細い実線引き出し、最大 2 行折返し、超過は …）。
+    /// 注釈本文の吹き出し（細い実線引き出し、最大 2 行折返し、超過は …）。
     fileprivate func drawHumanReadableCallout(
         _ context: CGContext,
         text: String,
@@ -692,7 +692,7 @@ extension SheetRenderer {
         }
         let chip = CGRect(origin: origin, size: CGSize(width: chipW, height: chipH))
 
-        // 引き出し線（細い実線、spec/18 §注釈描画の差分）。
+        // 引き出し線（細い実線）。
         context.saveGState()
         context.setStrokeColor(BadgeStyle.color(0x334155, alpha: 0.9))
         context.setLineWidth(1.2 * s)
@@ -724,7 +724,7 @@ extension SheetRenderer {
     }
 
     /// 文字列を `maxLines` 行までに切り詰める（超過分は最終行末尾の …）。
-    /// 仕様 spec/18: 「最大 2 行で折り返し、超過は省略記号」。
+    /// 最大 2 行で折り返し、超過は省略記号にする。
     /// ヘッダタイトルや "Where:" 行など 1 行契約のテキストでも共用するため internal にする。
     func truncateToMaxLines(
         _ text: String,
@@ -734,7 +734,7 @@ extension SheetRenderer {
     ) -> String {
         let actual = wrappedLineCount(text, font: font, maxWidth: maxWidth)
         guard actual > maxLines else { return text }
-        // 半分に圧縮しつつ末尾を … で締める素朴な切り詰め。詳細は呼び出し側の human_summary.md に委ねる（spec/18）。
+        // 半分に圧縮しつつ末尾を … で締める素朴な切り詰め。詳細は呼び出し側の human_summary.md に委ねる。
         var candidate = text
         while wrappedLineCount(candidate + "…", font: font, maxWidth: maxWidth) > maxLines, !candidate.isEmpty {
             candidate = String(candidate.dropLast())
@@ -742,7 +742,7 @@ extension SheetRenderer {
         return candidate.isEmpty ? "…" : candidate + "…"
     }
 
-    /// Move 注釈（spec/18 §Move 表示: 既存 LLM 版の `A5`（移動元）/ `A5→`（移動先）分割ラベルを踏襲）。
+    /// Move 注釈（既存 LLM 版の `A5`（移動元）/ `A5→`（移動先）分割ラベルを踏襲）。
     fileprivate func drawHumanReadableMove(
         _ context: CGContext,
         source: RectValue,
@@ -791,7 +791,7 @@ extension SheetRenderer {
                                     annotation: annotation, s: s, tracker: tracker)
     }
 
-    /// Correspondence の parity ラベルを日本語併記で描く（spec/18 §Variants モード / Correspondence の扱い）。
+    /// Correspondence の parity ラベルを日本語併記で描く。
     fileprivate func drawHumanReadableParityLabel(
         _ context: CGContext,
         parity: ParityKind,
@@ -878,7 +878,7 @@ extension SheetRenderer {
             y += lineH
         }
 
-        // 凡例セクション（spec/18 ASCII レイアウトの凡例ブロック）。
+        // 凡例セクション。
         // 矩形・バッジの色は BadgeStyle.fillColor（優先度: 高=橙 / 中=青 / 低=灰、constraint=紫）で
         // 決まるため、凡例も実際の配色（優先度ベース）を説明する（LLM 向け凡例 drawLegend と同じ意味付け）。
         y += 12 * s
@@ -962,7 +962,7 @@ extension SheetRenderer {
             }
         }
 
-        // 補足: 変更が無く保護のみのときの案内（spec/18 §エラー処理 confirmed 注釈が 0 件）。
+        // 補足: 変更が無く保護のみのときの案内。
         if changes.isEmpty && constraints.isEmpty {
             y += 8 * s
             drawText("（変更項目はありません）",
@@ -1080,7 +1080,7 @@ extension SheetRenderer {
         return fmt.string(from: date)
     }
 
-    // MARK: - Callout overflow measurement (S9, docs/spec/18 §LLM Readability Diagnostics)
+    // MARK: - Callout overflow measurement (S9)
 
     /// 人間向け PNG の吹き出し本文が 2 行を超えてしまう注釈の件数を返す。
     /// `ReadabilityDiagnostics+HumanReadable` の `human-png-too-narrow` 警告で使う。
@@ -1088,8 +1088,7 @@ extension SheetRenderer {
     /// 計測対象: status=confirmed かつ doNotChange=false の注釈。`instruction` を吹き出し本文として
     /// `HumanReadableLayout.calloutMaxWidth` で wrap 行数を計測し、`calloutMaxLines`(=2) 超で 1 件カウント。
     ///
-    /// imageSize は変換に影響しない（吹き出し幅は出力幅で決まる）が、シグネチャは spec/18 §計測ヘルパー
-    /// に合わせて受け取る。
+    /// imageSize は変換に影響しない（吹き出し幅は出力幅で決まる）。
     static func calloutOverflowCount(
         project: ProjectDocument,
         config: ExportConfig,

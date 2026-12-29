@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Design Direction (docs/spec/14)
+// MARK: - Design Direction
 extension InspectorView {
     @ViewBuilder
     var directiveSectionBody: some View {
@@ -140,7 +140,7 @@ extension InspectorView {
         }
         IMEStableTextField("Note", text: directiveNoteBinding(for: directive))
 
-        // 曖昧さ診断（docs/spec/14）: 参照スタイルも token intents も無いと出力で弾かれる。
+        // 曖昧さ診断: 参照スタイルも token intents も無いと出力で弾かれる。
         if current.referenceStyle?.named == nil
             && current.referenceStyle?.referenceImageId == nil
             && current.tokenIntents.isEmpty {

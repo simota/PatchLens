@@ -4,8 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 @testable import PatchLens
 
-/// `patchlens verify` の stdout コントラクトを end-to-end で固定する golden fixture テスト
-/// （docs/spec/15「ヘッドレス verify コントラクト」§P4）。
+/// `patchlens verify` の stdout コントラクトを end-to-end で固定する golden fixture テスト。
 ///
 /// 各シナリオは実 `.patchlens` パッケージ（project.json + images/）と検証用スクリーンショットを
 /// **決定的に**その場で生成し、GUI と同じ共有パイプライン（`HeadlessVerifyCLI.run` →
@@ -357,7 +356,7 @@ final class VerifyGoldenFixtureTests: XCTestCase {
 
     /// 浮動小数（alignment.scale/confidence/offset.{x,y}, changedPixelRatio, unclearRate）は
     /// 明示的な許容誤差で比較する。verdict / annotationID / source / contractVersion / 配列順序 /
-    /// exit code は厳密一致で比較する（docs/spec/15 のコントラクトそのものなので丸めない）。
+    /// exit code は厳密一致で比較する（外部契約なので丸めない）。
     private let floatTolerance = 0.02
 
     private func loadGolden(_ fixture: Fixture) throws -> VerifyContract.ResultPayload {

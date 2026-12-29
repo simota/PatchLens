@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// ZoomInset（拡大表示の切り出し領域）をキャンバス上にマーカー表示するレイヤー。
-/// 切り出し矩形を緑の破線枠 + 半透明塗り + 虫眼鏡グリフ + Z-ID で示す（docs/spec/05）。
+/// 切り出し矩形を緑の破線枠 + 半透明塗り + 虫眼鏡グリフ + Z-ID で示す。
 struct ZoomInsetLayerView: View {
     @EnvironmentObject private var viewModel: ProjectViewModel
     let mapper: CoordinateMapper

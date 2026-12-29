@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// docs/spec/09 §LLM Readability Diagnostics の Small Text / Overlapping Callouts をロックダウンする。
+/// 診断の Small Text / Overlapping Callouts をロックダウンする。
 /// どちらも config（outputWidth/outputScale）依存のため `run(on:config:)` 経由でのみ発火する。
 final class ReadabilityDiagnosticsTextLayoutTests: XCTestCase {
 

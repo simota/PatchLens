@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// チャット欄へ貼る自己完結の依頼文（docs/spec/09「Clipboard prompt」）。
+/// チャット欄へ貼る自己完結の依頼文。
 final class AgentChatPromptTests: XCTestCase {
 
     private let contract = """

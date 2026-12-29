@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// F6 — 注釈 ID 安定性の回帰テスト（docs/spec/07）。
+/// F6 — 注釈 ID 安定性の回帰テスト。
 /// 注釈 ID は単調増加カウンタ `ProjectDocument.annotationSeq` で採番し、削除済み番号を再利用しない。
 /// これにより外部ドキュメント（Issue / PR）が `A3` を参照しても別注釈へ振り直されない。
 final class StableAnnotationIDTests: XCTestCase {

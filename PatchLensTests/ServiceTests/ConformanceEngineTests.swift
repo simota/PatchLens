@@ -219,8 +219,7 @@ final class ConformanceEngineTests: XCTestCase {
                        "beforeRect fallback must scope grading to beforeRect, not the whole image")
     }
 
-    /// 優先順位の回帰防止: afterRect がある場合は beforeRect より優先される
-    /// （docs/spec/15「`afterRect`（無ければ `targetRect`、それも無ければ `beforeRect`）」）。
+    /// 優先順位の回帰防止: afterRect がある場合は beforeRect より優先される。
     func testRegionPriority_AfterRectWinsOverBeforeRect() async throws {
         let afterRegion = (x: 10, y: 10, w: 40, h: 40)
         let beforeRegion = (x: 200, y: 200, w: 40, h: 40)
@@ -242,7 +241,7 @@ final class ConformanceEngineTests: XCTestCase {
                        "afterRect must take priority over beforeRect when both are present")
     }
 
-    // MARK: - non-action notes are not graded (docs/spec/07, 15)
+    // MARK: - non-action notes are not graded
 
     /// 非アクションの note は採点しない。change として採点すると、エージェントが正しく
     /// 手を付けなかった領域が violated（CLI exit 1）になる。

@@ -59,7 +59,7 @@ extension SheetRenderer {
             y += CGFloat(coordLineCount) * 16 * s
             y += vSpacing + 1 * s // vSpacing + divider
         }
-        // Correspondence 行（B案 構造化レイアウト, docs/spec/17）:
+        // Correspondence 行（B案 構造化レイアウト）:
         //   header(idRowH) + sub-header(18*s) + What lines + Detail lines(opt) + Where×2(16*s) + Priority(metaH)
         for c in correspondences {
             y += idRowH                                  // C{id} + PARITY chip
@@ -88,7 +88,7 @@ extension SheetRenderer {
                          correspondences: [], showLegend: false, s: s)
     }
 
-    /// variants モードの版別指示文（docs/spec/16 Change List: `variantInstructions[key]` > `instruction`）。
+    /// variants モードの版別指示文（`variantInstructions[key]` > `instruction`）。
     /// instructions.md と同じく、版別 rect を持つ注釈で上書きがある版だけ "- Web: …" の箇条書きにする。
     private func variantInstructionLines(_ a: Annotation, variantLabelMap: [String: String]?) -> [String] {
         guard let lmap = variantLabelMap, let rects = a.variantRects, !rects.isEmpty,
@@ -147,7 +147,7 @@ extension SheetRenderer {
     }
 
     /// Change Instructions カラムを描画する。
-    /// variantLabelMap が non-nil のとき variants モードとして "Applies to:" 行を追加する（docs/spec/16 Change List 出力）。
+    /// variantLabelMap が non-nil のとき variants モードとして "Applies to:" 行を追加する。
     /// `labels`: 注釈の内部 ID → 表示ラベル（`A1..An`）。注釈見出しに表示ラベルを使う。
     /// 未登録 ID は内部 ID にフォールバックする。Correspondence の `c.id`（"C1"）は対象外。
     func drawInstructions(
@@ -197,7 +197,7 @@ extension SheetRenderer {
                      font: bodyFont, hex: 0x0F172A, maxWidth: textWidth)
             y += CGFloat(lines) * lineH
 
-            // variants モード: "Applies to: Web, App" 行を追加する（docs/spec/16 Change List 出力）。
+            // variants モード: "Applies to: Web, App" 行を追加する。
             if let lmap = variantLabelMap, let variantRects = annotation.variantRects, !variantRects.isEmpty {
                 let appliesLabels = variantRects
                     .map { lmap[$0.variantKey] ?? $0.variantKey }
@@ -237,7 +237,7 @@ extension SheetRenderer {
             y += 1 * s
         }
 
-        // Correspondence（画像跨ぎの基準→対象・差異指示, docs/spec/17）。
+        // Correspondence（画像跨ぎの基準→対象・差異指示）。
         // 構造化レイアウト（B案 ラベル付きプロセ）:
         //   1) Header  : "C1" (amber bold) + PARITY chip (amber semibold)
         //   2) Sub     : "variant=target ← variant=reference" (subdued mono)

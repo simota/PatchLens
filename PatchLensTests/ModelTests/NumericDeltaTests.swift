@@ -2,7 +2,6 @@ import XCTest
 @testable import PatchLens
 
 /// NumericDelta の Codable / 後方互換 / レンダラ出力 / ViewModel のリグレッションテスト。
-/// (docs/spec/07 — feat/numeric-delta Step 7)
 final class NumericDeltaTests: XCTestCase {
 
     // MARK: - Helpers

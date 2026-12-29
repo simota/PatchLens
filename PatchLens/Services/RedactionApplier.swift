@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import CoreImage
 
-/// エクスポート画像にのみ Redaction（個人情報マスク）を適用するヘルパー（docs/spec/07）。
+/// エクスポート画像にのみ Redaction（個人情報マスク）を適用するヘルパー。
 /// ソース画像ファイルは書き換えず、ラスタライズ用の CGImage を生成して返す。
 /// MVP では `.blur`（ガウシアンブラー）のみ対応。
 ///

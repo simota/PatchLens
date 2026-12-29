@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// 画面上の文字（`visibleText`）の正規化・読み順・マスク除外・保存・出力（docs/spec/07, 09）。
+/// 画面上の文字（`visibleText`）の正規化・読み順・マスク除外・保存・出力。
 final class VisibleTextTests: XCTestCase {
 
     private func annotation(id: String = "A1", doNotChange: Bool = false, visibleText: [String]?) -> Annotation {

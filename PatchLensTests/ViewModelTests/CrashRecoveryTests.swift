@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import PatchLens
 
-/// 未保存作業の自動退避と復元（docs/spec/21）の状態遷移。
+/// 未保存作業の自動退避と復元の状態遷移。
 /// debounce を待たず、購読が呼ぶ `updateRecoverySnapshot()` を直接呼んで決定的に検証する。
 @MainActor
 final class CrashRecoveryTests: XCTestCase {

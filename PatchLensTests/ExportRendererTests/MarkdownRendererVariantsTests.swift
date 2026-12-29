@@ -2,7 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import PatchLens
 
-/// MarkdownRenderer の variants モード出力テスト（docs/spec/16 Change List 出力）。
+/// MarkdownRenderer の variants モード出力テスト。
 final class MarkdownRendererVariantsTests: XCTestCase {
 
     // MARK: - Helpers
@@ -130,7 +130,7 @@ final class MarkdownRendererVariantsTests: XCTestCase {
 
     // MARK: - Do not change の版別指示
 
-    /// 優先順位 `variantInstructions[key]` > `instruction` は constraint にも効く（docs/spec/16）。
+    /// 優先順位 `variantInstructions[key]` > `instruction` は constraint にも効く。
     /// annotated.png / annotations.json に載る版別の不変指示を instructions.md でも落とさない。
     func testVariants_ConstraintOverridesAreListedUnderDoNotChange() throws {
         let constraint = makeVariantAnnotation(

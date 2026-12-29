@@ -60,7 +60,7 @@ final class CanvasToolGatingTests: XCTestCase {
     }
 
     /// beforeAfter / variants で使用不可なツール集合が、正確に {arrow, text, freehand} と一致すること
-    /// （redaction はパネルごとのマスクとして全モードで使える, docs/spec/07）。
+    /// （redaction はパネルごとのマスクとして全モードで使える）。
     func testIsAvailable_UnavailableSetIsExactlySingleOnlyTools() {
         for mode in [EditorMode.beforeAfter, .variants] {
             let unavailable = Set(CanvasTool.allCases.filter { !$0.isAvailable(in: mode) })

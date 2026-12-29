@@ -29,8 +29,8 @@ struct ExportConfig: Equatable {
     var includeSourceImages: Bool
     var includeZoomedDetails: Bool
     var showLegend: Bool
-    /// 人間向けレビュー用ファイル（human_summary.md / human_annotated.png）を並出力するかどうか
-    /// （docs/spec/18）。既定 `true` — 指定なしで人間向け出力も含める。OFF にすると既存 LLM 向け
+    /// 人間向けレビュー用ファイル（human_summary.md / human_annotated.png）を並出力するかどうか。
+    /// 既定 `true` — 指定なしで人間向け出力も含める。OFF にすると既存 LLM 向け
     /// 出力のみを byte-identical に生成する。
     var includeHumanReadable: Bool
 
@@ -74,7 +74,7 @@ extension ExportConfig: Codable {
         includeZoomedDetails    = try c.decode(Bool.self, forKey: .includeZoomedDetails)
         showLegend              = try c.decode(Bool.self, forKey: .showLegend)
         // 旧プロジェクトファイル（このキーを持たない）にも新既定の true を充てる。
-        // 既存プロジェクトを開いたときも指定なしで人間向け出力が含まれる（docs/spec/18）。
+        // 既存プロジェクトを開いたときも指定なしで人間向け出力が含まれる。
         includeHumanReadable    = try c.decodeIfPresent(Bool.self, forKey: .includeHumanReadable) ?? true
         // 旧プロジェクトファイルは includeMarkdown / includeJSON / includeCoordinatesFooter / showGrid /
         // numberingStyle を含むことがあるが、これらは何も消費しない dead flag だったため削除済み（YAGNI）。

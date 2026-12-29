@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Check Agent Report（docs/spec/23）
+// MARK: - Check Agent Report
 //
 // instructions.md の「Report back by ID」に対するエージェントの返答を貼り、契約・Conformance Pass の判定と照合する。
 // 照合は AgentReportCheck（CLI の `patchlens report` と共有）。結果はドキュメントへ書き込まない。

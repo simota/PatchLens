@@ -1,8 +1,8 @@
 import XCTest
 @testable import PatchLens
 
-/// `patchlens verify` の stdout コントラクト（docs/spec/15「ヘッドレス verify コントラクト」,
-/// docs/schemas/verify_result.schema.json）を組み立てる `VerifyContract` の単体テスト。
+/// `patchlens verify` の stdout コントラクト
+/// （docs/schemas/verify_result.schema.json）を組み立てる `VerifyContract` の単体テスト。
 /// GUI を介さない純粋関数なので、終了コード優先順位・ID 昇順ソート・unclearRate・summary の
 /// 算術をここで直接検証する。
 final class VerifyContractTests: XCTestCase {
@@ -13,7 +13,7 @@ final class VerifyContractTests: XCTestCase {
 
     private let alignment = AlignmentResult(offset: PointValue(x: 3, y: -2), scale: 1.0, confidence: 0.9)
 
-    // MARK: - Exit code priority matrix (docs/spec/15 「終了コードと優先順位」)
+    // MARK: - Exit code priority matrix
 
     func testExitCode_ViolatedBeatsUnclear() {
         let verdicts = [verdict("A1", .violated), verdict("A2", .unclear), verdict("A3", .satisfied)]
@@ -37,7 +37,7 @@ final class VerifyContractTests: XCTestCase {
     }
 
     func testExitCode_RawValuesMatchSpecTable() {
-        // docs/spec/15: 0=pass, 1=violated, 2=inconclusive, 3=invalid contract.
+        // 0=pass, 1=violated, 2=inconclusive, 3=invalid contract.
         XCTAssertEqual(VerifyContract.ExitCode.pass.rawValue, 0)
         XCTAssertEqual(VerifyContract.ExitCode.violated.rawValue, 1)
         XCTAssertEqual(VerifyContract.ExitCode.inconclusive.rawValue, 2)

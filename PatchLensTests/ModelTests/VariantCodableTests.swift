@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// variants モード（docs/spec/16）のモデル Codable 往復と後方互換のテスト。
+/// variants モードのモデル Codable 往復と後方互換のテスト。
 final class VariantCodableTests: XCTestCase {
 
     // MARK: - Annotation (variantRects / variantInstructions)

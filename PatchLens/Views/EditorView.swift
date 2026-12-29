@@ -92,7 +92,7 @@ struct EditorView: View {
                 viewModel.lastDeletedAnnotationLabel = nil
             }
         }
-        // Export で人間向け副産物だけが失敗したときの非ブロッキング通知（spec/18 §エラー処理）。
+        // Export で人間向け副産物だけが失敗したときの非ブロッキング通知。
         // 削除トーストと同じ「ViewModel が Published プロパティを立てる → View が onChange で
         // 拾って自動消滅トーストを出す」パターン（ToolbarView.exportPackage が発生源）。
         .onChange(of: viewModel.lastExportWarningMessage) { _, newValue in
@@ -167,7 +167,7 @@ private struct DeletionToastView: View {
 }
 
 /// Export の人間向け副産物だけが失敗したときの一時トースト。3 秒後に呼び出し側（EditorView）が
-/// 自動で消す。LLM 向け Export 自体は成功しているためブロッキング alert にはしない（spec/18）。
+/// 自動で消す。LLM 向け Export 自体は成功しているためブロッキング alert にはしない。
 private struct ExportWarningToastView: View {
     let message: String
 

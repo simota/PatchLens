@@ -3,7 +3,7 @@ import Foundation
 enum ProjectMode: String, Codable {
     case single
     case beforeAfter
-    /// 同一画面を複数プラットフォーム（Web / App 等）で並置するモード（docs/spec/16）。
+    /// 同一画面を複数プラットフォーム（Web / App 等）で並置するモード。
     /// 状態軸 before/after は使わず、各 variant を単一状態（目標）として並べる。
     case variants
 }
@@ -17,7 +17,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     var screenName: String
     var preparedBy: String
     /// この画面全体のコード上の手がかり（経路・画面のファイルなど）。変更ごとの `Annotation.codeHints` とは
-    /// 別に、どの変更にも共通する所在を 1 か所で渡す。空なら nil（キーごと省略、docs/spec/07）。
+    /// 別に、どの変更にも共通する所在を 1 か所で渡す。空なら nil（キーごと省略）。
     var codeHints: [CodeHint]?
     var mode: ProjectMode
     var images: [ImageAsset]
@@ -36,16 +36,16 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
     }
     /// 注釈 ID（`A1`, `A2` …）採番の単調増加カウンタ（高水位マーク）。削除済み番号を再利用しないため、
     /// 外部ドキュメント（Issue / PR）が `A3` を参照しても、同じ番号が別注釈に振り直されない（ID 安定性）。
-    /// decode 時に `max(永続値, 既存注釈の最大番号)` へ自己修復するので旧プロジェクトも安全（docs/spec/07）。
+    /// decode 時に `max(永続値, 既存注釈の最大番号)` へ自己修復するので旧プロジェクトも安全。
     var annotationSeq: Int
     var diffGroups: [DiffGroup]
     var zoomInsets: [ZoomInset]
     var relations: [Relation]
-    /// 画像をまたぐ「基準→対象」の対応・差異指示（docs/spec/17）。Relation の画像跨ぎ版で別レイヤー。
+    /// 画像をまたぐ「基準→対象」の対応・差異指示。Relation の画像跨ぎ版で別レイヤー。
     var correspondences: [Correspondence]
-    /// プロジェクト全体に効くデザイン方向性指示（docs/spec/14）。ローカル注釈とは別レイヤー。
+    /// プロジェクト全体に効くデザイン方向性指示。ローカル注釈とは別レイヤー。
     var directives: [ProjectDirective]
-    /// 出力画像に適用する個人情報マスク領域（docs/spec/07）。注釈とは独立したレイヤー。
+    /// 出力画像に適用する個人情報マスク領域。注釈とは独立したレイヤー。
     /// instructions.md / annotations.json には出力されない。エクスポート時のみ適用。
     var redactions: [Redaction]
     /// Conformance Pass の検証画像（post-fix スクショ）。未実施プロジェクトでは nil。
@@ -145,7 +145,7 @@ struct ProjectDocument: Codable, Identifiable, Equatable {
                                                    debugDescription: "Redaction radii must be positive, representable pixel values.")
         }
         // マスクの適用先が読めない値だと、どの画像にも焼き込まれず個人情報がそのまま出力される。
-        // 手で編集された project.json などは、黙って無視せず開く時点で拒否する（docs/spec/07）。
+        // 手で編集された project.json などは、黙って無視せず開く時点で拒否する。
         let maskRoles = Set([ImageAsset.Role.source, .before, .after].map(\.rawValue))
         guard redactions.allSatisfy({ redaction in
             guard let ref = redaction.imageRef else { return true }

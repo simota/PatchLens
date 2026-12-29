@@ -27,7 +27,7 @@ extension ProjectViewModel {
     }
 
     /// renderMarkdown は throws なので失敗時はメッセージ文字列を返す（ExportPreviewView の既存挙動）。
-    /// includeHumanReadable=true のときは末尾に human_summary.md のプレビューを連結する（docs/spec/18）。
+    /// includeHumanReadable=true のときは末尾に human_summary.md のプレビューを連結する。
     private static func renderExportPreviewMarkdown(project: ProjectDocument) -> String {
         var combined: String
         do {
@@ -39,7 +39,7 @@ extension ProjectViewModel {
             do {
                 let humanSummary = try HumanSummaryRenderer().render(project: project)
                 combined += "\n\n---\n\n"
-                combined += "<!-- human_summary.md preview (docs/spec/18) -->\n\n"
+                combined += "<!-- human_summary.md preview -->\n\n"
                 combined += humanSummary
             } catch {
                 combined += "\n\nFailed to render human_summary.md:\n\(error.localizedDescription)"

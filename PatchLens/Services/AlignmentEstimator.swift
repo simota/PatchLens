@@ -317,7 +317,7 @@ struct AlignmentEstimator {
                 throw PatchLensError.diffFailed
             }
             context.interpolationQuality = .medium
-            // DiffEngine と同じく白背景に合成する（docs/spec/08）。0 初期化のままだと透過画素が
+            // DiffEngine と同じく白背景に合成する。0 初期化のままだと透過画素が
             // 黒になり、透過 PNG と白背景のスクショで輝度が反転して正しい位置合わせを捨ててしまう。
             let bounds = CGRect(x: 0, y: 0, width: width, height: height)
             context.setFillColor(gray: 1, alpha: 1)

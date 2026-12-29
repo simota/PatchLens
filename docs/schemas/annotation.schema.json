@@ -81,7 +81,7 @@
         },
         "variantRects": {
           "type": "array",
-          "description": "variants mode (docs/spec/16): per-platform rects for the SAME change under a single annotation id (cross-platform ID linking). Each rect is in its own variant image's Image Coordinate. Non-empty when mode=variants.",
+          "description": "variants mode: per-platform rects for the SAME change under a single annotation id (cross-platform ID linking). Each rect is in its own variant image's Image Coordinate. Non-empty when mode=variants.",
           "items": {
             "type": "object",
             "required": [
@@ -111,7 +111,7 @@
         },
         "variantInstructions": {
           "type": "array",
-          "description": "variants mode (docs/spec/16): optional per-variant instruction overrides. Output precedence: variantInstructions[key] > instruction. Each variantKey must also appear in variantRects.",
+          "description": "variants mode: optional per-variant instruction overrides. Output precedence: variantInstructions[key] > instruction. Each variantKey must also appear in variantRects.",
           "items": {
             "type": "object",
             "required": [

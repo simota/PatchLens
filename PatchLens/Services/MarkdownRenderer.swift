@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// コーディングエージェントに貼り付けやすい instructions.md を生成する（docs/spec/09）。
+/// コーディングエージェントに貼り付けやすい instructions.md を生成する。
 struct MarkdownRenderer {
 
     // MARK: - Priority sort: high → medium → low, stable tiebreak on id
@@ -28,7 +28,7 @@ struct MarkdownRenderer {
 
     // MARK: - Variant overrides
 
-    /// 版別に上書きした指示文（版ラベル, 指示文）。docs/spec/16 の優先順位 `variantInstructions[key]` >
+    /// 版別に上書きした指示文（版ラベル, 指示文）。優先順位 `variantInstructions[key]` >
     /// `instruction` は変更にも constraint（doNotChange）にも効くため、instructions.md と
     /// human_summary.md はどちらの節でもこの規則で出す。variants モードで版別 rect を持つ注釈だけが対象。
     /// 版ラベルが見つからなければ variant キーで代替する。テキストの整形は呼び出し側が行う。
@@ -216,7 +216,7 @@ struct MarkdownRenderer {
         }
         lines.append("")
 
-        // Global Design Direction: 大域指示を局所変更の前に出力する（docs/spec/14）。
+        // Global Design Direction: 大域指示を局所変更の前に出力する。
         // 参照スタイルのキャラクターとトークン署名も併記し、LLM が方向性を具体的に解釈できるようにする。
         appendDirectives(project.directives, labels: labels, to: &lines)
 
@@ -233,7 +233,7 @@ struct MarkdownRenderer {
             lines.append("")
             lines.append("### \(labels[annotation.id] ?? annotation.id) - \(annotation.type.rawValue.capitalized)")
 
-            // variants モード: 版別の指示文 + Applies to + 版別箇条書き（docs/spec/16 Change List 出力）。
+            // variants モード: 版別の指示文 + Applies to + 版別箇条書き。
             if project.mode == .variants, let variantRects = annotation.variantRects, !variantRects.isEmpty {
                 // 有効な variantKey からラベルを解決（images 配列から引く）。
                 let variantLabelMap = project.variantLabelsByKey.mapValues(oneLine)
@@ -268,7 +268,7 @@ struct MarkdownRenderer {
                 if let rect = annotation.afterRect {
                     lines.append("AfterRect: x=\(px(rect.x)), y=\(px(rect.y)), w=\(px(rect.width)), h=\(px(rect.height))")
                 }
-                // move: 移動元(From=Target above) → 移動先(To) と変位(Delta)を明示する（docs/spec/09）。
+                // move: 移動元(From=Target above) → 移動先(To) と変位(Delta)を明示する。
                 appendMoveLines(annotation, to: &lines)
             }
             // copy/replace の現状・目標テキスト: HumanSummaryRenderer と同様に明示出力する
@@ -280,7 +280,7 @@ struct MarkdownRenderer {
             if let hints = Self.codeHintsLine(annotation.codeHints) {
                 lines.append(hints)
             }
-            // behaviorSpec は type=behavior の構造化項目（docs/spec/07）。type を変えた後に残った値は
+            // behaviorSpec は type=behavior の構造化項目。type を変えた後に残った値は
             // Inspector に表示されないため、move の移動先と同じく type で出力を絞る。
             if annotation.type == .behavior, let behavior = annotation.behaviorSpec {
                 lines.append("Trigger: \(behavior.trigger.rawValue)")
@@ -367,7 +367,7 @@ struct MarkdownRenderer {
             }
         }
 
-        // Correspondences section（画像をまたぐ基準→対象の対応・差異指示、docs/spec/17）。
+        // Correspondences section（画像をまたぐ基準→対象の対応・差異指示）。
         // LLM 視認性のためラベル付きフィールド形式（What / Detail / Where / Priority）で出力する。
         // 基底文と自由文は連結せず分離することで、機械抽出と人間読解の両方を最適化する。
         if !project.correspondences.isEmpty {
@@ -487,7 +487,7 @@ struct MarkdownRenderer {
         lines.append("")
     }
 
-    // MARK: - Global Design Direction (docs/spec/14)
+    // MARK: - Global Design Direction
 
     /// directives を `## Global Design Direction` セクションとして出力する。
     /// 参照スタイルの displayName / character / tokenSignature を併記し、トークン意図・スコープ・
@@ -571,8 +571,8 @@ struct MarkdownRenderer {
     // MARK: - Conformance report
 
     /// `doNotChange=true` 制約注釈のうち verdict=violated のものだけを、注釈 ID 昇順
-    /// （numeric-aware、`VerifyContract.sortedAscending` と同じ規則）で抽出する（F4: docs/spec/15
-    /// 「Violated Constraints セクション」）。制約違反は Conformance Pass 中で最もトラスト影響が
+    /// （numeric-aware、`VerifyContract.sortedAscending` と同じ規則）で抽出する。
+    /// 制約違反は Conformance Pass 中で最もトラスト影響が
     /// 大きい失敗のため、通常注釈の violated と分離して扱う。
     private func violatedConstraints(project: ProjectDocument) -> [(verdict: ConformanceVerdict, annotation: Annotation)] {
         let annotationsByID = Dictionary(uniqueKeysWithValues: project.annotations.map { ($0.id, $0) })
@@ -586,13 +586,13 @@ struct MarkdownRenderer {
     }
 
     /// 採点対象の矩形（Image Coordinate）。`ConformanceEngine.region(for:)` と同じフォールバック
-    /// 規則（afterRect → targetRect → beforeRect）を使う（docs/spec/15 §採点対象）。
+    /// 規則（afterRect → targetRect → beforeRect）を使う。
     private func scoredRegion(_ annotation: Annotation) -> RectValue? {
         annotation.afterRect ?? annotation.targetRect ?? annotation.beforeRect
     }
 
     /// Violated Constraints セクションを出力する。0 件のときは何も出力しない（空セクションを
-    /// 作らない、docs/spec/15）。ヘッダ直下・注釈別詳細セクションより前に呼ぶこと。
+    /// 作らない）。ヘッダ直下・注釈別詳細セクションより前に呼ぶこと。
     private func appendViolatedConstraints(project: ProjectDocument, to lines: inout [String]) {
         let items = violatedConstraints(project: project)
         guard !items.isEmpty else { return }
@@ -646,7 +646,7 @@ struct MarkdownRenderer {
             lines.append("")
         }
 
-        // Round history: 収束ループが 1 ラウンド以上進んでいるときだけ出力する（docs/spec/15）。
+        // Round history: 収束ループが 1 ラウンド以上進んでいるときだけ出力する。
         // エージェントが「何ラウンドで何件解決し、何が残ったか」を機械的に解釈できる形にする。
         if !project.roundHistory.isEmpty {
             lines.append("## Round History")

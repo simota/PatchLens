@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import AppKit
 
-/// docs/spec/05 の「修正依頼シート」を CGContext で合成する。
+/// 「修正依頼シート」を CGContext で合成する。
 ///
 /// 座標系: 本レンダラ内は **左上原点・y は下方向** で統一する。
 /// CGContext は既定で左下原点なので、生成直後に CTM を 1 回反転（top-left flip）し、
@@ -14,11 +14,11 @@ import AppKit
 /// 実装は責務分離のため Swift extension で機能別ファイルに分割している:
 /// - `+HeaderFooter`    Header / Footer / Design Direction バンド
 /// - `+Screenshot`      single / beforeAfter / variants パネル
-/// - `+Correspondence`  画像跨ぎ Correspondence 描画（docs/spec/17）
+/// - `+Correspondence`  画像跨ぎ Correspondence 描画
 /// - `+Annotations`     arrow / textChip / targetRect / Move / ID バッジ
 /// - `+Instructions`    右カラム（Change Instructions / Correspondence カード）
 /// - `+Layout`          描画と可読性診断が共有するシート高さ・倍率の計測
-/// - `+ZoomedDetails`   Zoomed Details セクション（docs/spec/05）
+/// - `+ZoomedDetails`   Zoomed Details セクション
 /// - `+Primitives`      drawCard / fill / stroke
 /// - `+Text`            drawText / measure / wrappedLineCount / monoFont / makeFlippedContext
 struct SheetRenderer {
@@ -125,7 +125,7 @@ struct SheetRenderer {
 
         let bodyTop = contentTop + margin
         if baCapable {
-            // 左: BEFORE | AFTER の 2 サブパネル（spec 06 の 3 ゾーンレイアウト）。
+            // 左: BEFORE | AFTER の 2 サブパネル（3 ゾーンレイアウト）。
             let beforeCard = CGRect(x: margin, y: bodyTop, width: baPanelWidth, height: screenshotHeight)
             let afterCard = CGRect(x: margin + baPanelWidth + baPanelGutter, y: bodyTop,
                                    width: baPanelWidth, height: screenshotHeight)
@@ -162,7 +162,7 @@ struct SheetRenderer {
                 }
             }
         } else if variantsCapable {
-            // 左: variants パネル群（spec 16 の推奨レイアウト）。
+            // 左: variants パネル群。
             let panelCount = max(1, variantPanels.count)
             let variantPanelGutter = baPanelGutter
             let totalGutters = variantPanelGutter * CGFloat(panelCount - 1)

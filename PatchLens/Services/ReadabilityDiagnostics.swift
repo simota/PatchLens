@@ -1,6 +1,6 @@
 import Foundation
 
-/// 書き出し前に「この指示でエージェントは理解できるか」を検査する純粋な診断器（docs/spec/09 LLM Readability Diagnostics）。
+/// 書き出し前に「この指示でエージェントは理解できるか」を検査する純粋な診断器。
 /// I/O やレンダリングを一切持たず、モデル（ProjectDocument）だけを入力に取るため単体テストできる。
 /// メッセージはエージェント／開発者向けのため英語・短文・actionable とする。
 struct ReadabilityDiagnostics {
@@ -19,8 +19,8 @@ struct ReadabilityDiagnostics {
         var message: String
         var annotationID: String?
 
-        /// 仕様が「提案」としか定めていない診断（docs/spec/09: 分割を提案 / ZoomInset 追加を提案）。
-        /// 警告として示すが、Export は止めない（docs/spec/03: Zoom Inset を必須ステップにしない）。
+        /// 仕様が「提案」としか定めていない診断（分割を提案 / ZoomInset 追加を提案）。
+        /// 警告として示すが、Export は止めない（Zoom Inset を必須ステップにしない）。
         static let advisoryCodes: Set<String> = ["missing-zoom", "too-many-annotations"]
 
         /// Export readiness gate で書き出しを止めるか。info と提案系 warning は止めない。
@@ -166,7 +166,7 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // 7. too-many-annotations: 確定済み注釈が 1 枚の画像につき 10 個を超える（docs/spec/09 §LLM Readability Diagnostics）。
+        // 7. too-many-annotations: 確定済み注釈が 1 枚の画像につき 10 個を超える。
         // doNotChange を含む全 confirmed 注釈を対象とする。
         let tooManyThreshold = 10
         if confirmedAnnotations.count > tooManyThreshold {
@@ -178,7 +178,7 @@ struct ReadabilityDiagnostics {
             ))
         }
 
-        // 8. missing-zoom: 確定済み注釈の対象領域が小さいのに ZoomInset が紐付いていない（docs/spec/09 §LLM Readability Diagnostics）。
+        // 8. missing-zoom: 確定済み注釈の対象領域が小さいのに ZoomInset が紐付いていない。
         // "小さい" の定義: Image Coordinate で width または height が 100px 未満。
         // スペックは閾値の数値を明示していないため、スペック/09 の zoomHeight=200 から逆算し
         // 100px（HiDPI 50pt 相当）を採用する。
@@ -198,7 +198,7 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // 18. move-arrow-crossing: move 注釈の移動矢印（source中心→destination中心）同士が交差する（docs/spec/09 §LLM Readability Diagnostics）。
+        // 18. move-arrow-crossing: move 注釈の移動矢印（source中心→destination中心）同士が交差する。
         // destinationAnchor のみの指定は絶対座標を持たないため、幾何を持つ（targetRect + destinationRect 双方あり）move のみ対象。
         let moveArrows: [(id: String, source: PointValue, destination: PointValue)] = confirmedAnnotations
             .filter { $0.type == .move }
@@ -223,8 +223,8 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // 17. move-destination-offcanvas: move の destinationRect が画像範囲外にはみ出す（docs/spec/09 §LLM Readability Diagnostics）。
-        // destinationRect は single モード専用（docs/spec/07）なので比較先は source 画像の寸法のみ。
+        // 17. move-destination-offcanvas: move の destinationRect が画像範囲外にはみ出す。
+        // destinationRect は single モード専用なので比較先は source 画像の寸法のみ。
         // destinationAnchor のみの指定はレイアウト関係の相対指定で絶対座標を持たないため対象外。
         if let sourceImage = project.images.first(where: { $0.role == .source }) {
             let imageWidth = CGFloat(sourceImage.width), imageHeight = CGFloat(sourceImage.height)
@@ -244,7 +244,7 @@ struct ReadabilityDiagnostics {
         }
 
         // 16. no-constraint: 確定済み注釈が 1 件以上あるのに doNotChange の制約注釈が 0 件。
-        // spec 09 での扱いは「任意で確認」（他行の「警告表示」より弱い）ため severity は .info。
+        // 制約なしは任意の確認事項なので severity は .info。
         if !confirmedAnnotations.isEmpty && !confirmedAnnotations.contains(where: { $0.doNotChange }) {
             diagnostics.append(Diagnostic(
                 severity: .info,
@@ -286,7 +286,7 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // --- variants モード専用の診断（docs/spec/16 Readability Diagnostics 追加） ---
+        // --- variants モード専用の診断 ---
         if project.mode == .variants {
             // variants モードで使用されている variant キー集合。
             let definedVariantKeys = Set(project.images.compactMap { $0.variant?.key })
@@ -349,7 +349,7 @@ struct ReadabilityDiagnostics {
             }
         }
 
-        // --- Correspondence 診断（docs/spec/17 Readability Diagnostics） ---
+        // --- Correspondence 診断 ---
 
         // 定義済み画像の role / variant キー集合を構築する（ImageRef → 画像の解決検証）。
         let definedRoles    = Set(project.images.map { $0.role.rawValue })

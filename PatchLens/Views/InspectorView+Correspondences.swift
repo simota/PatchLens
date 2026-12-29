@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Correspondences（docs/spec/17）
+// MARK: - Correspondences
 extension InspectorView {
     /// Correspondence 1 件の行。parity / instruction / priority 編集と reference・target の表示。
     @ViewBuilder

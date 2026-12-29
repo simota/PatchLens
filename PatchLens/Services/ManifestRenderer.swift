@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// エクスポートパッケージの「機械可読の消費契約」`manifest.json` を生成する（docs/spec/09）。
+/// エクスポートパッケージの「機械可読の消費契約」`manifest.json` を生成する。
 /// エージェントが推測なしに、どのファイルをどの順で読み、座標系をどう解釈し、矛盾時にどれを正とするかを
 /// 一意に判断できるようにする。注釈データが single source of truth であり、manifest もそこから描画される。
 struct ManifestRenderer {
@@ -58,7 +58,7 @@ struct ManifestRenderer {
 
     /// `type`（Annotation）と `actionVerb`（Correspondence）の全取り得る値を意味付きで列挙する。
     /// instructions.md / annotations.json はこれらの値を生の文字列で出すだけなので、
-    /// エージェントが推測に頼らず解釈できるよう manifest 側に語彙定義を持つ（docs/spec/09）。
+    /// エージェントが推測に頼らず解釈できるよう manifest 側に語彙定義を持つ。
     /// enum の `allCases` から機械的に導出するため、値の追加漏れが起きない（exhaustive）。
     struct ManifestGlossary: Encodable {
         var type: [String: String]

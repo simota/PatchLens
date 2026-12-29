@@ -59,7 +59,7 @@ extension SheetRenderer {
                 if !annotation.instruction.isEmpty {
                     drawTextChip(context, text: annotation.instruction, anchor: anchor, card: card, s: s)
                 }
-                // 他形状と同じく必ず ID バッジを併記する（annotated.png と instructions.md を ID で同期、docs/spec/05）。
+                // 他形状と同じく必ず ID バッジを併記する（annotated.png と instructions.md を ID で同期）。
                 drawBadge(context, id: label, anchor: anchor, annotation: annotation, s: s, tracker: tracker)
             case .freehand:
                 guard let pts = annotation.pathPoints, pts.count >= 2 else { continue }
@@ -69,7 +69,7 @@ extension SheetRenderer {
                 let anchor = toCard(annotation.targetRect?.x ?? pts[0].x, annotation.targetRect?.y ?? pts[0].y)
                 drawBadge(context, id: label, anchor: anchor, annotation: annotation, s: s, tracker: tracker)
             case .rect:
-                // move 注釈（single モード）は移動元 + 移動先 ghost + 方向矢印 + Δ で描く（docs/spec/05）。
+                // move 注釈（single モード）は移動元 + 移動先 ghost + 方向矢印 + Δ で描く。
                 if annotation.type == .move,
                    let src = annotation.targetRect,
                    let dest = annotation.destinationRect {
@@ -107,7 +107,7 @@ extension SheetRenderer {
 
     /// BEFORE / AFTER サブパネルを描画する。drawScreenshotCard を踏襲し、画像を flip 済み
     /// context 内でローカル再反転して正立描画し、side ごとの rect（before=青 / after=緑）に
-    /// 注釈枠 + ID バッジを描く。同一 ID は両パネルで対応する（spec 06「ID 対応ルール」）。
+    /// 注釈枠 + ID バッジを描く。同一 ID は両パネルで対応する。
     func drawBeforeAfterPanel(
         _ context: CGContext,
         label: String,
@@ -172,7 +172,7 @@ extension SheetRenderer {
                        accentHex: accentHex, s: s)
     }
 
-    /// variants モード（docs/spec/16）の 1 パネルを描画する。
+    /// variants モードの 1 パネルを描画する。
     /// drawBeforeAfterPanel を踏襲し、variantKey に対応する variantRects を描く。
     func drawVariantPanel(
         _ context: CGContext,
@@ -213,7 +213,7 @@ extension SheetRenderer {
                 width: r.width * scale,
                 height: r.height * scale
             )
-            // callout が版ごとに指定されていれば使い、無ければ注釈共通 callout を参照（仕様 §注釈モデル）。
+            // callout が版ごとに指定されていれば使い、無ければ注釈共通 callout を参照。
             drawBeforeAfterRect(context, rect: rectInCard, annotation: annotation, accentHex: accentHex, s: s)
             // bounds: card — 2 枚目以降のパネルでバッジが左隣のパネル上に描かれないようカード内へ収める。
             drawBadge(context, id: labels[annotation.id] ?? annotation.id, anchor: CGPoint(x: rectInCard.minX, y: rectInCard.minY),

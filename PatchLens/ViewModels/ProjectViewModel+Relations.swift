@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Relations（2注釈間の関係, docs/spec/07）
+// MARK: - Relations（2注釈間の関係）
 extension ProjectViewModel {
     /// relation ツールのタップ。2 つの注釈を順に選ぶと Relation を確定する。
     /// 1 回目: from を保持して選択強調。2 回目（別注釈）: Relation を生成。空白タップ: キャンセル。

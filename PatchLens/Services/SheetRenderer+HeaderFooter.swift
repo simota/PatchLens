@@ -42,7 +42,7 @@ extension SheetRenderer {
         fill(context, rect: rect, hex: 0x0F172A)
     }
 
-    // MARK: - Design Direction band (docs/spec/14)
+    // MARK: - Design Direction band
 
     /// バンドに描く各行テキストを組み立てる。draw と height で同じソースを使い、レイアウトを一致させる。
     /// excludes は内部 ID のまま描くと、注釈削除後に別注釈の表示ラベルと一致してしまうため、

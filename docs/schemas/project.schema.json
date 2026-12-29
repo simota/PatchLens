@@ -95,7 +95,7 @@
           },
           "variant": {
             "type": "object",
-            "description": "variants mode (docs/spec/16): the platform/form-factor axis this panel belongs to. Absent in single/beforeAfter mode. Panel order follows the images array order.",
+            "description": "variants mode: the platform/form-factor axis this panel belongs to. Absent in single/beforeAfter mode. Panel order follows the images array order.",
             "required": [
               "key",
               "label"
@@ -239,7 +239,7 @@
     },
     "correspondences": {
       "type": "array",
-      "description": "Cross-image reference->target correspondences with a parity verdict (docs/spec/17). Expresses 'this part here is missing/different over there'. A separate layer from Relation (which is same-image, annotation-to-annotation).",
+      "description": "Cross-image reference->target correspondences with a parity verdict. Expresses 'this part here is missing/different over there'. A separate layer from Relation (which is same-image, annotation-to-annotation).",
       "items": {
         "type": "object",
         "required": [
@@ -306,7 +306,7 @@
     },
     "directives": {
       "type": "array",
-      "description": "Global, project-scoped design direction (docs/spec/14). A separate layer from rect-scoped annotations: compiles a holistic intent (e.g. 'modernize the whole design') into reference style + token intents + scope + acceptance criteria. Local annotations take precedence over directives where they conflict.",
+      "description": "Global, project-scoped design direction. A separate layer from rect-scoped annotations: compiles a holistic intent (e.g. 'modernize the whole design') into reference style + token intents + scope + acceptance criteria. Local annotations take precedence over directives where they conflict.",
       "items": {
         "type": "object",
         "required": [
@@ -336,7 +336,7 @@
             "properties": {
               "named": {
                 "type": "string",
-                "description": "Built-in design style preset (docs/spec/14 catalog).",
+                "description": "Built-in design style preset.",
                 "enum": [
                   "liquidGlass",
                   "material3Expressive",

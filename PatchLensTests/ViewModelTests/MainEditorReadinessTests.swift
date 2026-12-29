@@ -55,7 +55,7 @@ final class MainEditorReadinessTests: XCTestCase {
         XCTAssertTrue(vm.exportReadiness.blockingReason?.contains("1 annotation") == true)
     }
 
-    /// 提案系 warning（missing-zoom / too-many-annotations）は表示するが Export は止めない（docs/spec/03, 09）。
+    /// 提案系 warning（missing-zoom / too-many-annotations）は表示するが Export は止めない。
     @MainActor
     func testAdvisoryWarningsDoNotBlockExport() {
         let vm = ProjectViewModel()

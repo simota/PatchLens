@@ -32,7 +32,7 @@ extension ProjectViewModel {
         diffOperationMessage = nil
     }
 
-    // MARK: - Merge / Split（docs/spec/08「UI 上の差分候補操作」）
+    // MARK: - Merge / Split
 
     /// 統合選択のうち、現存する candidate の ID（一覧の並び順）。
     var mergeableSelectedDiffGroupIDs: [DiffGroup.ID] {

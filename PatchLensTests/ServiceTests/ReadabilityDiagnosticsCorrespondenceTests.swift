@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// Correspondence 診断（docs/spec/17）のユニットテスト。
+/// Correspondence 診断のユニットテスト。
 /// dangling-imageRef / empty-correspondence-instruction / self-correspondence の 3 検査を対象とする。
 final class ReadabilityDiagnosticsCorrespondenceTests: XCTestCase {
 

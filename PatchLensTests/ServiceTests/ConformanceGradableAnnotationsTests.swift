@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// Verify パネルの Run 可否・結果一覧・手動上書きが使う採点対象の規則（docs/spec/15「採点対象」）。
+/// Verify パネルの Run 可否・結果一覧・手動上書きが使う採点対象の規則。
 /// View に同じ条件を書かず `ConformancePassRunner.gradableAnnotations(in:)` に集約したことの回帰確認。
 final class ConformanceGradableAnnotationsTests: XCTestCase {
     func testOnlyConfirmedGradableAnnotationsAreIncluded() {

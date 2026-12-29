@@ -195,7 +195,7 @@ final class MarkdownRendererTests: XCTestCase {
                       "Target rect must appear in output; got:\n\(md)")
     }
 
-    // MARK: - Move annotation (docs/spec/09)
+    // MARK: - Move annotation
 
     func testMoveAnnotationEmitsFromToDelta() throws {
         var project = ProjectDocument.empty()
@@ -214,7 +214,7 @@ final class MarkdownRendererTests: XCTestCase {
             )
         ]
         let md = try MarkdownRenderer().render(project: project, imageSize: .zero)
-        // 内部 ID は A5 だが、配列先頭なので表示ラベルは A1（docs/spec/07 表示ラベル）。
+        // 内部 ID は A5 だが、配列先頭なので表示ラベルは A1。
         XCTAssertTrue(md.contains("### A1 - Move"), "move type heading; got:\n\(md)")
         XCTAssertTrue(md.contains("Target: x=80, y=300, w=160, h=44"), "from (source) coords; got:\n\(md)")
         XCTAssertTrue(md.contains("Move to: x=400, y=120, w=160, h=44"), "to (destination) coords; got:\n\(md)")

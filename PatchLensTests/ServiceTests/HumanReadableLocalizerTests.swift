@@ -1,7 +1,7 @@
 import XCTest
 @testable import PatchLens
 
-/// `HumanReadableLocalizer` の純粋ロジック単体テスト（docs/spec/18）。
+/// `HumanReadableLocalizer` の純粋ロジック単体テスト。
 /// 主眼は日本語含有判定（`missing-variant-label-ja` 等の入力検査で利用）。
 final class HumanReadableLocalizerTests: XCTestCase {
 
