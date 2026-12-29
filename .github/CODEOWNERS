@@ -1,0 +1,19 @@
+* @simota
+
+/docs/schemas/ @simota
+/PatchLens/Models/ProjectDocument.swift @simota
+/PatchLens/Persistence/ @simota
+/project.yml @simota
+/PatchLens/PatchLens.entitlements @simota
+/PatchLens/Info.plist @simota
+/ExportOptions.plist @simota
+/scripts/distribution-preflight.sh @simota
+/scripts/release-check.sh @simota
+/scripts/resolve-signing-identity.sh @simota
+
+/AGENTS.md @simota
+/REVIEW.md @simota
+/Makefile @simota
+/scripts/verify.py @simota
+/scripts/check_*.py @simota
+/.github/ @simota

@@ -57,22 +57,17 @@ jobs:
           xcodegen --version | tee -a artifacts/toolchain.txt
           python3 --version | tee -a artifacts/toolchain.txt
 
-      - name: Check validation scripts
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: make portable-checks 2>&1 | tee artifacts/portable-checks.log
+      - name: Turn on keyboard navigation for the UI tests
+        run: defaults write -g AppleKeyboardUIMode -int 2
 
-      - name: Run the repository test suite
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: make test 2>&1 | tee artifacts/xcodebuild-test.log
-
-      - name: Build and test the CLI executable
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: make cli-test 2>&1 | tee artifacts/cli-test.log
+      - name: Run every check
+        run: make verify ARGS=--all
 
       - name: Collect Xcode results and screenshots
         if: always()
         run: |
           mkdir -p artifacts/screenshots
+          if [ -d build/verify ]; then ditto build/verify artifacts/verify; fi
           shopt -s nullglob
           result_bundles=("$HOME"/Library/Developer/Xcode/DerivedData/PatchLens-*/Logs/Test/*.xcresult)
           if [ "${#result_bundles[@]}" -eq 0 ]; then
