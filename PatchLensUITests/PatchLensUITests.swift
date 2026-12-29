@@ -80,7 +80,9 @@ final class PatchLensUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preflight-readiness"].exists)
         let partition = app.descendants(matching: .any)["preflight-output-partition"]
         XCTAssertTrue(partition.exists)
-        XCTAssertTrue(partition.isHittable)
+        let segments = partition.descendants(matching: .radioButton).allElementsBoundByIndex
+        XCTAssertEqual(segments.count, 3, partition.debugDescription)
+        XCTAssertTrue(segments.allSatisfy(\.isHittable), partition.debugDescription)
         attachScreenshot(of: window, named: "Compact Visual Preflight — rendered output")
 
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
@@ -221,10 +223,9 @@ final class PatchLensUITests: XCTestCase {
             XCTAssertTrue(output.waitForExistence(timeout: 5))
             makeHittable(output, in: app)
             XCTAssertTrue(output.isHittable)
-            let labelEdge = output.staticTexts.allElementsBoundByIndex.map(\.frame.minX).min() ?? output.frame.minX
-            let chevronOffset = labelEdge - 8 - output.frame.minX
+            let chevronInset = 26.0
             output.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-                .withOffset(CGVector(dx: chevronOffset, dy: 0))
+                .withOffset(CGVector(dx: chevronInset, dy: 0))
                 .click()
         }
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
