@@ -103,13 +103,13 @@ final class CrashRecoveryTests: XCTestCase {
         first.updateRecoverySnapshot()
         store.waitUntilIdle()
 
-        let (relaunched, _) = makeViewModel()
+        let (relaunched, relaunchedStore) = makeViewModel()
         XCTAssertNotNil(relaunched.pendingRecovery)
         relaunched.project.title = "Different work"
         relaunched.updateRecoverySnapshot()
         relaunched.discardRecoverySnapshotIfIdle()
         relaunched.finalizeRecoveryForTermination()
-        store.waitUntilIdle()
+        relaunchedStore.waitUntilIdle()
 
         XCTAssertEqual(store.pendingInfo()?.title, "Settings", "復元か破棄を決めるまで前回の作業を上書き・削除しない")
     }
@@ -146,11 +146,11 @@ final class CrashRecoveryTests: XCTestCase {
         first.updateRecoverySnapshot()
         store.waitUntilIdle()
 
-        let (relaunched, _) = makeViewModel()
+        let (relaunched, relaunchedStore) = makeViewModel()
         try relaunched.restoreRecoveredProject()
         let saved = tempRoot.appendingPathComponent("Recovered copy.patchlens", isDirectory: true)
         try relaunched.saveProject(to: saved)
-        store.waitUntilIdle()
+        relaunchedStore.waitUntilIdle()
 
         XCTAssertNil(store.pendingInfo())
         XCTAssertNil(relaunched.recoveredOriginalPath)
@@ -167,15 +167,15 @@ final class CrashRecoveryTests: XCTestCase {
         first.updateRecoverySnapshot()
         store.waitUntilIdle()
 
-        let (relaunched, _) = makeViewModel()
+        let (relaunched, relaunchedStore) = makeViewModel()
         relaunched.discardRecoveredProject()
-        store.waitUntilIdle()
+        relaunchedStore.waitUntilIdle()
         XCTAssertNil(relaunched.pendingRecovery)
         XCTAssertNil(store.pendingInfo())
 
         relaunched.project.title = "New work"
         relaunched.updateRecoverySnapshot()
-        store.waitUntilIdle()
+        relaunchedStore.waitUntilIdle()
         XCTAssertEqual(store.pendingInfo()?.title, "New work")
     }
 

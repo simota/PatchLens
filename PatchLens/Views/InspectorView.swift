@@ -147,6 +147,7 @@ struct InspectorView: View {
                         get: { viewModel.project.exportConfig.includeSourceImages },
                         set: { viewModel.updateIncludeSourceImages($0) }
                     ))
+                    .accessibilityLabel("Include source images")
                     .accessibilityIdentifier("include-source-images-toggle")
                     Text("Adds separate PNG copies in source-images/ with configured masks applied. Annotated outputs still contain screenshots.")
                         .font(.caption)
@@ -162,7 +163,6 @@ struct InspectorView: View {
                 } label: {
                     disclosureLabel("Output", systemImage: "square.and.arrow.up", summary: outputSummary)
                 }
-                .accessibilityIdentifier("output-options")
 
                 DisclosureGroup(isExpanded: $isStyleExpanded) {
                     directiveSectionBody
