@@ -1,5 +1,7 @@
 # PatchLens
 
+[サイト](https://simota.github.io/PatchLens/) / [ダウンロード](https://github.com/simota/PatchLens/releases/latest)
+
 PatchLens は、UI のスクリーンショットに修正指示と「変更しない箇所」を構造化して記録し、コーディングエージェントへ渡すための macOS アプリです。注釈データから `annotated.png`、`instructions.md`、`annotations.json` を生成し、画像だけでは曖昧になりやすい実装意図を共有できます。
 
 ## 開発状況

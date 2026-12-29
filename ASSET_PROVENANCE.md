@@ -17,6 +17,14 @@
 
 サンプル画像はテストfixture生成コードから作成したcode-generated assetsです。ログイン画面、ダッシュボード、設定画面はいずれも架空のUIで、実サービス、実アカウント、実ユーザーのデータを使用していません。埋め込まれたEXIFは画像寸法に関する情報のみです。
 
+## Site
+
+対象: `site/assets/`
+
+- `app-editor.webp` と `sign-in.webp` は、`artifacts/promo/assets/` の `app-editor.png` と `kumori-signin@2x.png` を縮小・変換したものです。架空サービス「Kumori」の画面で、実在のサービスやユーザーのデータは含みません。
+- `icon.png` は App icon の256px版です。
+- `og.png` は `site/index.html` の先頭部分を撮影したものです。
+
 ## License
 
 上記のリポジトリ所有アセットには、リポジトリと同じMIT Licenseが適用されます。

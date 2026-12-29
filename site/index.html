@@ -1,1103 +1,470 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#11120f" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23171713'/%3E%3Cpath d='M16 15h20c9 0 15 5 15 14S45 43 36 43H27v7H16V15Zm11 10v8h8c3 0 5-1 5-4s-2-4-5-4h-8Z' fill='%23ff5b35'/%3E%3C/svg%3E">
-  <title>PatchLens｜UI修正意図をcoding agent向け3成果物へ</title>
-  <meta name="description" content="PatchLensは、スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png・instructions.md・annotations.jsonへまとめるmacOSアプリです。">
-  <meta property="og:title" content="PatchLens｜UI修正意図をcoding agent向け3成果物へ">
-  <meta property="og:description" content="スクリーンショット上の変更意図とDO NOT CHANGEを、画像・Markdown・JSONへまとめるmacOSアプリ。GitHub Releasesで配布しています。">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="PatchLens">
-  <meta property="og:locale" content="ja_JP">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "PatchLens",
-    "description": "スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png、instructions.md、annotations.jsonへまとめるmacOSアプリです。",
-    "operatingSystem": "macOS",
-    "applicationCategory": "DeveloperApplication"
-  }
-  </script>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --canvas: #f3efe7;
-      --canvas-deep: #e8e1d6;
-      --surface: #fffdf8;
-      --surface-strong: #ffffff;
-      --ink: #171713;
-      --ink-soft: #555149;
-      --ink-faint: #676158;
-      --line: #c9c1b5;
-      --line-strong: #898278;
-      --signal-fill: #ff5b35;
-      --signal-soft: #ffe1d8;
-      --signal-text: #982e16;
-      --constraint-fill: #f2d04f;
-      --constraint-text: #684a00;
-      --focus: #1457d9;
-      --success: #235c3b;
-      --planned: #634c00;
-      --unverified: #712e42;
-      --reverse: #171713;
-      --reverse-text: #f5f1e8;
-      --reverse-soft: #bdb7ad;
-      --reverse-line: #4a4941;
-      --shadow: rgba(49, 37, 24, .16);
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-      --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
-      --max: 82rem;
-      --pad: clamp(1rem, 4vw, 4rem);
-      --section: clamp(3.5rem, 7vw, 6rem);
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchLens｜「ここを直して」を、伝わる実装指示へ。</title>
+<meta name="description" content="スクリーンショットに「何を変え、何を変えないか」を書き込み、コーディングエージェントへ渡せる画像・Markdown・JSONにまとめるmacOSアプリ。">
+<meta name="theme-color" content="#11120f">
+<link rel="canonical" href="https://simota.github.io/PatchLens/">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<meta property="og:title" content="PatchLens｜「ここを直して」を、伝わる実装指示へ。">
+<meta property="og:description" content="スクリーンショットの変更意図とDO NOT CHANGEを、画像・Markdown・JSONへまとめるmacOSアプリ。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://simota.github.io/PatchLens/">
+<meta property="og:image" content="https://simota.github.io/PatchLens/assets/og.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --ink:#11120f; --ink-2:#1b1c18; --rule:#3a3b34; --soft:#b9b5aa;
+  --cream:#f3efe7; --paper:#fffdf8; --cream-rule:#cfc7ba; --cream-soft:#5a564d;
+  --signal:#ff5b35; --high:#f07a1a; --medium:#3b82f6; --dnc:#8b5cf6;
+  --good:#7fd6a0;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Hiragino Sans",monospace;
+  --pad:clamp(1.25rem,5vw,5rem); --gap:clamp(5rem,11vw,10rem);
+  --ease:cubic-bezier(.2,.8,.2,1); --t:.5s;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--ink);color:var(--cream);font:400 1rem/1.85 var(--sans);font-feature-settings:"palt";overflow-x:hidden}
+a{color:inherit;text-underline-offset:.25em}
+:focus-visible{outline:3px solid var(--signal);outline-offset:4px}
+.cream :focus-visible,.end :focus-visible{outline-color:var(--ink)}
+h1,h2{font-weight:800;line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(2rem,5.2vw,4.4rem)}
+code,pre{font-family:var(--mono)}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:1rem;z-index:9;background:var(--cream);color:var(--ink);padding:.6rem 1rem}
+.wrap{padding-inline:var(--pad);max-width:96rem;margin-inline:auto}
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --canvas: #11120f;
-        --canvas-deep: #191a16;
-        --surface: #1d1e19;
-        --surface-strong: #25261f;
-        --ink: #f5f1e8;
-        --ink-soft: #c9c2b7;
-        --ink-faint: #aaa297;
-        --line: #45453d;
-        --line-strong: #77766b;
-        --signal-fill: #ff6c49;
-        --signal-soft: #472319;
-        --signal-text: #ff9a80;
-        --constraint-fill: #9b7d1c;
-        --constraint-text: #f1d674;
-        --focus: #8fb5ff;
-        --success: #8ed2a5;
-        --planned: #f1d674;
-        --unverified: #f4a6ba;
-        --shadow: rgba(0, 0, 0, .44);
-      }
-    }
+.high{--c:var(--high)}.medium{--c:var(--medium)}.dnc{--c:var(--dnc)}
 
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
-    body {
-      min-width: 20rem;
-      margin: 0;
-      background: var(--canvas);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 1rem;
-      line-height: 1.65;
-      text-rendering: optimizeLegibility;
-      -webkit-font-smoothing: antialiased;
-    }
-    h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
-    ul, ol { padding: 0; list-style: none; }
-    h1, h2, h3 { line-height: 1.3; text-wrap: balance; }
-    p { text-wrap: pretty; }
-    p, h1, h2, h3, code { overflow-wrap: anywhere; }
-    main:focus { outline: none; }
-    a { text-underline-offset: .2em; }
-    a { color: inherit; }
-    code, pre { font-family: var(--mono); }
-    button { font: inherit; }
-    svg { display: block; max-width: 100%; }
-    :focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
-    summary:focus-visible { border-radius: 1px; }
+.top{display:flex;align-items:center;gap:1.5rem;padding-block:1.25rem;font-size:.9rem}
+.brand{display:flex;align-items:center;gap:.65rem;font-weight:700;text-decoration:none;margin-right:auto;font-size:1.05rem}
+.brand img{width:34px;height:34px}
+.top nav{display:flex;gap:1.5rem}
+.top nav a{text-decoration:none;padding-block:.5rem}.top nav a:hover{text-decoration:underline}
 
-    .skip-link {
-      position: fixed;
-      inset: 0 auto auto 0;
-      z-index: 100;
-      transform: translateY(-110%);
-      padding: .8rem 1rem;
-      background: var(--reverse);
-      color: var(--reverse-text);
-      font-family: var(--mono);
-      font-size: .82rem;
-    }
-    .skip-link:focus { transform: translateY(0); }
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:2rem;align-items:center;min-height:min(50rem,calc(100svh - 5rem));padding-bottom:4rem}
+h1{font-size:clamp(2.5rem,5.05vw,5.2rem)}
+h1 .line,h2 .line{display:block;white-space:nowrap}
+.here{position:relative;display:inline-block;padding:0 .08em;margin:0 .06em}
+.here::before{content:"";position:absolute;inset:.06em 0;border:.07em solid var(--signal);background:rgb(255 91 53/.16)}
+.here::after{content:"A1";position:absolute;left:-.1em;top:-.95em;font:700 .3em/1 var(--mono);letter-spacing:0;background:var(--signal);color:var(--ink);padding:.4em .55em;border-radius:.3em;top:-1.35em}
+.lede{margin-top:1.75rem;max-width:33rem;font-size:clamp(1rem,1.25vw,1.15rem);color:var(--soft)}
+.lede strong{color:var(--cream)}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.75rem;margin-top:2.25rem}
+.btn{display:inline-block;background:var(--signal);color:var(--ink);font-weight:800;text-decoration:none;padding:1rem 1.6rem;border-radius:.6rem;transition:transform .15s var(--ease),background .15s}
+.btn:hover{background:#ff7857;transform:translateY(-2px)}.btn:active{transform:none}
+.spec{margin-top:1.25rem;font-size:.85rem;color:var(--soft)}
 
-    .shell { width: min(100%, var(--max)); margin-inline: auto; padding-inline: var(--pad); }
-    .section { padding-block: var(--section); border-bottom: 1px solid var(--line); }
-    .section-head { max-width: 52rem; margin-bottom: clamp(2rem, 4vw, 3rem); }
-    .eyebrow {
-      display: flex;
-      align-items: center;
-      gap: .7rem;
-      margin-bottom: 1rem;
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: .73rem;
-      font-weight: 800;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-    }
-    .eyebrow::before {
-      content: attr(data-index);
-      min-width: 1.75rem;
-      padding: .08rem .28rem;
-      border: 1px solid currentColor;
-      text-align: center;
-    }
-    .section h2 {
-      max-width: 23ch;
-      font-size: clamp(1.85rem, 3.8vw, 3.25rem);
-      font-weight: 860;
-      letter-spacing: -.035em;
-    }
-    .section-lede { max-width: 43rem; margin-top: 1.2rem; color: var(--ink-soft); }
-    .mono { font-family: var(--mono); }
-    .signal-text { color: var(--signal-text); }
-    .constraint-text { color: var(--constraint-text); }
+.stage{position:relative}
+.scene{height:clamp(26rem,43vw,42rem);perspective:2400px;display:grid;place-items:center;--g:clamp(96px,12.4vw,200px)}
+.stack{position:relative;width:min(74%,30rem);aspect-ratio:1.6;transform-style:preserve-3d;transform:translate(4%,3%) rotateX(calc(60deg + var(--ry,0deg))) rotateZ(calc(-30deg + var(--rx,0deg)));transition:transform .4s var(--ease)}
+.layer{position:absolute;inset:0;border-radius:14px;transition:transform 1.1s var(--ease)}
+.l1{transform:translateZ(var(--g));background:url(assets/sign-in.webp) center/cover;box-shadow:0 0 0 2px var(--cream)}
+.l2{transform:translateZ(0);background:rgb(17 18 15/.72);box-shadow:inset 0 0 0 2px var(--cream);background-image:linear-gradient(rgb(243 239 231/.07) 1px,transparent 1px),linear-gradient(90deg,rgb(243 239 231/.07) 1px,transparent 1px);background-size:6.25% 10%}
+.l3{transform:translateZ(calc(var(--g)*-1));background:rgb(17 18 15/.92);box-shadow:inset 0 0 0 2px var(--cream);overflow:hidden}
+.l3 p{position:absolute;inset:3.5% 3%;font:400 clamp(6px,.72vw,10.5px)/1.62 var(--mono);color:#77756b;word-break:break-all;overflow:hidden}
+.box{position:absolute;transition:background var(--t),border-color var(--t),opacity var(--t)}
+.l1 .box{border:3px solid transparent}
+.l2 .box{border:2px dashed var(--c);opacity:.75}
+.l3 .box{opacity:0;background:var(--ink)}
+.box b,.box i{position:absolute;font:700 clamp(8px,.85vw,13px)/1 var(--mono);white-space:nowrap}
+.l2 .box b{left:0;bottom:calc(100% + 4px);color:var(--c)}
+.l3 .box b{display:none}.l3 .box i{left:0;top:calc(100% + 1.4em);padding:.55em .7em;background:var(--c);color:var(--ink);border-radius:3px}
+.l3 .box{background:none}
+.stack .box.on{opacity:1}
+.l1 .box.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,transparent)}
+.l2 .box.on{border-style:solid;background:color-mix(in srgb,var(--c) 45%,transparent)}
+.pin{position:absolute;left:var(--px,73.6%);top:var(--py,54.2%);width:0;height:0;transform-style:preserve-3d;transition:left .7s var(--ease),top .7s var(--ease)}
+.pin span{position:absolute;left:-2px;top:calc(var(--g)*-1);width:4px;height:calc(var(--g)*2);background:var(--signal);transform:rotateX(90deg)}
+.pin span+span{transform:rotateX(90deg) rotateY(90deg)}
+.pin i{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--signal)}
+.pin i:nth-of-type(1){transform:translateZ(calc(var(--g) + 2px))}.pin i:nth-of-type(2){transform:translateZ(2px)}.pin i:nth-of-type(3){transform:translateZ(calc(var(--g)*-1 + 2px))}
+.flat .l1,.flat .l3{transform:none}.flat .pin{opacity:0}
+.pin{opacity:1}
 
-    .site-header {
-      min-height: 4.5rem;
-      border-bottom: 1px solid var(--line);
-      background: var(--canvas);
-    }
-    .site-header .shell {
-      min-height: 4.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    .brand { display: inline-flex; align-items: center; gap: .7rem; min-height: 2.75rem; font-weight: 850; letter-spacing: -.025em; text-decoration: none; }
-    .brand-mark { width: 1.7rem; height: 1.7rem; flex: none; }
-    .header-state {
-      display: inline-flex;
-      align-items: center;
-      gap: .5rem;
-      color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: clamp(.64rem, 2vw, .74rem);
-      letter-spacing: .04em;
-      text-align: end;
-      text-transform: uppercase;
-    }
-    .header-state::before {
-      content: "";
-      width: .55rem;
-      height: .55rem;
-      flex: none;
-      border: 2px solid var(--signal-fill);
-      border-radius: 50%;
-      box-shadow: 0 0 0 3px var(--signal-soft);
-    }
+.picks{display:flex;gap:.6rem;flex-wrap:wrap}
+.pick{font:700 .95rem/1 var(--mono);min-width:3.4rem;min-height:2.75rem;border-radius:.5rem;border:2px solid var(--c);background:transparent;color:inherit;cursor:pointer;transition:background .15s,color .15s}
+.pick:hover{background:color-mix(in srgb,var(--c) 28%,transparent)}
+.pick[aria-pressed=true]{background:var(--c);color:var(--ink)}
+.reads{display:grid;margin-top:1rem;min-height:4.4rem}
+.read{grid-area:1/1;visibility:hidden;font-weight:600;line-height:1.6}
+.read.on{visibility:visible}
+.read span{display:block;font:700 .78rem/1.6 var(--mono);color:color-mix(in srgb,var(--c) 72%,white)}
+.stage .panel{position:relative;padding-inline:clamp(0rem,3vw,3rem)}
 
-    #hero {
-      min-height: min(48rem, calc(100svh - 4.5rem));
-      display: grid;
-      align-items: center;
-      padding-block: clamp(3rem, 7vw, 6.5rem);
-      border-bottom: 1px solid var(--line);
-    }
-    .hero-grid {
-      min-width: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      align-items: center;
-      gap: clamp(3rem, 5vw, 4.5rem);
-    }
-    .hero-copy, .hero-visual { min-width: 0; }
-    .hero-copy { animation: hero-enter 400ms ease-out both; }
-    @keyframes hero-enter {
-      from { opacity: 0; transform: translateY(.75rem); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .audience {
-      margin-bottom: 1.15rem;
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: .75rem;
-      font-weight: 800;
-      letter-spacing: .075em;
-      text-transform: uppercase;
-    }
-    #hero h1 {
-      max-width: 12em;
-      font-size: clamp(2.5rem, 5.3vw, 4.25rem);
-      font-weight: 880;
-      letter-spacing: -.045em;
-    }
-    .hero-sub {
-      max-width: 40rem;
-      margin-top: 1.5rem;
-      color: var(--ink-soft);
-      font-size: clamp(1rem, 1.6vw, 1.16rem);
-    }
-    .hero-sub strong { color: var(--ink); }
-    .hero-output {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .5rem .8rem;
-      margin-top: 1.35rem;
-      padding-top: 1.2rem;
-      border-top: 1px solid var(--line);
-      color: var(--ink);
-      font-family: var(--mono);
-      font-size: clamp(.68rem, 1.1vw, .78rem);
-    }
-    .hero-output .arrow { color: var(--signal-text); font-weight: 900; }
-    .repo-action { margin-top: 1.75rem; }
-    .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
-    .secondary-action { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .94rem; font-weight: 700; }
-    .hero-meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1.25rem; color: var(--ink-soft); font-size: .8rem; }
-    .hero-meta span + span { padding-inline-start: 1rem; border-inline-start: 1px solid var(--line-strong); }
-    .visual-caption { margin: 1.75rem 0 0; color: var(--ink-faint); font-size: .78rem; line-height: 1.6; }
-    .cta-disabled, .cta-enabled {
-      width: fit-content;
-      max-width: 100%;
-      min-height: 3.35rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: .65rem;
-      padding: .78rem 1.15rem;
-      border: 2px solid var(--ink);
-      background: var(--signal-fill);
-      color: #171713;
-      box-shadow: .35rem .35rem 0 var(--ink);
-      font-weight: 850;
-      line-height: 1.35;
-    }
-    .cta-disabled { cursor: not-allowed; }
-    .cta-enabled {
-      cursor: pointer;
-      text-decoration: none;
-      transition: transform 160ms ease, box-shadow 160ms ease;
-    }
-    .cta-enabled:hover { transform: translate(-2px, -2px); box-shadow: .48rem .48rem 0 var(--ink); }
-    .cta-disabled svg, .cta-enabled svg { width: 1.05rem; height: 1.05rem; flex: none; }
-    .repo-note {
-      max-width: 39rem;
-      margin-top: .85rem;
-      color: var(--ink-faint);
-      font-size: .8rem;
-    }
-    .repo-note strong { color: var(--signal-text); }
+.cream{background:var(--cream);color:var(--ink)}
+section{padding-block:var(--gap)}
+.intro{max-width:39rem;margin-top:1.5rem;font-size:1.05rem}
+.cream .intro{color:var(--cream-soft)}
 
-    .workbench-wrap { min-width: 0; position: relative; }
-    .input-label {
-      position: absolute;
-      z-index: 4;
-      top: -1.35rem;
-      inset-inline-start: clamp(.6rem, 3vw, 1.8rem);
-      padding: .3rem .5rem;
-      border: 1px solid var(--line-strong);
-      background: var(--canvas);
-      color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: .65rem;
-    }
-    .workbench {
-      min-width: 0;
-      min-height: clamp(26rem, 57vw, 37rem);
-      position: relative;
-      border: 1px solid var(--line-strong);
-      background: var(--canvas-deep);
-      box-shadow: .7rem .7rem 0 color-mix(in srgb, var(--line) 45%, transparent);
-    }
-    .rail-x {
-      height: 2rem;
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      padding-inline: 2.1rem 0;
-      border-bottom: 1px solid var(--line);
-      background: var(--canvas-deep);
-    }
-    .rail-x span {
-      display: flex;
-      align-items: end;
-      padding: 0 0 .22rem .35rem;
-      border-inline-start: 1px solid var(--line-strong);
-      color: var(--ink-faint);
-      font-family: var(--mono);
-      font-size: .53rem;
-    }
-    .rail-y {
-      width: 2.1rem;
-      position: absolute;
-      inset: 2rem auto 4.2rem 0;
-      display: grid;
-      grid-template-rows: repeat(4, minmax(0, 1fr));
-      border-inline-end: 1px solid var(--line);
-      background: var(--canvas-deep);
-    }
-    .rail-y span {
-      padding: .28rem .25rem;
-      border-top: 1px solid var(--line-strong);
-      color: var(--ink-faint);
-      font-family: var(--mono);
-      font-size: .52rem;
-      writing-mode: vertical-rl;
-    }
-    .mock-window {
-      position: absolute;
-      inset: clamp(3.7rem, 8vw, 5rem) clamp(.9rem, 5vw, 3.3rem) 6rem clamp(2.8rem, 7vw, 4.5rem);
-      min-width: 0;
-      overflow: hidden;
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      box-shadow: 0 1rem 2rem var(--shadow);
-    }
-    .window-bar {
-      height: 2rem;
-      display: flex;
-      align-items: center;
-      gap: .34rem;
-      padding-inline: .75rem;
-      border-bottom: 1px solid var(--line);
-      background: var(--canvas-deep);
-    }
-    .window-bar i { width: .44rem; height: .44rem; border: 1px solid var(--line-strong); border-radius: 50%; }
-    .mock-ui { min-height: calc(100% - 2rem); position: relative; padding: 1.2rem; }
-    .ui-logo { width: 5rem; height: .58rem; background: var(--ink); opacity: .82; }
-    .ui-title { width: 60%; height: .72rem; margin-top: 2.2rem; background: var(--ink); opacity: .84; }
-    .ui-copy { width: 76%; height: .4rem; margin-top: .72rem; background: var(--line-strong); }
-    .ui-field { width: 82%; height: 2.1rem; margin-top: 1.5rem; border: 1px solid var(--line); }
-    .ui-field + .ui-field { margin-top: .58rem; }
-    .ui-button { width: 43%; height: 2.2rem; margin-top: .9rem; background: var(--ink); }
-    .annotation { position: absolute; z-index: 2; pointer-events: none; }
-    .hero-a1 { inset: 62% auto auto 9%; width: 49%; height: 18%; border: 2px solid var(--signal-fill); }
-    .hero-c1 {
-      inset: .7rem auto auto .7rem;
-      width: 38%;
-      height: 2.1rem;
-      border: 2px dashed var(--constraint-fill);
-      background: color-mix(in srgb, var(--constraint-fill) 22%, transparent);
-    }
-    .annotation-id {
-      min-width: 1.7rem;
-      height: 1.7rem;
-      position: absolute;
-      inset: -.85rem -.85rem auto auto;
-      display: grid;
-      place-items: center;
-      border: 2px solid var(--surface);
-      border-radius: 50%;
-      background: var(--signal-fill);
-      color: #171713;
-      box-shadow: 0 0 0 1px var(--signal-fill);
-      font-family: var(--mono);
-      font-size: .62rem;
-      font-weight: 900;
-    }
-    .hero-c1 .annotation-id {
-      background: var(--constraint-fill);
-      box-shadow: 0 0 0 1px var(--constraint-fill);
-    }
-    .constraint-label {
-      position: absolute;
-      inset: auto .18rem .1rem auto;
-      color: var(--constraint-text);
-      font-family: var(--mono);
-      font-size: clamp(.42rem, 1.1vw, .55rem);
-      font-weight: 900;
-    }
-    .reticle {
-      width: 2.7rem;
-      height: 2.7rem;
-      position: absolute;
-      inset: 50% auto auto 50%;
-      transform: translate(-50%, -50%);
-      border: 1px solid var(--signal-fill);
-      border-radius: 50%;
-    }
-    .reticle::before, .reticle::after { content: ""; position: absolute; background: var(--signal-fill); }
-    .reticle::before { width: 1px; height: calc(100% + .8rem); inset: -.4rem auto auto 50%; }
-    .reticle::after { width: calc(100% + .8rem); height: 1px; inset: 50% auto auto -.4rem; }
-    .artifact-tape {
-      min-height: 4.2rem;
-      position: absolute;
-      inset: auto 0 0 2.1rem;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      border-top: 1px solid var(--line-strong);
-      background: var(--reverse);
-      color: var(--reverse-text);
-    }
-    .artifact-tape span {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: .4rem;
-      padding: .65rem clamp(.32rem, 1.5vw, .75rem);
-      border-inline-end: 1px solid var(--reverse-line);
-      overflow-wrap: anywhere;
-      font-family: var(--mono);
-      font-size: clamp(.5rem, 1.1vw, .66rem);
-    }
-    .artifact-tape span:last-child { border-inline-end: 0; }
-    .artifact-tape b { color: #ff9a80; font-size: .55rem; }
+.sync .bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:1.5rem;margin-bottom:2rem}
+.trio{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:1px;background:var(--ink);border:1px solid var(--ink);border-radius:14px;overflow:hidden}
+.pane{background:var(--paper);min-width:0;display:flex;flex-direction:column}
+.pane h3{font:700 .85rem/1 var(--mono);padding:1rem 1.15rem;border-bottom:1px solid var(--ink)}
+.shot{position:relative;margin:auto;width:100%;aspect-ratio:1.6;background:url(assets/sign-in.webp) center/cover}
+.shot .box{border:2px solid var(--c);opacity:.45}
+.shot .box.dnc{border-style:dashed}
+.shot .box b{right:calc(100% + 5px);top:50%;background:var(--c);color:var(--ink);padding:.35em .45em;border-radius:3px;font-size:clamp(9px,.9vw,13px)}
+.shot .box[data-id=A2] b{top:auto;bottom:0}
+.shot .box.dnc b{right:auto;left:calc(100% + 5px)}
+.shot .box.on{opacity:1;background:color-mix(in srgb,var(--c) 22%,transparent)}
+.pane pre{height:31rem;overflow:auto;padding:1.15rem;font-size:.76rem;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;color:#6b665c;scroll-behavior:smooth}
+.chunk{display:block;margin-inline:-1.15rem;padding-inline:1.15rem;transition:background .3s,color .3s}
+.chunk.on{background:color-mix(in srgb,var(--c) 17%,transparent);color:var(--ink)}
+.note{margin-top:1rem;font-size:.85rem;color:var(--cream-soft)}
 
-    #proof { position: relative; overflow: hidden; background: var(--surface); }
-    .concept-label {
-      width: fit-content;
-      margin-bottom: 1rem;
-      padding: .28rem .55rem;
-      border: 2px solid var(--signal-fill);
-      background: var(--signal-soft);
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: .72rem;
-      font-weight: 900;
-      letter-spacing: .08em;
-    }
-    .sync-stage {
-      min-width: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1px;
-      border: 1px solid var(--line-strong);
-      background: var(--line-strong);
-      box-shadow: 1rem 1rem 0 var(--canvas-deep);
-    }
-    .artifact {
-      min-width: 0;
-      position: relative;
-      padding: clamp(1rem, 3vw, 1.6rem);
-      background: var(--surface);
-    }
-    .artifact-head {
-      display: flex;
-      justify-content: space-between;
-      gap: .75rem;
-      margin-bottom: 1rem;
-      padding-bottom: .65rem;
-      border-bottom: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: .8rem;
-      flex-wrap: wrap;
-    }
-    .artifact-head strong { color: var(--signal-text); }
-    .artifact-head span { color: var(--ink-faint); }
-    .proof-image { display: block; min-width: 0; border: 1px solid var(--line); background: var(--canvas); }
-    .proof-image img { display: block; width: 100%; height: auto; }
-    .artifact pre {
-      min-width: 0;
-      min-height: 12rem;
-      overflow-x: auto;
-      color: var(--ink-soft);
-      font-size: .82rem;
-      line-height: 1.72;
-      white-space: pre;
-    }
-    .code-id { color: var(--signal-text); font-weight: 900; }
-    .code-lock { color: var(--constraint-text); font-weight: 900; }
-    .sync-rail {
-      min-height: 3.2rem;
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: .55rem;
-      padding: .7rem 1rem;
-      background: var(--reverse);
-      color: var(--reverse-text);
-      font-family: var(--mono);
-      font-size: .65rem;
-    }
-    .sync-rail i { height: 1px; background: var(--reverse-line); }
-    .sync-rail b { color: #ff9a80; }
-    .concept-note {
-      max-width: 62rem;
-      margin: 1.6rem 0 0 auto;
-      padding-inline-start: 1rem;
-      border-inline-start: 3px solid var(--signal-fill);
-      color: var(--ink-soft);
-      font-size: .82rem;
-    }
-    .concept-note strong { color: var(--ink); }
+.lock{background:var(--dnc);color:var(--ink)}
+.lock .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(2rem,5vw,5rem);align-items:center}
+.lock h2{font-size:clamp(2.2rem,4.9vw,4.7rem)}
+.lock .intro{color:var(--ink);font-weight:500}
+.lock dl{margin-top:2rem;display:grid;gap:1rem}
+.lock dt{font:700 .95rem/1.4 var(--mono)}.lock dd{font-weight:600}
+.guard{position:relative;aspect-ratio:1.6;border-radius:14px;margin-block:2rem}
+.guard::before{content:"";position:absolute;inset:0;border-radius:14px;background:url(assets/sign-in.webp) center/cover;filter:grayscale(1) brightness(.62) contrast(.9)}
+.keep{position:absolute;background:url(assets/sign-in.webp) var(--l) var(--t)/var(--s) auto;outline:4px dashed var(--ink);outline-offset:4px}
+.keep b{position:absolute;left:-8px;bottom:calc(100% + 12px);font:700 .85rem/1 var(--mono);background:var(--ink);color:var(--cream);padding:.5em .6em;border-radius:4px}
 
-    #how { background: var(--canvas); }
-    .steps { counter-reset: step; border-top: 1px solid var(--line-strong); }
-    .step {
-      min-width: 0;
-      display: grid;
-      grid-template-columns: 8.5rem minmax(0, 1fr);
-      gap: 1rem;
-      padding-block: clamp(1.8rem, 4vw, 3rem);
-      border-bottom: 1px solid var(--line);
-    }
-    .step-num { color: var(--signal-text); font-family: var(--mono); font-size: .82rem; font-weight: 900; }
-    .step h3 { font-size: clamp(1.35rem, 2.8vw, 2.25rem); letter-spacing: -.035em; }
-    .step p { max-width: 47rem; margin-top: .7rem; color: var(--ink-soft); }
-    .step-output {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .35rem .85rem;
-      margin-top: .8rem;
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: .73rem;
-    }
+.app figure{margin-top:3rem}
+.app img{display:block;width:100%;height:auto;border-radius:14px}
+figcaption{margin-top:1rem;font-size:.85rem;color:var(--soft)}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(1.5rem,4vw,4rem);margin-top:4rem;list-style:none;padding:0}
+.modes svg{display:block;height:5.5rem;width:auto;margin-bottom:1.25rem}
+.modes h3{font-size:1.2rem;line-height:1.5}.modes p{color:var(--soft);font-size:.95rem;margin-top:.35rem}
 
-    #why-structured { background: var(--reverse); color: var(--reverse-text); }
-    #why-structured .eyebrow { color: #ff9a80; }
-    #why-structured .section-lede { color: var(--reverse-soft); }
-    .equation {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: .8rem;
-      padding-block: clamp(1.5rem, 4vw, 3rem);
-      border-block: 1px solid var(--reverse-line);
-      font-family: var(--mono);
-      font-size: clamp(1.15rem, 2.6vw, 2.2rem);
-      font-weight: 900;
-      letter-spacing: -.05em;
-      line-height: 1.4;
-    }
-    .equation .change { color: #ff9a80; }
-    .equation .lock { color: #f1d674; }
-    .equation .equals { color: var(--reverse-soft); }
-    .contract-definition {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2rem;
-      margin-top: 2rem;
-    }
-    .contract-definition h3 { font-family: var(--mono); font-size: .78rem; letter-spacing: .07em; }
-    .contract-definition p { margin-top: .7rem; color: var(--reverse-soft); }
-    .boundary { padding-inline-start: 1rem; border-inline-start: 3px solid #ff9a80; }
-    .boundary h3 { color: #ff9a80; }
+.check{background:var(--ink-2)}
+.dialog{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:1.5rem;margin-top:3rem;align-items:start}
+.term{background:var(--ink);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.term h3{font:700 .85rem/1.5 var(--mono);padding:.85rem 1.25rem;border-bottom:1px solid var(--rule);color:var(--soft);overflow-wrap:anywhere}
+.term pre{padding:1.25rem;font-size:.85rem;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .bad{color:#ff9c80;font-weight:700}.term .ok{color:var(--good)}
+.dialog .follow{grid-column:2}
+.reply{position:relative}
 
-    #status { background: var(--surface); }
-    .status-table-wrap { overflow-x: auto; border: 1px solid var(--line-strong); }
-    .status-table { width: 100%; min-width: 42rem; border-collapse: collapse; text-align: start; }
-    .status-table th, .status-table td { padding: 1rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
-    .status-table th { color: var(--ink-faint); font-family: var(--mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; }
-    .status-table td { color: var(--ink-soft); font-size: .9rem; }
-    .status-table tr:last-child td { border-bottom: 0; }
-    .status-label {
-      width: fit-content;
-      display: inline-flex;
-      align-items: center;
-      gap: .45rem;
-      color: var(--ink);
-      font-family: var(--mono);
-      font-size: .68rem;
-      font-weight: 900;
-      letter-spacing: .04em;
-    }
-    .status-label::before { content: attr(data-symbol); color: var(--ink); }
-    .status-label.implemented { color: var(--success); }
-    .status-label.planned { color: var(--planned); }
-    .status-label.unverified { color: var(--unverified); }
-    .evidence-principle {
-      margin-top: 1.4rem;
-      color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: .75rem;
-    }
-    .evidence-principle strong { color: var(--ink); }
+.faq .grid{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:clamp(2rem,6vw,6rem)}
+.faq h2{font-size:clamp(1.7rem,2.5vw,2.4rem)}
+details{border-top:1px solid var(--cream-rule)}details:last-child{border-bottom:1px solid var(--cream-rule)}
+summary{cursor:pointer;font-weight:700;padding:1.2rem 0;font-size:1.05rem}
+details p{padding:0 0 1.5rem;color:var(--cream-soft);max-width:44rem}
 
-    #use-cases { background: var(--canvas); }
-    .use-list { border-top: 1px solid var(--line-strong); }
-    .use-item {
-      min-width: 0;
-      display: grid;
-      grid-template-columns: 8.5rem minmax(0, 1fr);
-      gap: 1rem;
-      padding-block: clamp(1.6rem, 4vw, 2.5rem);
-      border-bottom: 1px solid var(--line);
-    }
-    .use-mode { color: var(--signal-text); font-family: var(--mono); font-size: .72rem; font-weight: 900; }
-    .use-item h3 { font-size: clamp(1.3rem, 2.8vw, 2.2rem); letter-spacing: -.035em; }
-    .use-item p { max-width: 48rem; margin-top: .65rem; color: var(--ink-soft); }
+.end{background:var(--signal);color:var(--ink)}
+.end .grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:3rem;align-items:end}
+.end h2{font-size:clamp(2.3rem,6.4vw,6rem)}
+.end .btn{background:var(--ink);color:var(--cream);font-size:1.1rem;padding:1.15rem 1.9rem}.end .btn:hover{background:#2c2d27}
+.end ul{list-style:none;padding:0;font-weight:600}
+.end .act{margin-top:2.5rem}
+footer{padding-block:2rem;font-size:.85rem;color:var(--soft)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:.75rem 1.75rem}footer span{margin-right:auto}
 
-    #faq { background: var(--surface); }
-    .faq-list { max-width: 58rem; border-top: 1px solid var(--line-strong); }
-    details { border-bottom: 1px solid var(--line); }
-    summary {
-      min-height: 4rem;
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding-block: 1rem;
-      cursor: pointer;
-      font-weight: 800;
-      list-style: none;
-    }
-    summary::-webkit-details-marker { display: none; }
-    summary::before {
-      content: "+";
-      width: 1.6rem;
-      flex: none;
-      color: var(--signal-text);
-      font-family: var(--mono);
-      font-size: 1.2rem;
-    }
-    details[open] summary::before { content: "−"; }
-    details p { max-width: 49rem; padding: 0 0 1.4rem 2.6rem; color: var(--ink-soft); }
-
-    #final-cta {
-      border-bottom: 0;
-      background: var(--signal-soft);
-      text-align: center;
-    }
-    #final-cta .shell { display: flex; flex-direction: column; align-items: center; }
-    #final-cta h2 { max-width: 24ch; }
-    #final-cta .section-lede { max-width: 38rem; }
-    #final-cta .repo-action { display: flex; flex-direction: column; align-items: center; }
-    #final-cta .repo-note { text-align: center; }
-
-    .site-footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); background: var(--canvas); }
-    .site-footer .shell {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: .6rem 1.5rem;
-      color: var(--ink-faint);
-      font-family: var(--mono);
-      font-size: .68rem;
-    }
-
-    .header-links { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .8rem; }
-    .header-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .3rem; color: var(--ink-soft); font-size: .84rem; text-decoration: none; }
-    .header-links a:hover { color: var(--signal-text); text-decoration: underline; }
-    .header-links .repository-link { color: var(--ink); font-weight: 700; }
-    .site-header .shell { flex-wrap: wrap; padding-block: .75rem; }
-    .header-state { margin-top: 0; }
-    .artifact pre:focus-visible { outline-offset: 2px; }
-    .status-table caption { padding: 1rem; text-align: start; font-size: .84rem; background: var(--canvas); border-bottom: 1px solid var(--line); }
-    @media (max-width: 63.99rem) {
-      .site-header .shell { column-gap: 1.5rem; }
-      .header-links { order: 3; width: 100%; gap: .25rem 1rem; padding-top: .35rem; border-top: 1px solid var(--line); }
-    }
-    @media (max-width: 47.99rem) {
-      .action-row { align-items: stretch; gap: .9rem; }
-      .secondary-action { justify-content: center; width: 100%; }
-      .header-links { justify-content: space-between; gap: .1rem .25rem; }
-      .header-links a { font-size: .78rem; }
-      .hero-meta { font-size: .76rem; }
-      .status-table td { overflow-wrap: anywhere; }
-    }
-    @media (forced-colors: active) {
-      .cta-enabled, .annotation-id { border-color: ButtonText; }
-      .hero-c1 { border-color: CanvasText; }
-    }
-
-    @media (min-width: 48rem) {
-      .contract-definition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .equation { grid-template-columns: auto auto auto; align-items: center; }
-    }
-
-    @media (min-width: 64rem) {
-      #hero { padding-block: 3rem; }
-      .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2.5rem, 4vw, 4rem); }
-      #hero h1 { max-width: 12em; font-size: clamp(2.8rem, 3.9vw, 3.65rem); }
-      .sync-stage { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
-      .artifact-visual { grid-row: span 2; }
-      .sync-rail { grid-column: 1 / -1; }
-      .step { grid-template-columns: 10rem minmax(0, 1fr); }
-      .use-item { grid-template-columns: 10rem minmax(0, 1fr); }
-    }
-
-    @media (max-width: 47.99rem) {
-      .site-header, .site-header .shell { min-height: 4rem; }
-      .brand { font-size: .94rem; }
-      .header-state { max-width: none; }
-      #hero { min-height: auto; }
-      #hero h1 { font-size: clamp(2.25rem, 8.2vw, 3.5rem); }
-      .cta-disabled, .cta-enabled { width: 100%; }
-      .workbench { min-height: 27rem; box-shadow: .55rem .55rem 0 color-mix(in srgb, var(--line) 45%, transparent); }
-      .mock-window { inset: 3.8rem .75rem 6rem 2.7rem; }
-      .mock-ui { padding: .8rem; }
-      .artifact-tape span { flex-direction: column; align-items: flex-start; justify-content: center; gap: .08rem; }
-      .sync-stage { box-shadow: .5rem .5rem 0 var(--canvas-deep); }
-      .sync-rail { grid-template-columns: auto minmax(0, 1fr) auto; }
-      .sync-rail i:nth-of-type(2), .sync-rail span:last-child { display: none; }
-      .artifact pre { font-size: .8rem; }
-      .status-table-wrap { overflow: visible; }
-      .status-table { min-width: 0; }
-      .status-table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .status-table, .status-table tbody, .status-table tr, .status-table td { display: block; }
-      .status-table tr { padding: .35rem 0; border-bottom: 1px solid var(--line); }
-      .status-table tr:last-child { border-bottom: 0; }
-      .status-table td {
-        display: grid;
-        grid-template-columns: minmax(4.5rem, .25fr) minmax(0, .75fr);
-        gap: .8rem;
-        padding: .65rem .8rem;
-        border-bottom: 0;
-      }
-      .status-table td::before {
-        content: attr(data-label);
-        color: var(--ink-faint);
-        font-family: var(--mono);
-        font-size: .68rem;
-        font-weight: 700;
-        letter-spacing: .05em;
-        text-transform: uppercase;
-      }
-      .step, .use-item { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
-      .step-num, .use-mode { font-size: .78rem; }
-      details p { padding-inline-start: 0; }
-    }
-
-    @media (max-width: 23.99rem) {
-      body { min-width: 0; }
-      .shell { padding-inline: .8rem; }
-      .site-header .shell {
-        min-height: auto;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: .3rem;
-        padding-block: .75rem;
-      }
-      .header-state { max-width: none; text-align: start; }
-      .audience, #hero h1, .hero-sub, .repo-note { overflow-wrap: anywhere; }
-      .audience { font-size: .68rem; }
-      #hero h1 {
-        max-width: 100%;
-        font-size: clamp(1.85rem, 7.8vw, 2.2rem);
-        letter-spacing: -.055em;
-        line-break: strict;
-      }
-      .hero-output { align-items: flex-start; }
-      .hero-output code { max-width: 100%; overflow-wrap: anywhere; }
-      .cta-disabled, .cta-enabled { font-size: .9rem; overflow-wrap: anywhere; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .hero-copy { animation: none; transform: none; }
-      .cta-enabled { transition: none; }
-    }
-  </style>
+@media (max-width:60rem){
+  .hero,.lock .grid,.faq .grid,.end .grid,.dialog{grid-template-columns:minmax(0,1fr)}
+  .hero{padding-top:2.5rem}.dialog .follow{grid-column:1}
+  .trio{grid-template-columns:minmax(0,1fr)}.pane pre{height:19rem}
+  .scene{height:92vw}.stack{width:76%}
+  h1{font-size:clamp(2.1rem,9.6vw,5rem)}
+}
+@media (max-width:40rem){
+  .top nav a:not(:last-child){display:none}
+  .modes{grid-template-columns:1fr}
+  .l1 .box{border-width:2px}.pin i{width:14px;height:14px;margin:-7px}
+  .app figure{margin-inline:calc(var(--pad)*-1);overflow-x:auto}.app img{width:52rem;max-width:none;border-radius:0}.app figcaption{padding-inline:var(--pad);position:sticky;left:0;width:100vw}
+  .keep{outline-width:2px;outline-offset:2px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
-  <a class="skip-link" href="#main">本文へスキップ</a>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="assets/icon.png" alt="" width="34" height="34">PatchLens</a>
+  <nav aria-label="ページ内"><a href="#sync">出力</a><a href="#lock">変更禁止</a><a href="#check">返答の照合</a><a href="https://github.com/simota/PatchLens">GitHub</a></nav>
+</header>
 
-  <header class="site-header" aria-label="PatchLens">
-    <div class="shell">
-      <a class="brand" href="#hero" aria-label="PatchLens トップ">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect x="1" y="1" width="30" height="30" fill="var(--reverse)"/>
-          <path d="M7 12V7h5M25 20v5h-5" fill="none" stroke="var(--signal-fill)" stroke-width="2.4"/>
-          <circle cx="16" cy="16" r="3" fill="var(--signal-fill)"/>
-        </svg>
-        <span>PatchLens</span>
-      </a>
-      <nav class="header-links" aria-label="メインナビゲーション">
-        <a href="#proof">出力例</a>
-        <a href="#how">使い方</a>
-        <a href="#status">開発状況</a>
-        <a href="#faq">FAQ</a>
-        <a class="repository-link" href="https://github.com/simota/PatchLens">GitHub ↗</a>
-      </nav>
-      <p class="header-state">Local MVP / 初期リリース</p>
-    </div>
-  </header>
-
-  <main id="main" tabindex="-1">
-    <section id="hero" data-purpose="hero" aria-labelledby="hero-title">
-      <div class="shell hero-grid">
-        <div class="hero-copy">
-          <p class="audience">コーディングエージェントと開発する人へ</p>
-          <h1 id="hero-title">「ここを直して」を、<br>伝わる実装指示へ。</h1>
-          <p class="hero-sub">「ここ」がどこか、何を変え、何を変えないか。<strong>スクリーンショット</strong>上の対象・座標・変更内容・<strong>DO NOT CHANGE</strong>を構造化し、コーディングエージェントへ渡せる3つの成果物にまとめるmacOSアプリです。</p>
-          <p class="hero-output">
-            <code>screenshot.png</code><span class="arrow" aria-hidden="true">→</span>
-            <code>annotated.png</code><code>instructions.md</code><code>annotations.json</code>
-          </p>
-          <div class="repo-action">
-            <div class="action-row">
-            <a class="cta-enabled" href="https://github.com/simota/PatchLens" aria-describedby="hero-repo-note">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.75 5.58 6.16.9-4.46 4.34 1.05 6.13L12 16.86l-5.5 2.89 1.05-6.13L3.1 9.28l6.15-.9L12 2.8Z" fill="currentColor"/></svg>
-              GitHubでソースを見る
-            </a>
-            <a class="secondary-action" href="#proof">出力の例を見る ↓</a>
-            </div>
-            <p class="repo-note" id="hero-repo-note">署名・公証済みのアプリを<a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>で配布しています。</p>
-            <p class="hero-meta"><span>macOS 14以降</span><span>ローカルで処理・保存</span><span>画像 / Markdown / JSON</span></p>
-          </div>
-        </div>
-
-        <div class="hero-visual">
-          <div class="workbench-wrap">
-            <span class="input-label">INPUT / screenshot.png</span>
-            <div class="workbench" role="img" aria-label="座標レール付きのスクリーンショットでA1の変更対象とC1のDO NOT CHANGE領域を示し、3成果物へまとめる作業台の図">
-              <div class="rail-x" aria-hidden="true"><span>000</span><span>128</span><span>256</span><span>384</span><span>512 px</span></div>
-              <div class="rail-y" aria-hidden="true"><span>000</span><span>128</span><span>256</span><span>384 px</span></div>
-              <div class="mock-window" aria-hidden="true">
-                <div class="window-bar"><i></i><i></i><i></i></div>
-                <div class="mock-ui">
-                  <div class="ui-logo"></div>
-                  <div class="ui-title"></div>
-                  <div class="ui-copy"></div>
-                  <div class="ui-field"></div>
-                  <div class="ui-field"></div>
-                  <div class="ui-button"></div>
-                  <div class="annotation hero-c1"><span class="annotation-id">C1</span><span class="constraint-label">DO NOT CHANGE</span></div>
-                  <div class="annotation hero-a1"><span class="annotation-id">A1</span><span class="reticle"></span></div>
-                </div>
-              </div>
-              <div class="artifact-tape">
-                <span><b>01</b> annotated.png</span>
-                <span><b>02</b> instructions.md</span>
-                <span><b>03</b> annotations.json</span>
-              </div>
-            </div>
-          </div>
-          <p class="visual-caption">注釈の概念図：A1は変更対象、C1は変更禁止領域。実際のアプリ画面ではありません。</p>
-        </div>
+<main id="main">
+<div class="wrap hero">
+  <div>
+    <h1><span class="line">「<span class="here">ここ</span>を直して」を、</span><span class="line">伝わる実装指示へ。</span></h1>
+    <p class="lede">スクリーンショットを囲んで、<strong>何を変え、何を変えないか</strong>を書く。PatchLens がそれを、コーディングエージェントへ渡せる画像・Markdown・JSON にまとめます。</p>
+    <div class="act"><a class="btn" href="https://github.com/simota/PatchLens/releases/latest">macOS 版をダウンロード</a><a href="https://github.com/simota/PatchLens">ソースを見る</a></div>
+    <p class="spec">macOS 14 以降 / Apple Silicon・Intel / 署名・公証済み</p>
+  </div>
+  <div class="stage">
+    <div class="scene" aria-hidden="true">
+      <div class="stack" id="stack">
+        <div class="layer l3"><p>[{&quot;after&quot;: &quot;ボタンの上に 24px の余白がある。&quot;, &quot;before&quot;: &quot;ヘルパーテキストとボタンが詰まっている。&quot;, &quot;doNotChange&quot;: false, &quot;id&quot;: &quot;A1&quot;, &quot;instruction&quot;: &quot;サインインボタン上の余白を 8px から 24px に広げる。&quot;, &quot;numericDelta&quot;: {&quot;afterValue&quot;: 24, &quot;beforeValue&quot;: 8, &quot;property&quot;: &quot;margin-top&quot;, &quot;unit&quot;: &quot;px&quot;}, &quot;priority&quot;: &quot;high&quot;, &quot;rect&quot;: {&quot;height&quot;: 112, &quot;width&quot;: 816, &quot;x&quot;: 1712, &quot;y&quot;: 920}, &quot;type&quot;: &quot;spacing&quot;}, {&quot;after&quot;: &quot;メールアドレスとパスワードを入力してください。&quot;, &quot;before&quot;: &quot;アカウントにサインインして続行します。&quot;, &quot;doNotChange&quot;: false, &quot;id&quot;: &quot;A2&quot;, &quot;instruction&quot;: &quot;ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。&quot;, &quot;priority&quot;: &quot;medium&quot;, &quot;rect&quot;: {&quot;height&quot;: 44, &quot;width&quot;: 816, &quot;x&quot;: 1712, &quot;y&quot;: 864}, &quot;type&quot;: &quot;copy&quot;}, {&quot;after&quot;: &quot;角丸 12px。&quot;, &quot;before&quot;: &quot;角丸 4px。&quot;, &quot;doNotChange&quot;: false, &quot;id&quot;: &quot;A3&quot;, &quot;instruction&quot;: &quot;「Google で続行」ボタンの角丸を 4px から 12px にする。&quot;, &quot;priority&quot;: &quot;medium&quot;, &quot;rect&quot;: {&quot;height&quot;: 124, &quot;width&quot;: 816, &quot;x&quot;: 1712, &quot;y&quot;: 1132}, &quot;type&quot;: &quot;style&quot;}, {&quot;doNotChange&quot;: true, &quot;id&quot;: &quot;A4&quot;, &quot;instruction&quot;: &quot;ロゴの形・配色・余白は変更しない。&quot;, &quot;priority&quot;: &quot;high&quot;, &quot;reason&quot;: &quot;brandLock&quot;, &quot;rect&quot;: {&quot;height&quot;: 112, &quot;width&quot;: 352, &quot;x&quot;: 112, &quot;y&quot;: 80}, &quot;type&quot;: &quot;constraint&quot;}, {&quot;doNotChange&quot;: true, &quot;id&quot;: &quot;A5&quot;, &quot;instruction&quot;: &quot;フッターの法務文言はそのまま維持する。&quot;, &quot;priority&quot;: &quot;high&quot;, &quot;reason&quot;: &quot;legalLock&quot;, &quot;rect&quot;: {&quot;height&quot;: 80, &quot;width&quot;: 1120, &quot;x&quot;: 112, &quot;y&quot;: 1656}, &quot;type&quot;: &quot;constraint&quot;}]</p><span class="box high" data-id="A1" style="left:59.444%;top:51.111%;width:28.333%;height:6.222%"><b>A1</b><i>1712,920 816×112</i></span><span class="box medium" data-id="A2" style="left:59.444%;top:48.000%;width:28.333%;height:2.444%"><b>A2</b><i>1712,864 816×44</i></span><span class="box medium" data-id="A3" style="left:59.444%;top:62.889%;width:28.333%;height:6.889%"><b>A3</b><i>1712,1132 816×124</i></span><span class="box dnc" data-id="A4" style="left:3.889%;top:4.444%;width:12.222%;height:6.222%"><b>A4</b><i>112,80 352×112</i></span><span class="box dnc" data-id="A5" style="left:3.889%;top:92.000%;width:38.889%;height:4.444%"><b>A5</b><i>112,1656 1120×80</i></span></div>
+        <div class="layer l2"><span class="box high" data-id="A1" style="left:59.444%;top:51.111%;width:28.333%;height:6.222%"><b>A1</b></span><span class="box medium" data-id="A2" style="left:59.444%;top:48.000%;width:28.333%;height:2.444%"><b>A2</b></span><span class="box medium" data-id="A3" style="left:59.444%;top:62.889%;width:28.333%;height:6.889%"><b>A3</b></span><span class="box dnc" data-id="A4" style="left:3.889%;top:4.444%;width:12.222%;height:6.222%"><b>A4</b></span><span class="box dnc" data-id="A5" style="left:3.889%;top:92.000%;width:38.889%;height:4.444%"><b>A5</b></span></div>
+        <div class="layer l1"><span class="box high" data-id="A1" style="left:59.444%;top:51.111%;width:28.333%;height:6.222%"></span><span class="box medium" data-id="A2" style="left:59.444%;top:48.000%;width:28.333%;height:2.444%"></span><span class="box medium" data-id="A3" style="left:59.444%;top:62.889%;width:28.333%;height:6.889%"></span><span class="box dnc" data-id="A4" style="left:3.889%;top:4.444%;width:12.222%;height:6.222%"></span><span class="box dnc" data-id="A5" style="left:3.889%;top:92.000%;width:38.889%;height:4.444%"></span></div>
+        <div class="pin"><span></span><span></span><i></i><i></i><i></i></div>
       </div>
-    </section>
+    </div>
+    <div class="panel">
+      <div class="picks" role="group" aria-label="見本の変更を選ぶ"><button type="button" class="pick high" data-id="A1" aria-pressed="true">A1</button><button type="button" class="pick medium" data-id="A2" aria-pressed="false">A2</button><button type="button" class="pick medium" data-id="A3" aria-pressed="false">A3</button><button type="button" class="pick dnc" data-id="A4" aria-pressed="false">A4</button><button type="button" class="pick dnc" data-id="A5" aria-pressed="false">A5</button></div>
+      <div class="reads" aria-live="polite"><p class="read" data-id="A1"><span class="high">Spacing</span>サインインボタン上の余白を 8px から 24px に広げる。</p><p class="read" data-id="A2"><span class="medium">Copy</span>ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。</p><p class="read" data-id="A3"><span class="medium">Style</span>「Google で続行」ボタンの角丸を 4px から 12px にする。</p><p class="read" data-id="A4"><span class="dnc">Do not change</span>ロゴの形・配色・余白は変更しない。</p><p class="read" data-id="A5"><span class="dnc">Do not change</span>フッターの法務文言はそのまま維持する。</p></div>
+    </div>
+  </div>
+</div>
 
-    <section id="proof" class="section" data-purpose="artifact-proof" aria-labelledby="proof-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="concept-label">GENERATED OUTPUT</p>
-          <p class="eyebrow" data-index="02">one source / three synchronized views</p>
-          <h2 id="proof-title">3つは、別々の資料ではない。</h2>
-          <p class="section-lede">合成画像の見本をPatchLensで実際に書き出した3ファイルです。変更のA1・A2と、DO NOT CHANGEのA3が、画像・Markdown・JSONで同じIDのまま並びます。</p>
-        </div>
+<section class="cream sync" id="sync">
+  <div class="wrap">
+    <div class="bar"><div><h2>A1 は、どこでも A1。</h2><p class="intro">人が見る画像も、エージェントが読む文章も、プログラムが扱うデータも、ひとつの注釈から書き出します。番号を選ぶと、3 つの同じ場所が光ります。</p></div>
+    <div class="picks" role="group" aria-label="3 つの出力で光らせる変更を選ぶ"><button type="button" class="pick high" data-id="A1" aria-pressed="true">A1</button><button type="button" class="pick medium" data-id="A2" aria-pressed="false">A2</button><button type="button" class="pick medium" data-id="A3" aria-pressed="false">A3</button><button type="button" class="pick dnc" data-id="A4" aria-pressed="false">A4</button><button type="button" class="pick dnc" data-id="A5" aria-pressed="false">A5</button></div></div>
+    <div class="trio">
+      <div class="pane"><h3>annotated.png</h3><div class="shot" role="img" aria-label="架空のサインイン画面に、変更 A1〜A3 と変更禁止 A4・A5 の枠を重ねた図"><span class="box high" data-id="A1" style="left:59.444%;top:51.111%;width:28.333%;height:6.222%"><b>A1</b></span><span class="box medium" data-id="A2" style="left:59.444%;top:48.000%;width:28.333%;height:2.444%"><b>A2</b></span><span class="box medium" data-id="A3" style="left:59.444%;top:62.889%;width:28.333%;height:6.889%"><b>A3</b></span><span class="box dnc" data-id="A4" style="left:3.889%;top:4.444%;width:12.222%;height:6.222%"><b>A4</b></span><span class="box dnc" data-id="A5" style="left:3.889%;top:92.000%;width:38.889%;height:4.444%"><b>A5</b></span></div></div>
+      <div class="pane"><h3>instructions.md</h3><pre tabindex="0" aria-label="instructions.md の全文"># UI Change Request
 
-        <div class="sync-stage">
-          <article class="artifact artifact-visual" aria-labelledby="visual-artifact">
-            <header class="artifact-head"><strong id="visual-artifact">annotated.png</strong><span>visual view</span></header>
-            <a class="proof-image" href="first-contract/annotated.png" aria-label="annotated.png を原寸で開く">
-              <img src="first-contract/annotated.png" width="5200" height="4426" loading="lazy" decoding="async" alt="合成のログイン画面に、変更A1（主ボタン上の余白）とA2（メール欄のプレースホルダ）、変更しないA3（ロゴ）のバッジと右側の指示一覧を焼き込んだ書き出し画像">
-            </a>
-          </article>
+## Goal
+サインイン画面の余白とコピーを整える。ロゴと法務文言は変更しない。
 
-          <article class="artifact" aria-labelledby="markdown-artifact">
-            <header class="artifact-head"><strong id="markdown-artifact">instructions.md</strong><span>human-readable · 抜粋</span></header>
-            <pre tabindex="0" role="region" aria-labelledby="markdown-artifact"><code>## Changes
+Canvas: 2880 x 1800 (image pixels, origin top-left), scale 2.0x
 
-<span class="code-id">### A1 - Spacing</span>
-Instruction: Increase the space above the primary button from 8px to 32px.
-Target: x=496, y=532, w=448, h=44
-…
-Delta: margin-top 8px -&gt; 32px
+## Summary
+Changes: 3 (copy: 1, spacing: 1, style: 1)
+Priority: high 1, medium 2
+Constraints (do not change): 2
+In plain terms: 3 changes requested across 3 kinds, with 2 protected areas that must not change.
 
-<span class="code-id">### A2 - Copy</span>
-Instruction: Change the email field placeholder to "Work email".
-…
+## Changes
 
-## Do not change
-- <span class="code-lock">A3</span>: Keep the logo, its size and its position unchanged. (reason: brand-lock)</code></pre>
-          </article>
+<span class="chunk" data-id="A1">### A1 - Spacing
+Instruction: サインインボタン上の余白を 8px から 24px に広げる。
+Target: x=1712, y=920, w=816, h=112
+Before: ヘルパーテキストとボタンが詰まっている。
+After: ボタンの上に 24px の余白がある。
+Delta: margin-top 8px -&gt; 24px
+Priority: High
 
-          <article class="artifact" aria-labelledby="json-artifact">
-            <header class="artifact-head"><strong id="json-artifact">annotations.json</strong><span>machine-readable · 抜粋</span></header>
-            <pre tabindex="0" role="region" aria-labelledby="json-artifact"><code>  "annotations" : [
-    {
-      "doNotChange" : false,
-      "id" : <span class="code-id">"A1"</span>,
-      …
-      "type" : "spacing"
+</span><span class="chunk" data-id="A2">### A2 - Copy
+Instruction: ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。
+Target: x=1712, y=864, w=816, h=44
+Before: アカウントにサインインして続行します。
+After: メールアドレスとパスワードを入力してください。
+Priority: Medium
+
+</span><span class="chunk" data-id="A3">### A3 - Style
+Instruction: 「Google で続行」ボタンの角丸を 4px から 12px にする。
+Target: x=1712, y=1132, w=816, h=124
+Before: 角丸 4px。
+After: 角丸 12px。
+Priority: Medium
+
+</span>## Do not change
+<span class="chunk" data-id="A4">- A4: ロゴの形・配色・余白は変更しない。 (reason: brand-lock)
+</span><span class="chunk" data-id="A5">- A5: フッターの法務文言はそのまま維持する。 (reason: legal-lock)
+</span>
+## When you are done
+Report back by ID:
+- A1, A2, A3: what you changed for each, or why you left it unchanged.
+- A4, A5: confirm each is untouched.</pre></div>
+      <div class="pane"><h3>annotations.json</h3><pre tabindex="0" aria-label="annotations.json の注釈部分">"annotations" : [
+<span class="chunk" data-id="A1">  {
+    &quot;after&quot; : &quot;ボタンの上に 24px の余白がある。&quot;,
+    &quot;before&quot; : &quot;ヘルパーテキストとボタンが詰まっている。&quot;,
+    &quot;doNotChange&quot; : false,
+    &quot;id&quot; : &quot;A1&quot;,
+    &quot;instruction&quot; : &quot;サインインボタン上の余白を 8px から 24px に広げる。&quot;,
+    &quot;numericDelta&quot; : {
+      &quot;afterValue&quot; : 24,
+      &quot;beforeValue&quot; : 8,
+      &quot;property&quot; : &quot;margin-top&quot;,
+      &quot;unit&quot; : &quot;px&quot;
     },
-    {
-      "doNotChange" : false,
-      "id" : <span class="code-id">"A2"</span>,
-      …
-      "type" : "copy"
+    &quot;priority&quot; : &quot;high&quot;,
+    &quot;rect&quot; : {
+      &quot;height&quot; : 112,
+      &quot;width&quot; : 816,
+      &quot;x&quot; : 1712,
+      &quot;y&quot; : 920
     },
-    {
-      "doNotChange" : true,
-      "id" : <span class="code-lock">"A3"</span>,
-      …
-      "reason" : "brandLock",
-      …
-      "type" : "constraint"
+    &quot;type&quot; : &quot;spacing&quot;
+  },
+</span><span class="chunk" data-id="A2">  {
+    &quot;after&quot; : &quot;メールアドレスとパスワードを入力してください。&quot;,
+    &quot;before&quot; : &quot;アカウントにサインインして続行します。&quot;,
+    &quot;doNotChange&quot; : false,
+    &quot;id&quot; : &quot;A2&quot;,
+    &quot;instruction&quot; : &quot;ヘルパーテキストを「メールアドレスとパスワードを入力してください。」に置き換える。&quot;,
+    &quot;priority&quot; : &quot;medium&quot;,
+    &quot;rect&quot; : {
+      &quot;height&quot; : 44,
+      &quot;width&quot; : 816,
+      &quot;x&quot; : 1712,
+      &quot;y&quot; : 864
+    },
+    &quot;type&quot; : &quot;copy&quot;
+  },
+</span><span class="chunk" data-id="A3">  {
+    &quot;after&quot; : &quot;角丸 12px。&quot;,
+    &quot;before&quot; : &quot;角丸 4px。&quot;,
+    &quot;doNotChange&quot; : false,
+    &quot;id&quot; : &quot;A3&quot;,
+    &quot;instruction&quot; : &quot;「Google で続行」ボタンの角丸を 4px から 12px にする。&quot;,
+    &quot;priority&quot; : &quot;medium&quot;,
+    &quot;rect&quot; : {
+      &quot;height&quot; : 124,
+      &quot;width&quot; : 816,
+      &quot;x&quot; : 1712,
+      &quot;y&quot; : 1132
+    },
+    &quot;type&quot; : &quot;style&quot;
+  },
+</span><span class="chunk" data-id="A4">  {
+    &quot;doNotChange&quot; : true,
+    &quot;id&quot; : &quot;A4&quot;,
+    &quot;instruction&quot; : &quot;ロゴの形・配色・余白は変更しない。&quot;,
+    &quot;priority&quot; : &quot;high&quot;,
+    &quot;reason&quot; : &quot;brandLock&quot;,
+    &quot;rect&quot; : {
+      &quot;height&quot; : 112,
+      &quot;width&quot; : 352,
+      &quot;x&quot; : 112,
+      &quot;y&quot; : 80
+    },
+    &quot;type&quot; : &quot;constraint&quot;
+  },
+</span><span class="chunk" data-id="A5">  {
+    &quot;doNotChange&quot; : true,
+    &quot;id&quot; : &quot;A5&quot;,
+    &quot;instruction&quot; : &quot;フッターの法務文言はそのまま維持する。&quot;,
+    &quot;priority&quot; : &quot;high&quot;,
+    &quot;reason&quot; : &quot;legalLock&quot;,
+    &quot;rect&quot; : {
+      &quot;height&quot; : 80,
+      &quot;width&quot; : 1120,
+      &quot;x&quot; : 112,
+      &quot;y&quot; : 1656
+    },
+    &quot;type&quot; : &quot;constraint&quot;
+  }
+</span>]</pre></div>
+    </div>
+    <p class="note">架空のサービス「Kumori」の見本です。文章とデータは PatchLens の実際の出力、枠はそのデータの座標から描いています。<a href="https://github.com/simota/PatchLens/blob/main/artifacts/promo/assets/export/annotated.png">書き出した annotated.png を見る</a></p>
+  </div>
+</section>
+
+<section class="lock" id="lock">
+  <div class="wrap grid">
+    <div>
+      <h2><span class="line">変えないことも、</span><span class="line">指示する。</span></h2>
+      <p class="intro">ボタンを直したら、ロゴまで動いていた。そうならないように、触ってほしくない場所を理由つきで囲みます。</p>
+      <dl><div><dt>A4 / brand-lock</dt><dd>ロゴの形・配色・余白は変更しない。</dd></div><div><dt>A5 / legal-lock</dt><dd>フッターの法務文言はそのまま維持する。</dd></div></dl>
+    </div>
+    <div class="guard" role="img" aria-label="サインイン画面のうち、変更禁止のロゴとフッターだけが元の色で残っている図"><span class="keep" style="left:3.889%;top:4.444%;width:12.222%;height:6.222%;--l:4.430%;--t:4.739%;--s:818.18%"><b>A4</b></span><span class="keep" style="left:3.889%;top:92.000%;width:38.889%;height:4.444%;--l:6.364%;--t:96.279%;--s:257.14%"><b>A5</b></span></div>
+  </div>
+</section>
+
+<section class="app">
+  <div class="wrap">
+    <h2>囲んで、書いて、書き出す。</h2>
+    <p class="intro">画像はファイルからでも、クリップボードからでも。見せたくない部分には、書き出す画像にだけマスクをかけられます。</p>
+    <figure><img src="assets/app-editor.webp" width="2000" height="1250" loading="lazy" alt="PatchLens の編集画面。中央のサインイン画面に A1〜A5 の枠があり、右側で A1 の指示文と変更の一覧を編集している"><figcaption>PatchLens の編集画面（架空のサービスの画面を編集中）</figcaption></figure>
+    <ul class="modes">
+      <li><svg viewBox="0 0 150 90" aria-hidden="true" fill="none" stroke="#f3efe7" stroke-width="3"><rect x="2" y="2" width="136" height="86" rx="7"/><rect x="66" y="44" width="54" height="24" stroke="#ff5b35" stroke-dasharray="7 5"/></svg><h3>1 枚の画像</h3><p>今の画面に、直したい所を書き込む。</p></li>
+      <li><svg viewBox="0 0 210 90" aria-hidden="true" fill="none" stroke="#f3efe7" stroke-width="3"><rect x="2" y="2" width="90" height="86" rx="7"/><rect x="118" y="2" width="90" height="86" rx="7"/><rect x="20" y="52" width="40" height="18" stroke="#ff5b35" stroke-dasharray="7 5"/><rect x="150" y="24" width="40" height="18" stroke="#ff5b35"/><path d="M60 61C95 61 110 33 146 33" stroke="#ff5b35"/></svg><h3>before / after</h3><p>2 枚を比べ、差分の候補を見つけて対応づける。</p></li>
+      <li><svg viewBox="0 0 210 90" aria-hidden="true" fill="none" stroke="#f3efe7" stroke-width="3"><rect x="2" y="2" width="118" height="86" rx="7"/><rect x="146" y="2" width="44" height="86" rx="7"/><rect x="62" y="48" width="42" height="18" stroke="#ff5b35" stroke-dasharray="7 5"/><rect x="154" y="56" width="28" height="16" stroke="#ff5b35" stroke-dasharray="7 5"/></svg><h3>variants</h3><p>Web とアプリなど、同じ変更を画面ごとの位置で示す。</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="check" id="check">
+  <div class="wrap">
+    <h2>「直しました」を、照合する。</h2>
+    <p class="intro">エージェントの返答を貼ると、報告の抜けや、変更禁止の場所を変えたという記述を見つけます。相手に返す確認文もできます。</p>
+    <div class="dialog">
+      <div class="term reply"><h3>エージェントの返答（見本）</h3><pre>- A1: changed — ボタン上の余白を 24px にしました。
+- A2: changed — ヘルパーテキストを置き換えました。
+- A4: changed — ロゴの余白を詰めました。
+- A5: unchanged</pre></div>
+      <div class="term"><h3>patchlens report --project Kumori-SignIn.patchlens --report reply.md</h3><pre>4 of 5 items reported · 2 need attention
+
+<span class="ok">  A1 [Change] Reported changed (line 1)</span>
+<span class="ok">  A2 [Change] Reported changed (line 2)</span>
+<span class="bad">! A3 [Change] Not reported</span>
+<span class="bad">! A4 [Do Not Change] Reported changed — Protected area reported changed (line 3)</span>
+<span class="ok">  A5 [Do Not Change] Reported unchanged (line 4)</span>
+</pre></div>
+      <div class="term follow"><h3>そのまま返せる確認文（英語で出力）</h3><pre>Thanks for the report. Some items in the UI change contract need a follow-up:
+- A3: not reported. Tell me what you changed, or why you left it unchanged.
+- A4: this area must not change, but your report says it changed. Restore it to how it was.
+Keep A4, A5 unchanged.
+Report back by ID again for the items above.</pre></div>
+    </div>
+    <p class="spec">アプリの Actions › Check Agent Report… でも使えます。照合するのは報告の文章です。実装が正しいかどうかは判定しません。上の結果は見本の返答に対する CLI の実際の出力です。</p>
+  </div>
+</section>
+
+<section class="cream faq">
+  <div class="wrap grid">
+    <h2><span class="line">使う前に、</span><span class="line">知っておいてほしいこと。</span></h2>
+    <div>
+      <details><summary>画像はどこへ送られますか？</summary><p>PatchLens が画像やプロジェクトを自動で送信することはありません。処理も保存も Mac の中で行います。書き出したものをどこへ渡すかは、あなたが決めます。詳しくは<a href="https://github.com/simota/PatchLens/blob/main/PRIVACY.md">プライバシー</a>をご覧ください。</p></details>
+      <details><summary>どのコーディングエージェントで使えますか？</summary><p>出力は PNG・Markdown・JSON なので、それらを読めるエージェントに渡せます。ただし、特定の製品との相性や、修正の精度・時間への効果はまだ検証していません。</p></details>
+      <details><summary>価格は？</summary><p>現在の版は GitHub Releases からそのままダウンロードできます。今後の価格は未定です。ソースコードは MIT License で公開しています。</p></details>
+      <details><summary>自動で更新されますか？</summary><p>されません。新しい版は GitHub Releases から入手してください。まだ初期リリースなので、大切なプロジェクトはバックアップを取ってください。</p></details>
+      <details><summary>コマンドラインでも使えますか？</summary><p>使えます。<code>patchlens</code> は配布版のアプリには含まれないため、<a href="https://github.com/simota/PatchLens#cli">ソースからビルド</a>してください。</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <div class="wrap grid">
+    <div><h2><span class="line">次の「ここ」から、</span><span class="line">囲んで渡す。</span></h2>
+    <div class="act"><a class="btn" href="https://github.com/simota/PatchLens/releases/latest">macOS 版をダウンロード</a><a href="https://github.com/simota/PatchLens">GitHub でソースを見る</a></div></div>
+    <ul><li>macOS 14 以降</li><li>Apple Silicon / Intel</li><li>Developer ID 署名・Apple 公証済み</li></ul>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span>PatchLens</span><a href="https://github.com/simota/PatchLens#readme">README</a><a href="https://github.com/simota/PatchLens/blob/main/PRIVACY.md">プライバシー</a><a href="https://github.com/simota/PatchLens/blob/main/SECURITY.md">セキュリティ</a><a href="https://github.com/simota/PatchLens/blob/main/LICENSE">MIT License</a></div></footer>
+
+<script>
+(() => {
+  const stack = document.getElementById('stack')
+  const all = [...document.querySelectorAll('[data-id]')]
+  const ids = [...document.querySelectorAll('.stage .pick')].map(b => b.dataset.id)
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const tones = Object.fromEntries([...document.querySelectorAll('.stage .pick')].map(b => [b.dataset.id, b.classList[1]]))
+  document.querySelectorAll('.chunk').forEach(c => c.classList.add(tones[c.dataset.id]))
+
+  function select(id) {
+    for (const el of all) {
+      const on = el.dataset.id === id
+      if (el.matches('.pick')) el.setAttribute('aria-pressed', on)
+      else el.classList.toggle('on', on)
     }
-  ],</code></pre>
-          </article>
+    const box = stack.querySelector(`.l1 .box[data-id="${id}"]`).style
+    stack.style.setProperty('--px', `calc(${box.left} + ${box.width} / 2)`)
+    stack.style.setProperty('--py', `calc(${box.top} + ${box.height} / 2)`)
+    document.querySelectorAll('.pane pre').forEach(pre => {
+      const first = pre.querySelector(`.chunk[data-id="${id}"]`)
+      pre.scrollTop += first.getBoundingClientRect().top - pre.getBoundingClientRect().top - 24
+    })
+  }
 
-          <div class="sync-rail" aria-hidden="true">
-            <span><b>A1 / A3</b> visual</span><i></i><span><b>A1 / A3</b> markdown</span><i></i><span><b>A1 / A3</b> json</span>
-          </div>
-        </div>
-        <p class="concept-note"><strong>GENERATED OUTPUT:</strong> リポジトリの合成見本 <a href="https://github.com/simota/PatchLens/tree/main/samples/FirstContract.patchlens">samples/FirstContract.patchlens</a> を <code>make samples</code> で書き出したものです。Markdown と JSON は「…」の箇所を省いた抜粋で、全文は <a href="first-contract/instructions.md">instructions.md</a>・<a href="first-contract/annotations.json">annotations.json</a> で確認できます。データ形式は<a href="https://github.com/simota/PatchLens/tree/main/docs/schemas">JSON Schema</a>を参照してください。</p>
-      </div>
-    </section>
+  let tour = 0
+  const stop = () => clearInterval(tour)
+  document.querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => { stop(); select(b.dataset.id) }))
+  document.querySelectorAll('.stage, .sync').forEach(el => el.addEventListener('focusin', stop))
+  select('A1')
+  if (still) return
 
-    <section id="how" class="section" data-purpose="workflow" aria-labelledby="how-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow" data-index="03">how it works</p>
-          <h2 id="how-title">読み込む。注釈する。書き出す。</h2>
-          <p class="section-lede">画像の読み込みから、実装に渡す成果物の書き出しまで。</p>
-        </div>
-        <ol class="steps">
-          <li class="step">
-            <span class="step-num">01 / IMPORT</span>
-            <div><h3>画像を読み込む</h3><p>単一のUIスクリーンショット、before / afterの画像セット、または複数の比較案（variants）を読み込みます。</p></div>
-          </li>
-          <li class="step">
-            <span class="step-num">02 / ANNOTATE</span>
-            <div><h3>変更意図と制約を置く</h3><p>対象を矩形で示し、ID、座標、変更内容を記録します。触れない領域はDO NOT CHANGEとして同じデータへ含めます。</p></div>
-          </li>
-          <li class="step">
-            <span class="step-num">03 / EXPORT</span>
-            <div>
-              <h3>3形式へ書き出す</h3>
-              <p>同じ注釈データから、人の確認とcoding agentへのhandoffに使える形式を生成します。</p>
-              <p class="step-output"><code>annotated.png</code><code>instructions.md</code><code>annotations.json</code></p>
-            </div>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <section id="why-structured" class="section" data-purpose="implementation-contract" aria-labelledby="why-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow" data-index="04">why structured</p>
-          <h2 id="why-title">スクリーンショットを、実装契約に。</h2>
-          <p class="section-lede">ここでいう実装契約は、変更対象と変更禁止領域を、参照可能な形で同じhandoffへ含める情報構造です。</p>
-        </div>
-        <p class="equation">
-          <span class="change">CHANGE INTENT</span>
-          <span class="lock">+ DO NOT CHANGE</span>
-          <span class="equals">= IMPLEMENTATION CONTRACT</span>
-        </p>
-        <div class="contract-definition">
-          <div>
-            <h3>WHAT IT DOES</h3>
-            <p>A1やC1を手掛かりに、画像とテキストとデータの対応関係を示します。「どこを、どう変え、どこは触れないか」を一緒に渡せます。</p>
-          </div>
-          <div class="boundary">
-            <h3>BOUNDARY</h3>
-            <p>この構造化はcoding agentの挙動やユーザー成果を約束するものではありません。機能の存在と、実際の利用結果は別の検証対象です。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="status" class="section" data-purpose="evidence-status" aria-labelledby="status-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow" data-index="05">build status / evidence</p>
-          <h2 id="status-title">できていることと、まだのこと。</h2>
-          <p class="section-lede">ローカル実装の証拠と、これから確認する項目を分けて表示します。</p>
-        </div>
-        <div class="status-table-wrap">
-          <table class="status-table">
-            <caption>ローカルMVPの実装状況と、配布・利用検証の状況</caption>
-            <thead><tr><th scope="col">状態</th><th scope="col">対象</th><th scope="col">確認できること</th></tr></thead>
-            <tbody>
-              <tr>
-                <td data-label="状態"><span class="status-label implemented" data-symbol="●">IMPLEMENTED</span></td>
-                <td data-label="対象">構造化注釈、ID同期、DO NOT CHANGE、3形式のrenderer</td>
-                <td data-label="確認内容">repoのmodels、renderer code、testsで確認</td>
-              </tr>
-              <tr>
-                <td data-label="状態"><span class="status-label implemented" data-symbol="●">PUBLIC</span></td>
-                <td data-label="対象">source repository</td>
-                <td data-label="確認内容"><a href="https://github.com/simota/PatchLens">GitHubでソースコードを公開</a></td>
-              </tr>
-              <tr>
-                <td data-label="状態"><span class="status-label implemented" data-symbol="●">PUBLIC</span></td>
-                <td data-label="対象">署名・公証済みのmacOSアプリ</td>
-                <td data-label="確認内容"><a href="https://github.com/simota/PatchLens/releases">GitHub Releasesで配布</a></td>
-              </tr>
-              <tr>
-                <td data-label="状態"><span class="status-label planned" data-symbol="◆">PLANNED</span></td>
-                <td data-label="対象">価格</td>
-                <td data-label="確認内容">方針と時期は未定</td>
-              </tr>
-              <tr>
-                <td data-label="状態"><span class="status-label unverified" data-symbol="?">UNVERIFIED</span></td>
-                <td data-label="対象">coding agentとの適合範囲、作業時間や修正精度への効果</td>
-                <td data-label="確認内容">実ユーザーと公開環境での検証が必要</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="evidence-principle">実装の詳細は<a href="https://github.com/simota/PatchLens#readme">README</a>を参照してください。</p>
-      </div>
-    </section>
-
-    <section id="use-cases" class="section" data-purpose="use-case-examples" aria-labelledby="use-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow" data-index="06">example inputs</p>
-          <h2 id="use-title">3つの入力例。</h2>
-          <p class="section-lede">単一画像、before / after、variants。ローカルMVPで扱える3つの入力モードです。以下は利用シーンの例です。</p>
-        </div>
-        <ul class="use-list">
-          <li class="use-item">
-            <span class="use-mode">SINGLE</span>
-            <div><h3>1枚のUIへ変更意図を置く</h3><p>現状の画面にA1、A2、DO NOT CHANGEを置き、実装してほしい差分を記述する例。</p></div>
-          </li>
-          <li class="use-item">
-            <span class="use-mode">BEFORE / AFTER</span>
-            <div><h3>2枚の差分を対応づける</h3><p>beforeとafterの画像を並べ、移動・変更・維持する箇所をIDで対応づける例。</p></div>
-          </li>
-          <li class="use-item">
-            <span class="use-mode">VARIANTS</span>
-            <div><h3>複数案を同じ基準で示す</h3><p>UIの候補ごとに注釈を保持し、選択肢と変更意図を整理して渡す例。</p></div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section id="faq" class="section" data-purpose="objection-handling" aria-labelledby="faq-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow" data-index="07">faq</p>
-          <h2 id="faq-title">利用前に知っておきたいこと。</h2>
-        </div>
-        <div class="faq-list">
-          <details>
-            <summary>いつ利用できますか？</summary>
-            <p><a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>からmacOS 14以降向けのアプリをダウンロードできます。source repositoryもGitHubで公開しています。</p>
-          </details>
-          <details>
-            <summary>GitHubのStarで更新通知を受け取れますか？</summary>
-            <p>Starは通知機能ではありません。関心のあるrepositoryを保存し、あとで見つけやすくするために使えます。repository activityの通知はWatchから設定します。</p>
-          </details>
-          <details>
-            <summary>どのcoding agentで使えますか？</summary>
-            <p>出力は画像・Markdown・JSONですが、個々のcoding agentとの適合範囲は未検証です。検証していない特定製品との対応は表明しません。</p>
-          </details>
-          <details>
-            <summary>画像やプロジェクトはどこで処理されますか？</summary>
-            <p>現在のローカルMVPはmacOS上で動作し、プロジェクトをローカルへ保存する設計・実装です。</p>
-          </details>
-          <details>
-            <summary>価格と配布方法は決まっていますか？</summary>
-            <p>配布方法は<a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>です。今後の価格は未定です。</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <section id="final-cta" class="section" data-purpose="final-cta" aria-labelledby="final-title">
-      <div class="shell">
-        <p class="eyebrow" data-index="08">follow the build</p>
-        <h2 id="final-title">UI修正意図を、3成果物へ。</h2>
-        <p class="section-lede"><a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>でアプリを、公開repositoryでコードと開発状況を確認できます。</p>
-        <div class="repo-action">
-          <a class="cta-enabled" href="https://github.com/simota/PatchLens" aria-describedby="final-repo-note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.75 5.58 6.16.9-4.46 4.34 1.05 6.13L12 16.86l-5.5 2.89 1.05-6.13L3.1 9.28l6.15-.9L12 2.8Z" fill="currentColor"/></svg>
-            GitHubでソースを見る
-          </a>
-          <p class="repo-note" id="final-repo-note">Starでリポジトリを保存し、Watchで更新通知を設定できます。</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="shell">
-      <span>PatchLens — UI change-intent compiler for macOS.</span>
-      <a href="https://github.com/simota/PatchLens/blob/main/README.md">ドキュメントを読む ↗</a>
-    </div>
-  </footer>
+  stack.classList.add('flat')
+  requestAnimationFrame(() => setTimeout(() => stack.classList.remove('flat'), 350))
+  let turn = 0
+  tour = setInterval(() => {
+    if (document.hidden) return
+    turn += 1
+    select(ids[turn % ids.length])
+    if (turn === ids.length) stop()
+  }, 2600)
+  document.querySelector('.stage').addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    stack.style.setProperty('--rx', `${((e.clientX - r.left) / r.width - .5) * 10}deg`)
+    stack.style.setProperty('--ry', `${((e.clientY - r.top) / r.height - .5) * -8}deg`)
+  })
+})()
+</script>
 </body>
 </html>
