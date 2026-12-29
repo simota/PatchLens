@@ -8,9 +8,9 @@
   <meta name="theme-color" content="#11120f" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23171713'/%3E%3Cpath d='M16 15h20c9 0 15 5 15 14S45 43 36 43H27v7H16V15Zm11 10v8h8c3 0 5-1 5-4s-2-4-5-4h-8Z' fill='%23ff5b35'/%3E%3C/svg%3E">
   <title>PatchLens｜UI修正意図をcoding agent向け3成果物へ</title>
-  <meta name="description" content="PatchLensは、スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png・instructions.md・annotations.jsonへまとめる、一般配布前のmacOSアプリです。">
+  <meta name="description" content="PatchLensは、スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png・instructions.md・annotations.jsonへまとめるmacOSアプリです。">
   <meta property="og:title" content="PatchLens｜UI修正意図をcoding agent向け3成果物へ">
-  <meta property="og:description" content="スクリーンショット上の変更意図とDO NOT CHANGEを、画像・Markdown・JSONへまとめるmacOSアプリ。ローカルMVP実装済み・一般配布前です。">
+  <meta property="og:description" content="スクリーンショット上の変更意図とDO NOT CHANGEを、画像・Markdown・JSONへまとめるmacOSアプリ。GitHub Releasesで配布しています。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PatchLens">
   <meta property="og:locale" content="ja_JP">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PatchLens",
-    "description": "スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png、instructions.md、annotations.jsonへまとめる、ローカルMVP実装済み・一般配布前のmacOSアプリです。",
+    "description": "スクリーンショット上のUI修正意図とDO NOT CHANGEをannotated.png、instructions.md、annotations.jsonへまとめるmacOSアプリです。",
     "operatingSystem": "macOS",
     "applicationCategory": "DeveloperApplication"
   }
@@ -797,7 +797,7 @@
         <a href="#faq">FAQ</a>
         <a class="repository-link" href="https://github.com/simota/PatchLens">GitHub ↗</a>
       </nav>
-      <p class="header-state">Local MVP / 一般配布前</p>
+      <p class="header-state">Local MVP / 初期リリース</p>
     </div>
   </header>
 
@@ -820,7 +820,7 @@
             </a>
             <a class="secondary-action" href="#proof">出力の例を見る ↓</a>
             </div>
-            <p class="repo-note" id="hero-repo-note">ローカルMVPを公開しています。一般配布の時期・方法は未定です。</p>
+            <p class="repo-note" id="hero-repo-note">署名・公証済みのアプリを<a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>で配布しています。</p>
             <p class="hero-meta"><span>macOS 14以降</span><span>ローカルで処理・保存</span><span>画像 / Markdown / JSON</span></p>
           </div>
         </div>
@@ -987,7 +987,7 @@ Instruction: Change the email field placeholder to "Work email".
         </div>
         <div class="status-table-wrap">
           <table class="status-table">
-            <caption>ローカルMVPの実装状況と、一般配布・利用検証の状況</caption>
+            <caption>ローカルMVPの実装状況と、配布・利用検証の状況</caption>
             <thead><tr><th scope="col">状態</th><th scope="col">対象</th><th scope="col">確認できること</th></tr></thead>
             <tbody>
               <tr>
@@ -1001,8 +1001,13 @@ Instruction: Change the email field placeholder to "Work email".
                 <td data-label="確認内容"><a href="https://github.com/simota/PatchLens">GitHubでソースコードを公開</a></td>
               </tr>
               <tr>
+                <td data-label="状態"><span class="status-label implemented" data-symbol="●">PUBLIC</span></td>
+                <td data-label="対象">署名・公証済みのmacOSアプリ</td>
+                <td data-label="確認内容"><a href="https://github.com/simota/PatchLens/releases">GitHub Releasesで配布</a></td>
+              </tr>
+              <tr>
                 <td data-label="状態"><span class="status-label planned" data-symbol="◆">PLANNED</span></td>
-                <td data-label="対象">一般配布、価格、配布方法</td>
+                <td data-label="対象">価格</td>
                 <td data-label="確認内容">方針と時期は未定</td>
               </tr>
               <tr>
@@ -1050,7 +1055,7 @@ Instruction: Change the email field placeholder to "Work email".
         <div class="faq-list">
           <details>
             <summary>いつ利用できますか？</summary>
-            <p>source repositoryはGitHubで公開しています。macOSアプリはローカルMVP実装済みですが一般配布前で、配布日と配布方法はまだ決まっていません。</p>
+            <p><a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>からmacOS 14以降向けのアプリをダウンロードできます。source repositoryもGitHubで公開しています。</p>
           </details>
           <details>
             <summary>GitHubのStarで更新通知を受け取れますか？</summary>
@@ -1062,11 +1067,11 @@ Instruction: Change the email field placeholder to "Work email".
           </details>
           <details>
             <summary>画像やプロジェクトはどこで処理されますか？</summary>
-            <p>現在のローカルMVPはmacOS上で動作し、プロジェクトをローカルへ保存する設計・実装です。将来の配布版については、公開時の仕様を確認してください。</p>
+            <p>現在のローカルMVPはmacOS上で動作し、プロジェクトをローカルへ保存する設計・実装です。</p>
           </details>
           <details>
             <summary>価格と配布方法は決まっていますか？</summary>
-            <p>価格と配布方法はどちらも未定です。現在は公開リポジトリで、ソースコードとローカルでのビルド手順を確認できます。</p>
+            <p>配布方法は<a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>です。今後の価格は未定です。</p>
           </details>
         </div>
       </div>
@@ -1076,7 +1081,7 @@ Instruction: Change the email field placeholder to "Work email".
       <div class="shell">
         <p class="eyebrow" data-index="08">follow the build</p>
         <h2 id="final-title">UI修正意図を、3成果物へ。</h2>
-        <p class="section-lede">PatchLensはローカルMVP実装済み・一般配布前です。公開repositoryでコードと開発状況を確認できます。</p>
+        <p class="section-lede"><a href="https://github.com/simota/PatchLens/releases">GitHub Releases</a>でアプリを、公開repositoryでコードと開発状況を確認できます。</p>
         <div class="repo-action">
           <a class="cta-enabled" href="https://github.com/simota/PatchLens" aria-describedby="final-repo-note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.75 5.58 6.16.9-4.46 4.34 1.05 6.13L12 16.86l-5.5 2.89 1.05-6.13L3.1 9.28l6.15-.9L12 2.8Z" fill="currentColor"/></svg>
