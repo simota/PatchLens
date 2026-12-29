@@ -50,7 +50,7 @@ make test
 
 `make help` が全ターゲットと用途の一覧です（説明は `Makefile` が管理元）。日常的に使うのは `make build`、`make run`、`make test`（ユニット + UI テスト）と、変更に関係する検査だけを実行して結果を PASS / FAIL / NOT_RUN で報告する `make verify` です。Xcode のない環境では `make portable-checks`（Python / Node.js の検査）と `make portable-swift-test`（Foundation だけで動く Swift のテスト。`make test` の代替ではない）を実行できます。
 
-Release ビルドの検証は `make release-check`、Developer ID 署名済みアプリの書き出しは `make export` です。notarization の送信は自動化していません。
+Release ビルドの検証は `make release-check`、Developer ID 署名済みアプリの書き出しは `make export` です。`project.yml` の `MARKETING_VERSION` と同じ版のタグ（例: `v0.1.0`）を push すると、GitHub Actions が署名・公証済みの zip を下書き Release に添付します。公開は手動です。
 
 ## CLI
 

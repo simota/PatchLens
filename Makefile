@@ -5,6 +5,7 @@ DERIVED = build
 APP = $(DERIVED)/Build/Products/$(CONFIG)/PatchLens.app
 ARCHIVE = $(DERIVED)/PatchLens.xcarchive
 EXPORT_DIR = $(DERIVED)/export
+DIST_DIR = $(DERIVED)/dist
 DEVELOPMENT_TEAM ?=
 CODE_SIGN_IDENTITY ?= Developer ID Application
 NOTARY_PROFILE ?=
@@ -15,7 +16,7 @@ RESOLVED_CODE_SIGN_IDENTITY = $(shell DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)" COD
 CLI_BIN = $(DERIVED)/Build/Products/$(CONFIG)/patchlens
 
 .DEFAULT_GOAL := help
-.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check repo-contracts-check schema-check hygiene-check references-check portable-checks verify verify-status verify-test
+.PHONY: help project build test samples verify-fixtures verify-fixture-staging run release app archive release-check distribution-preflight distribution-signing-test archive-distribution export dist release-test notarize-preflight clean cli cli-test cli-driver-test export-validation-test review-test portable-swift-test architecture-check repo-contracts-check schema-check hygiene-check references-check portable-checks verify verify-status verify-test
 
 help: ## このヘルプを表示
 	@echo "PatchLens — make targets:"
@@ -143,6 +144,12 @@ export: archive-distribution ## Developer ID archive から配布用 .app を書
 	@echo "Exported: $(EXPORT_DIR)/PatchLens.app"
 	scripts/release-check.sh "$(EXPORT_DIR)/PatchLens.app" --distribution
 
+dist: export ## 公証・staple 済みの配布用 zip と SHA-256 を build/dist に作成（資格情報必須、Apple へ送信）
+	scripts/release.sh package "$(EXPORT_DIR)/PatchLens.app" "$(DIST_DIR)"
+
+release-test: ## タグ照合・公証・zip 化の手順を偽の Apple コマンドで検証（Xcode不要）
+	python3 -B -m unittest discover -s scripts -p 'test_release.py'
+
 notarize-preflight: ## notarization 用 Keychain profile の存在だけを検証（送信しない）
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" scripts/distribution-preflight.sh notarization
 
@@ -165,7 +172,7 @@ hygiene-check: ## 秘密情報・個人ローカルパス・見本自己完結�
 	python3 -B -m unittest discover -s scripts -p 'test_hygiene.py'
 	python3 -B scripts/check_hygiene.py
 
-portable-checks: cli-driver-test distribution-signing-test export-validation-test review-test architecture-check repo-contracts-check schema-check hygiene-check references-check verify-test ## Xcode 不要のポータブル検証を一括実行
+portable-checks: cli-driver-test distribution-signing-test release-test export-validation-test review-test architecture-check repo-contracts-check schema-check hygiene-check references-check verify-test ## Xcode 不要のポータブル検証を一括実行
 
 references-check: ## コメント・文書内の参照（docs/spec/NN・パス・Swiftファイル名・make ターゲット・要件ラベル）の実在を検証（Xcode不要）
 	python3 -B -m unittest discover -s scripts -p 'test_references.py'

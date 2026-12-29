@@ -9,6 +9,7 @@
 /ExportOptions.plist @simota
 /scripts/distribution-preflight.sh @simota
 /scripts/release-check.sh @simota
+/scripts/release.sh @simota
 /scripts/resolve-signing-identity.sh @simota
 
 /AGENTS.md @simota
