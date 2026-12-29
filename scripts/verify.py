@@ -59,6 +59,8 @@ CHECKS = [
     Check("verify-runner", "verify-test", ["scripts/verify.py", "scripts/test_verify.py", "Makefile"]),
     Check("distribution-signing", "distribution-signing-test",
           ["scripts/*sign*", "scripts/distribution-preflight.sh", "scripts/release-check.sh"]),
+    Check("release", "release-test",
+          ["scripts/release.sh", "scripts/test_release.py", "project.yml", "Makefile"]),
     Check("portable-swift", "portable-swift-test",
           ["PatchLens/*.swift", "PatchLensTests/*.swift", "scripts/portable-swift-test.sh",
            "scripts/portable_swift/*"],
