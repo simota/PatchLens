@@ -239,10 +239,13 @@ final class PatchLensUITests: XCTestCase {
         func isFocused() -> Bool { element.value(forKey: "hasKeyboardFocus") as? Bool == true }
         XCTAssertTrue(NSApplication.shared.isFullKeyboardAccessEnabled,
                       "Turn on System Settings > Keyboard > Keyboard navigation; Tab skips buttons and switches without it")
+        let inspectorStart = app.descendants(matching: .any)["annotation-instruction-editor"]
+        makeHittable(inspectorStart, in: app)
+        inspectorStart.click()
         for _ in 0..<80 where !isFocused() {
             app.typeKey(.tab, modifierFlags: .control)
         }
-        XCTAssertTrue(isFocused(), "\(element.identifier) must be reachable with Control-Tab")
+        XCTAssertTrue(isFocused(), "\(element.identifier) must be reachable from the instruction with Control-Tab")
     }
 
     private func waitForSourceImagesSetting(artifactRoot: URL, enabled: Bool) -> Bool {
