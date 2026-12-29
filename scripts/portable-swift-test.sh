@@ -74,7 +74,7 @@ fi
 cat > "$WORK/Package.swift" <<'PKG'
 // swift-tools-version:5.9
 import PackageDescription
-let package = Package(name: "PatchLens", targets: [
+let package = Package(name: "PatchLens", platforms: [.macOS(.v14)], targets: [
   .target(name: "PatchLens", path: "Sources/PatchLens", swiftSettings: [.unsafeFlags(["-enable-testing"])]),
   .testTarget(name: "PatchLensTests", dependencies: ["PatchLens"], path: "Tests/PatchLensTests"),
 ])
